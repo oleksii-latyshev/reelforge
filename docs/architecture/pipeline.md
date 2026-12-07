@@ -1,0 +1,78 @@
+# Pipeline
+
+Seven steps turn a topic into a video. Each step runs over all scenes, then hands its outputs to the
+next through files in `jobs/<job-id>/`.
+
+## Steps
+
+| # | Step | Input | Output | Default model |
+| --- | --- | --- | --- | --- |
+| 1 | `script` | Topic | `script.json`: character, scenes (narration, image prompt, motion type) | Ollama, Qwen3 8B or Gemma 3 |
+| 2 | `keyframes` | Image prompts + character | One PNG per scene | mflux, FLUX.1 schnell 4-bit |
+| 3 | `depth` | Keyframes | One depth map per scene | Depth Anything V2 Small |
+| 4 | `motion` | Keyframe + depth map | One clip per scene | Depth parallax rendered with ffmpeg; LTX-Video for `motion: video` scenes |
+| 5 | `voice` | Narration per scene | One WAV per scene | Kokoro |
+| 6 | `subtitles` | Voice WAVs | Word timings per scene | mlx-whisper |
+| 7 | `assemble` | Clips, WAVs, timings | `final.mp4`, 1080×1920 | ffmpeg |
+
+Final model choices, quantisation and keyframe resolution are fixed by the stage 1 benchmarks
+([roadmap](../product/roadmap.md)). Provider alternatives per step are in
+[providers](providers.md).
+
+### Script format
+
+`script.json` is the only hand-editable artifact; every later step derives from it.
+
+```json
+{
+  "topic": "Why octopuses have three hearts",
+  "character": "a small orange cartoon octopus with large round eyes",
+  "style": "soft 3D illustration, warm light",
+  "scenes": [
+    { "narration": "…", "image_prompt": "…", "motion": "parallax" }
+  ]
+}
+```
+
+`motion` is `parallax` (default) or `video` (stage 8). The exact schema is a Pydantic model in code
+once stage 2 is built.
+
+## Memory budget
+
+The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by the OS, the browser
+and the GPU. Only one heavy model is loaded at a time; the peak of a run is the peak of its largest
+step, not the sum. The pipeline's peak-memory limit is set after stage 1
+([open question 1](../open-questions.md)).
+
+## Model manager
+
+- A step declares the model it needs; the manager loads it before the step and unloads it after,
+  even when the step fails.
+- Ollama models are unloaded with `keep_alive: 0`; in-process models (MLX, PyTorch MPS) are released
+  and the cache cleared.
+- Every step records wall time and peak resident memory into the job's step record and
+  `jobs/<job-id>/metrics.json`.
+- Only light work runs in parallel (ffmpeg renders of separate scenes); two models never do.
+
+## Artifact layout
+
+```text
+jobs/<job-id>/
+├── script/script.json
+├── keyframes/scene-01.png …
+├── depth/scene-01.png …
+├── motion/scene-01.mp4 …
+├── voice/scene-01.wav …
+├── subtitles/scene-01.json …
+├── assemble/final.mp4
+└── metrics.json
+```
+
+`jobs/` is git-ignored. A step is `done` only when all its outputs are written; it writes to a
+temporary name and renames, so a crash never leaves a half-written file that looks finished.
+
+## Resume
+
+On start or retry the worker skips every step whose status is `done` and whose outputs exist.
+Regenerating scene *n* deletes that scene's outputs from `keyframes` onwards and the final video,
+then marks those steps `pending`; other scenes are untouched.

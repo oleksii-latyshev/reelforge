@@ -1,3 +1,73 @@
+# Reelforge agent guide
+
+This file is the only agent instruction file: Claude Code, Codex and other agents load it directly.
+There is deliberately no `CLAUDE.md`; while one exists, Claude Code reads it instead of this file.
+
+## Status
+
+Stage 0 done: the monorepo, tooling, CI and docs exist; `apps/api` serves `/api/health`, `apps/web`
+renders a title. `docs/product/roadmap.md` lists the stages. Until a part is built, its document is
+the specification: build what it says, and change the document (and `docs/decisions.md` for a
+settled choice) in the same change when the plan changes.
+
+## Where to look
+
+`docs/README.md` maps every question to the file and section that answers it. Read only that
+section; never read the docs end to end "for context".
+
+## Product invariants
+
+- **$0 to run.** Local providers are the default. Never add a paid API call or rely on trial
+  credits; the only live cloud provider is ElevenLabs on its free tier.
+- **One heavy model in memory at a time.** Steps load their model, process every scene and unload;
+  never load two models at once (`docs/architecture/pipeline.md`).
+- **Resumable.** A step writes outputs atomically and records time and peak memory; finished steps
+  are skipped on restart.
+- **Honest status.** A provider is "Verified live" only if it really ran; fixture-tested adapters
+  are "Ready to connect". Numbers in docs come from measurements, never from vendor claims.
+
+## Working in the code
+
+- Everything is English: code, docs, commits, UI copy.
+- Bun is the package manager (`bun install`, `bun run <task>`); Turborepo runs tasks across
+  workspaces; Python uses `uv` with one workspace at the root.
+- Apple-Silicon-only libraries (MLX, mflux, mlx-audio, mlx-whisper) are imported only in
+  `apps/api/src/reelforge/providers/local/`; CI runs on Linux and must never import them.
+- **Look things up instead of guessing.** FastAPI, MLX, mflux, Ollama, fal, Replicate, ElevenLabs,
+  Turborepo and Bun APIs change between versions: read the installed package's docs or the
+  official API reference before using an API not yet used in this repository.
+- Task recipes live in `.agents/skills/` (`dod`, `writing`); use the one that matches.
+
+## Rules and what enforces them
+
+Rules a tool enforces need no rereading: run the tool and follow its error message. When the same
+mistake is corrected twice, add a tool check for it and a row here.
+
+| Rule | Enforced by |
+| --- | --- |
+| Formatting; no `any`, enums, default exports, non-null `!`, floating promises, import cycles; `kebab-case` files | Biome (`bun run check`) |
+| Python lint and format, strict types, tests | Ruff, mypy, pytest through Turborepo (`bun run lint`, `bun run check-types`, `bun run test`) |
+| All of the above before commit | Lefthook `pre-commit`; CI (`.github/workflows/ci.yml`) |
+| Invariants above, docs in sync, no secrets | *review* (`dod`) |
+
+## Privacy and the public repository
+
+The repository is meant to be public. Never commit secrets, `.env` files, model weights or `jobs/`
+output. Example videos for the README are added deliberately, small and compressed.
+
+## Claude Code
+
+- Project skills are in `.agents/skills`; `.claude/skills` links to it.
+- A PostToolUse hook runs `biome check --write` on every edited TS/JS/JSON/CSS file; do not run a
+  separate format pass.
+
+## Done
+
+- Work happens on a branch and lands on `main` through a PR with green checks; nothing is pushed
+  to `main` directly.
+- Before reporting done, run the `dod` skill: read the diff, run the checks, and say what was
+  verified automatically and what still needs a real run on the Mac.
+
 <!-- BEGIN:turborepo-agent-rules -->
 
 # This is NOT the Turborepo you know

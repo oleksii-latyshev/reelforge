@@ -1,0 +1,11 @@
+pre-commit:
+  parallel: true
+  commands:
+    biome:
+      run: bun run check
+    lint:
+      run: bun run lint
+    typecheck:
+      run: bun run check-types
+    test:
+      run: bun run test

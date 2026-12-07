@@ -1,0 +1,34 @@
+# Where to find an answer
+
+Find the question, open the named section, read only that range (`grep -n '^#' <file>` lists the
+headings). Never read the docs end to end. Each fact lives in one place; when you add a fact, put
+it where this table says and link to it from elsewhere. Paths are relative to `docs/`.
+
+## Product
+
+| Question | Where |
+| --- | --- |
+| What Reelforge is, for whom, by which principles; what is deliberately not built | `product/vision.md` |
+| What comes in which stage, and when a stage is done | `product/roadmap.md` |
+
+## Architecture
+
+| Question | Where |
+| --- | --- |
+| System shape, life of a job, job and step statuses, HTTP and SSE API | `architecture/overview.md` |
+| Pipeline steps, inputs and outputs, memory budget, model manager, artifact layout, resume | `architecture/pipeline.md` |
+| Provider interfaces, local and cloud implementations, their status, recorded fixtures | `architecture/providers.md` |
+
+## Engineering
+
+| Question | Where |
+| --- | --- |
+| Repository layout, workspace tasks, conventions, local setup, tests | `engineering/repository.md` |
+| Rules for agents and what enforces them | `../AGENTS.md` |
+
+## Decisions
+
+| Question | Where |
+| --- | --- |
+| Why a technology or approach was chosen, and what was rejected | `decisions.md` |
+| What is not decided yet — ask the owner instead of picking silently | `open-questions.md` |
