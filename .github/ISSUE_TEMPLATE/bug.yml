@@ -1,0 +1,43 @@
+name: Bug
+description: Something behaves differently from what the docs or the UI promise
+title: "fix(scope): imperative subject"
+labels: ["type:fix"]
+body:
+  - type: markdown
+    attributes:
+      value: Never paste API keys or `.env` contents.
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: The topic used and the providers selected, if relevant.
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: Exact error and the failed step, if any.
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Machine and OS
+      placeholder: MacBook M1 Pro 16 GB, macOS 27
+    validations:
+      required: true

@@ -36,7 +36,7 @@ section; never read the docs end to end "for context".
 - **Look things up instead of guessing.** FastAPI, MLX, mflux, Ollama, fal, Replicate, ElevenLabs,
   Turborepo and Bun APIs change between versions: read the installed package's docs or the
   official API reference before using an API not yet used in this repository.
-- Task recipes live in `.agents/skills/` (`dod`, `writing`); use the one that matches.
+- Task recipes live in `.agents/skills/` (`task`, `dod`, `writing`); use the one that matches.
 
 ## Rules and what enforces them
 
@@ -63,8 +63,8 @@ output. Example videos for the README are added deliberately, small and compress
 
 ## Done
 
-- Work happens on a branch and lands on `main` through a PR with green checks; nothing is pushed
-  to `main` directly.
+- Work follows the issue → PR loop in `CONTRIBUTING.md` (`task` skill): one issue, one linked
+  branch, one PR, squash merge after checks pass. Nothing is pushed to `main` directly.
 - Before reporting done, run the `dod` skill: read the diff, run the checks, and say what was
   verified automatically and what still needs a real run on the Mac.
 

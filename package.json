@@ -12,7 +12,8 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "verify": "biome check . && turbo run lint check-types test build",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "repo:taxonomy": "bun scripts/repo-taxonomy.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
