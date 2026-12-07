@@ -1,7 +1,8 @@
 # Roadmap
 
 Stages run in order; each ends with something that runs and can be shown. Dates are set only after
-stage 1 gives real timings.
+stage 1 gives real timings. Each stage is a GitHub milestone; its issues hold the work
+([CONTRIBUTING](../../CONTRIBUTING.md#3-labels-and-milestones)).
 
 ## Stage 0 — Foundations (done)
 

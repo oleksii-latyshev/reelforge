@@ -24,6 +24,7 @@ it where this table says and link to it from elsewhere. Paths are relative to `d
 | Question | Where |
 | --- | --- |
 | Repository layout, workspace tasks, conventions, local setup, tests | `engineering/repository.md` |
+| Issue → PR workflow, labels, milestones, commits | `../CONTRIBUTING.md` |
 | Rules for agents and what enforces them | `../AGENTS.md` |
 
 ## Decisions

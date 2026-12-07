@@ -1,0 +1,46 @@
+name: Task
+description: A unit of work with a stated boundary
+title: "type(scope): imperative subject"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The title becomes the squash-commit subject: a conventional commit, lower case, imperative,
+        no trailing period, under 72 characters. The scope is the `area:` label without its prefix.
+
+        Apply exactly one `type:`, `area:`, `priority:` and `size:` label, and a milestone.
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One sentence, in terms of what the user or the pipeline gains.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: A checklist someone else could verify without asking a question. Mark what needs a real run on the Mac.
+      value: |
+        - [ ]
+        - [ ]
+    validations:
+      required: true
+
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints touched
+      description: Product invariants (AGENTS.md), the memory budget or contracts in docs/architecture/ this work is near. Write "none" only after checking.
+    validations:
+      required: true
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What this issue deliberately does not do.
+    validations:
+      required: true
