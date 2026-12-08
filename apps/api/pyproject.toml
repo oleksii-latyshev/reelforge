@@ -13,9 +13,20 @@ dependencies = [
 [project.optional-dependencies]
 # Apple-Silicon-only models, imported only in reelforge/providers/local/ (AGENTS.md).
 local = [
+    "pillow>=13.0.0 ; sys_platform == 'darwin'",
+    "torch>=2.15.0 ; sys_platform == 'darwin'",
+    "transformers>=5.24.1 ; sys_platform == 'darwin'",  # mflux 0.24 needs huggingface-hub <2, so transformers <5.27
+    "mlx-audio>=0.6.10,<0.7 ; sys_platform == 'darwin'",
+    # Kokoro's English phonemizer; without the spaCy model installed it tries to pip-install it.
+    "misaki[en]>=0.9.4 ; sys_platform == 'darwin'",
+    "en-core-web-sm ; sys_platform == 'darwin'",
+    "mlx-whisper>=0.4.3 ; sys_platform == 'darwin'",
     # 0.24 pinned: the keyframes provider uses mflux internals (PromptEncoder, MemorySaver).
     "mflux>=0.24.0,<0.25 ; sys_platform == 'darwin'",
 ]
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
 
 [build-system]
 requires = ["hatchling"]

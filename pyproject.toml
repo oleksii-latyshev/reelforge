@@ -7,6 +7,9 @@ dependencies = []
 
 [tool.uv]
 package = false
+# mflux pins mlx[cuda13]==0.32.2 on Linux, which conflicts with mlx-audio's mlx>=0.32.4 when uv
+# resolves the Linux fork; MLX is never installed on Linux here (the `local` extra is macOS-only).
+override-dependencies = ["mlx>=0.32.4,<0.33 ; sys_platform == 'darwin'"]
 
 [tool.uv.workspace]
 members = ["apps/api"]
@@ -28,9 +31,19 @@ known-first-party = ["reelforge"]
 strict = true
 python_version = "3.12"
 
+# The `local` extra installs these on macOS only; CI on Linux type-checks without them.
 [[tool.mypy.overrides]]
-# The `local` extra: absent on Linux CI, and mflux ships no type information.
-module = ["mflux.*", "mlx.*"]
+module = [
+    "PIL.*",
+    "mflux.*",
+    "torch.*",
+    "transformers.*",
+    "mlx.*",
+    "mlx_audio.*",
+    "mlx_whisper.*",
+    "numpy",
+    "numpy.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

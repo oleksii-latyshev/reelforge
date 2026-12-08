@@ -10,9 +10,9 @@ next through files in `jobs/<job-id>/`.
 | 1 | `script` | Topic | `script.json`: character, scenes (narration, image prompt, motion type) | Ollama, Qwen3 8B (Q4_K_M) |
 | 2 | `keyframes` | Image prompts + character | One 576×1024 PNG per scene | mflux, FLUX.1 schnell 4-bit, low-RAM settings |
 | 3 | `depth` | Keyframes | One depth map per scene | Depth Anything V2 Small |
-| 4 | `motion` | Keyframe + depth map | One clip per scene | Depth parallax rendered with ffmpeg; LTX-Video for `motion: video` scenes |
-| 5 | `voice` | Narration per scene | One WAV per scene, one call per scene | Kokoro |
-| 6 | `subtitles` | Voice WAVs | Word timings per scene | mlx-whisper |
+| 4 | `voice` | Narration per scene | One WAV per scene, one call per scene | Kokoro |
+| 5 | `subtitles` | Voice WAVs | Word timings per scene | mlx-whisper |
+| 6 | `motion` | Keyframe + depth map + voice WAV length | One 1080×1920 clip per scene, as long as its WAV | Depth parallax rendered with ffmpeg; LTX-Video for `motion: video` scenes |
 | 7 | `assemble` | Clips, WAVs, timings | `final.mp4`, 1080×1920 | ffmpeg |
 
 Models, quantisation and keyframe resolution follow the stage 1
@@ -57,6 +57,55 @@ when none is missing the model is not loaded. The mflux provider loads FLUX.1 sc
 encodes every prompt first, then lets mflux's low-RAM settings drop the text encoders before
 drawing; the model is unloaded when the step ends, also on failure. The code is
 `apps/api/src/reelforge/pipeline/keyframes.py`.
+
+### Depth and motion
+
+`depth` writes an 8-bit greyscale PNG per keyframe at the keyframe's size, nearer is brighter,
+stretched to 0–255.
+
+`motion` runs after `voice` because a clip lasts exactly as long as its scene's WAV, rounded up to
+whole frames at 30 fps. It upscales the keyframe to 1080×1920 and warps it by its blurred depth map
+(ffmpeg `displace`), so near things move further than far ones; the warp grows from nothing over
+the clip. A camera move runs on top, eased in and out:
+
+| Scene | Move |
+| --- | --- |
+| 1, 3, 5, … | Push-in: the frame grows 12 %, near things spread out from the centre faster |
+| 2, 6, … | Pan right across a window 1/1.15 of the frame; near things overtake the background |
+| 4, 8, … | Pan left, the same way |
+
+The filter graph is built in `apps/api/src/reelforge/providers/local/parallax.py`, which documents
+each filter. A scene marked `motion: video` fails the step until stage 8.
+
+### Voice
+
+The `voice` step speaks each scene's `narration` into `voice/scene-NN.wav`, one Kokoro call per
+scene (Kokoro's memory grows with the length of one call). Kokoro runs through mlx-audio with the
+benchmarked model `mlx-community/Kokoro-82M-bf16`, voice `af_heart`, American English, speed 1.0.
+Each file is a standard mono 16-bit PCM WAV at Kokoro's 24 kHz, readable with Python's `wave`
+module. The model loads on the first scene and is unloaded when the step ends, also on failure.
+The code is `apps/api/src/reelforge/pipeline/voice.py`.
+
+### Subtitles format
+
+The `subtitles` step transcribes each `voice/scene-NN.wav` with mlx-whisper
+(`mlx-community/whisper-large-v3-turbo`, English, word timestamps; it reads audio with `ffmpeg`)
+and writes `subtitles/scene-NN.json`, which `assemble` reads:
+
+```json
+{
+  "words": [
+    { "text": "Octopuses", "start": 0.0, "end": 0.62 },
+    { "text": "have", "start": 0.62, "end": 0.8 }
+  ]
+}
+```
+
+`start` and `end` are seconds from the start of that scene's WAV, not of the video; `text` is
+Whisper's spelling, with punctuation attached to the word and no surrounding spaces. The step
+checks that every scene's WAV exists before loading the model, and unloads it when the step ends,
+also on failure. The exact schema is the `Subtitles` model in
+`apps/api/src/reelforge/pipeline/subtitles.py`.
 
 ## Memory budget
 
