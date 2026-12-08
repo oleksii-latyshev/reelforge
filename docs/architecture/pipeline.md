@@ -47,6 +47,36 @@ scenes, or its narration would not take 30–45 s to speak at Kokoro's measured 
 with the answer and the reason, up to 3 attempts; then the step fails with the last reason. The
 model is unloaded (`keep_alive: 0`) when the step ends, also on failure.
 
+### Voice
+
+The `voice` step speaks each scene's `narration` into `voice/scene-NN.wav`, one Kokoro call per
+scene (Kokoro's memory grows with the length of one call). Kokoro runs through mlx-audio with the
+benchmarked model `mlx-community/Kokoro-82M-bf16`, voice `af_heart`, American English, speed 1.0.
+Each file is a standard mono 16-bit PCM WAV at Kokoro's 24 kHz, readable with Python's `wave`
+module. The model loads on the first scene and is unloaded when the step ends, also on failure.
+The code is `apps/api/src/reelforge/pipeline/voice.py`.
+
+### Subtitles format
+
+The `subtitles` step transcribes each `voice/scene-NN.wav` with mlx-whisper
+(`mlx-community/whisper-large-v3-turbo`, English, word timestamps; it reads audio with `ffmpeg`)
+and writes `subtitles/scene-NN.json`, which `assemble` reads:
+
+```json
+{
+  "words": [
+    { "text": "Octopuses", "start": 0.0, "end": 0.62 },
+    { "text": "have", "start": 0.62, "end": 0.8 }
+  ]
+}
+```
+
+`start` and `end` are seconds from the start of that scene's WAV, not of the video; `text` is
+Whisper's spelling, with punctuation attached to the word and no surrounding spaces. The step
+checks that every scene's WAV exists before loading the model, and unloads it when the step ends,
+also on failure. The exact schema is the `Subtitles` model in
+`apps/api/src/reelforge/pipeline/subtitles.py`.
+
 ## Memory budget
 
 The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by the OS, the browser
