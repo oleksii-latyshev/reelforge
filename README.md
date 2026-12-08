@@ -60,3 +60,20 @@ The web app opens on Vite's port and proxies `/api` to the FastAPI server on por
 
 Conventions and repository layout: [docs/engineering/repository.md](docs/engineering/repository.md).
 Documentation index: [docs/README.md](docs/README.md).
+
+## Licence
+
+The code is licensed under [Apache-2.0](LICENSE). Model weights are not part of the repository; they
+are downloaded on first run and keep their own licences:
+
+| Model | Licence |
+| --- | --- |
+| [FLUX.1 schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell) | Apache-2.0 |
+| [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf) | Apache-2.0 (the Base and Large models are non-commercial) |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | Apache-2.0 |
+| [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) | MIT |
+| [Qwen3 8B](https://huggingface.co/Qwen/Qwen3-8B) | Apache-2.0 |
+| [Gemma 3](https://ai.google.dev/gemma/terms) | Gemma Terms of Use, with a prohibited-use policy |
+| [LTX-Video](https://huggingface.co/Lightricks/LTX-Video) | Per version: Open RAIL-M for 2B 0.9.5, LTXV Open Weights License from 0.9.6 (free below $10M annual revenue); both restrict some uses and require disclosing output as machine-generated |
+
+Check a model's licence before using its output commercially.

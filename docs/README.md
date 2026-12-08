@@ -34,3 +34,4 @@ it where this table says and link to it from elsewhere. Paths are relative to `d
 | --- | --- |
 | Why a technology or approach was chosen, and what was rejected | `decisions.md` |
 | What is not decided yet — ask the owner instead of picking silently | `open-questions.md` |
+| Code licence and the licence of each model | `../README.md#licence` |
