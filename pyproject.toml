@@ -28,9 +28,18 @@ known-first-party = ["reelforge"]
 strict = true
 python_version = "3.12"
 
+# The `local` extra installs these on macOS only; CI on Linux type-checks without them.
 [[tool.mypy.overrides]]
-# The `local` extra: absent on Linux CI, and mlx-audio and mlx-whisper ship no type information.
-module = ["mlx.*", "mlx_audio.*", "mlx_whisper.*", "numpy", "numpy.*"]
+module = [
+    "PIL.*",
+    "torch.*",
+    "transformers.*",
+    "mlx.*",
+    "mlx_audio.*",
+    "mlx_whisper.*",
+    "numpy",
+    "numpy.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
