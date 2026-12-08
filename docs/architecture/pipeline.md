@@ -10,9 +10,9 @@ next through files in `jobs/<job-id>/`.
 | 1 | `script` | Topic | `script.json`: character, scenes (narration, image prompt, motion type) | Ollama, Qwen3 8B (Q4_K_M) |
 | 2 | `keyframes` | Image prompts + character | One 576×1024 PNG per scene | mflux, FLUX.1 schnell 4-bit, low-RAM settings |
 | 3 | `depth` | Keyframes | One depth map per scene | Depth Anything V2 Small |
-| 4 | `motion` | Keyframe + depth map | One clip per scene | Depth parallax rendered with ffmpeg; LTX-Video for `motion: video` scenes |
-| 5 | `voice` | Narration per scene | One WAV per scene, one call per scene | Kokoro |
-| 6 | `subtitles` | Voice WAVs | Word timings per scene | mlx-whisper |
+| 4 | `voice` | Narration per scene | One WAV per scene, one call per scene | Kokoro |
+| 5 | `subtitles` | Voice WAVs | Word timings per scene | mlx-whisper |
+| 6 | `motion` | Keyframe + depth map + voice WAV length | One 1080×1920 clip per scene, as long as its WAV | Depth parallax rendered with ffmpeg; LTX-Video for `motion: video` scenes |
 | 7 | `assemble` | Clips, WAVs, timings | `final.mp4`, 1080×1920 | ffmpeg |
 
 Models, quantisation and keyframe resolution follow the stage 1
@@ -46,6 +46,25 @@ scenes, or its narration would not take 30–45 s to speak at Kokoro's measured 
 (90–135 words in total; [benchmarks](../engineering/benchmarks.md)). A rejected answer is retried
 with the answer and the reason, up to 3 attempts; then the step fails with the last reason. The
 model is unloaded (`keep_alive: 0`) when the step ends, also on failure.
+
+### Depth and motion
+
+`depth` writes an 8-bit greyscale PNG per keyframe at the keyframe's size, nearer is brighter,
+stretched to 0–255.
+
+`motion` runs after `voice` because a clip lasts exactly as long as its scene's WAV, rounded up to
+whole frames at 30 fps. It upscales the keyframe to 1080×1920 and warps it by its blurred depth map
+(ffmpeg `displace`), so near things move further than far ones; the warp grows from nothing over
+the clip. A camera move runs on top, eased in and out:
+
+| Scene | Move |
+| --- | --- |
+| 1, 3, 5, … | Push-in: the frame grows 12 %, near things spread out from the centre faster |
+| 2, 6, … | Pan right across a window 1/1.15 of the frame; near things overtake the background |
+| 4, 8, … | Pan left, the same way |
+
+The filter graph is built in `apps/api/src/reelforge/providers/local/parallax.py`, which documents
+each filter. A scene marked `motion: video` fails the step until stage 8.
 
 ## Memory budget
 

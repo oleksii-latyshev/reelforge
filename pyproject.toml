@@ -28,5 +28,10 @@ known-first-party = ["reelforge"]
 strict = true
 python_version = "3.12"
 
+# The `local` extra installs these on macOS only; CI on Linux type-checks without them.
+[[tool.mypy.overrides]]
+module = ["PIL.*", "torch.*", "transformers.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 addopts = "-ra"

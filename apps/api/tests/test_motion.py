@@ -1,0 +1,150 @@
+import wave
+from pathlib import Path
+
+import pytest
+
+from reelforge.pipeline import depth, motion
+from reelforge.pipeline.script import Scene, Script
+from reelforge.providers.motion import CameraMove, MotionError
+
+
+def write_script(job_dir: Path, scenes: int = 6) -> None:
+    script = Script(
+        topic="Why octopuses have three hearts",
+        character="a small orange cartoon octopus",
+        style="soft 3D illustration, warm light",
+        scenes=[Scene(narration="Three hearts.", image_prompt="a reef")] * scenes,
+    )
+    path = job_dir / "script" / "script.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(script.model_dump_json(), encoding="utf-8")
+
+
+def write_wav(path: Path, seconds: float, rate: int = 24000) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(rate)
+        audio.writeframes(b"\0\0" * round(seconds * rate))
+
+
+class FakeDepth:
+    def __init__(self, fail_on: int | None = None) -> None:
+        self.images: list[bytes] = []
+        self.fail_on = fail_on
+        self.unloaded = 0
+
+    def estimate(self, image: bytes) -> bytes:
+        self.images.append(image)
+        if len(self.images) == self.fail_on:
+            raise RuntimeError("MPS out of memory")
+        return b"depth of " + image
+
+    def unload(self) -> None:
+        self.unloaded += 1
+
+
+class FakeMotion:
+    def __init__(self) -> None:
+        self.calls: list[tuple[Path, Path, CameraMove, float, Path]] = []
+
+    def render(
+        self, keyframe: Path, depth: Path, move: CameraMove, seconds: float, output: Path
+    ) -> None:
+        self.calls.append((keyframe, depth, move, seconds, output))
+        output.write_bytes(b"mp4")
+
+
+def test_depth_writes_one_map_per_keyframe_and_unloads(tmp_path: Path) -> None:
+    write_script(tmp_path)
+    for number in range(1, 7):
+        path = tmp_path / "keyframes" / f"scene-{number:02d}.png"
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(f"png {number}".encode())
+    provider = FakeDepth()
+
+    paths = depth.run(tmp_path, provider)
+
+    assert [p.relative_to(tmp_path).as_posix() for p in paths] == [
+        f"depth/scene-{n:02d}.png" for n in range(1, 7)
+    ]
+    assert paths[1].read_bytes() == b"depth of png 2"
+    assert provider.unloaded == 1
+    assert not list((tmp_path / "depth").glob("*.tmp"))
+
+
+def test_depth_unloads_the_model_when_a_scene_fails(tmp_path: Path) -> None:
+    write_script(tmp_path)
+    (tmp_path / "keyframes").mkdir()
+    for number in range(1, 7):
+        (tmp_path / "keyframes" / f"scene-{number:02d}.png").write_bytes(b"png")
+    provider = FakeDepth(fail_on=2)
+
+    with pytest.raises(RuntimeError, match="out of memory"):
+        depth.run(tmp_path, provider)
+
+    assert provider.unloaded == 1
+    assert [p.name for p in (tmp_path / "depth").iterdir()] == ["scene-01.png"]
+
+
+def test_motion_takes_each_clip_length_from_the_voice(tmp_path: Path) -> None:
+    write_script(tmp_path)
+    lengths = [4.5, 5.25, 6.0, 3.75, 5.0, 4.0]
+    for number, seconds in enumerate(lengths, start=1):
+        write_wav(tmp_path / "voice" / f"scene-{number:02d}.wav", seconds)
+    provider = FakeMotion()
+
+    paths = motion.run(tmp_path, provider)
+
+    assert [call[3] for call in provider.calls] == lengths
+    assert [p.relative_to(tmp_path).as_posix() for p in paths] == [
+        f"motion/scene-{n:02d}.mp4" for n in range(1, 7)
+    ]
+    keyframe, depth_map, _, _, output = provider.calls[2]
+    assert keyframe == tmp_path / "keyframes" / "scene-03.png"
+    assert depth_map == tmp_path / "depth" / "scene-03.png"
+    # Rendered under a temporary name, then renamed.
+    assert output.name == "scene-03.tmp.mp4"
+    assert not output.exists()
+    assert paths[2].read_bytes() == b"mp4"
+
+
+def test_motion_alternates_push_ins_and_pans(tmp_path: Path) -> None:
+    write_script(tmp_path)
+    provider = FakeMotion()
+
+    motion.run(tmp_path, provider, seconds=[1.0] * 6)
+
+    assert [call[2] for call in provider.calls] == [
+        "push_in", "pan_right", "push_in", "pan_left", "push_in", "pan_right",
+    ]  # fmt: skip
+
+
+def test_motion_needs_the_voice_first(tmp_path: Path) -> None:
+    write_script(tmp_path)
+    write_wav(tmp_path / "voice" / "scene-01.wav", 1.0)
+
+    with pytest.raises(MotionError, match="scene-02.wav is missing"):
+        motion.run(tmp_path, FakeMotion())
+
+
+def test_motion_needs_one_length_per_scene(tmp_path: Path) -> None:
+    write_script(tmp_path)
+
+    with pytest.raises(MotionError, match="5 clip lengths for 6 scenes"):
+        motion.run(tmp_path, FakeMotion(), seconds=[1.0] * 5)
+
+
+def test_motion_refuses_video_scenes_before_rendering_any(tmp_path: Path) -> None:
+    write_script(tmp_path)
+    path = tmp_path / "script" / "script.json"
+    script = Script.model_validate_json(path.read_text("utf-8"))
+    script.scenes[3] = Scene(narration="n", image_prompt="p", motion="video")
+    path.write_text(script.model_dump_json(), encoding="utf-8")
+    provider = FakeMotion()
+
+    with pytest.raises(MotionError, match="Scene 4 asks for motion 'video'"):
+        motion.run(tmp_path, provider, seconds=[1.0] * 6)
+
+    assert provider.calls == []
