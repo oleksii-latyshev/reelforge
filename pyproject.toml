@@ -28,5 +28,10 @@ known-first-party = ["reelforge"]
 strict = true
 python_version = "3.12"
 
+[[tool.mypy.overrides]]
+# The `local` extra: absent on Linux CI, and mflux ships no type information.
+module = ["mflux.*", "mlx.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 addopts = "-ra"

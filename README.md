@@ -44,7 +44,7 @@ Requirements: macOS on Apple Silicon, [Bun](https://bun.sh) 1.4, [uv](https://do
 
 ```bash
 bun install
-uv sync --all-packages
+uv sync --all-packages --extra local
 bun run dev
 ```
 

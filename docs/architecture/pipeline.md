@@ -47,6 +47,17 @@ scenes, or its narration would not take 30–45 s to speak at Kokoro's measured 
 with the answer and the reason, up to 3 attempts; then the step fails with the last reason. The
 model is unloaded (`keep_alive: 0`) when the step ends, also on failure.
 
+### Keyframes
+
+The `keyframes` step draws one 576×1024 PNG per scene into `keyframes/scene-NN.png`. The prompt is
+`<character>. <image_prompt>. <style>, vertical composition.`, so every keyframe repeats the same
+character and style; scene *n* uses seed 42 + *n*, so the same script draws the same pictures. A
+keyframe that already exists is kept, so a rerun after a crash draws only the missing ones, and
+when none is missing the model is not loaded. The mflux provider loads FLUX.1 schnell once,
+encodes every prompt first, then lets mflux's low-RAM settings drop the text encoders before
+drawing; the model is unloaded when the step ends, also on failure. The code is
+`apps/api/src/reelforge/pipeline/keyframes.py`.
+
 ## Memory budget
 
 The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by the OS, the browser
