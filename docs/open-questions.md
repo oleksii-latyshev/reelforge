@@ -7,4 +7,3 @@ relevant doc and remove it here.
 | --- | --- | --- | --- | --- |
 | 4 | **Background music** | MusicGen in the MVP · later · never | Later | Stage 2 |
 | 5 | **Demo hosting** | Video and gallery in the README only · a static gallery page | README only | Stage 9 |
-| 6 | **Licence** | MIT · Apache-2.0 | MIT (check every bundled model's licence first) | Before the repository goes public |
