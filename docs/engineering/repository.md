@@ -46,9 +46,11 @@ The Python workspace's `package.json` scripts call `uv run --frozen` against the
 - Everything is English: code, docs, commits, UI copy.
 - TypeScript: Biome rules in `biome.json` (no `any`, enums, default exports, non-null `!`; kebab-case
   file names). Python: Ruff and mypy strict.
-- Python dependencies that only work on Apple Silicon (MLX, mflux, mlx-audio, mlx-whisper) go into
-  an optional dependency group with a `sys_platform == 'darwin'` marker, and code that imports them
-  lives only in `providers/local/`. A standalone uv script in `apps/api/scripts/` (such as the
+- Python dependencies that only work on Apple Silicon (MLX, mflux, mlx-audio, mlx-whisper, PyTorch
+  MPS) go into the optional extra `local` of `apps/api/pyproject.toml` with a
+  `sys_platform == 'darwin'` marker, and code that imports them lives only in `providers/local/`,
+  imported inside the function that loads the model. Their modules are listed under
+  `[[tool.mypy.overrides]]` in the root `pyproject.toml`, because CI type-checks without them. A standalone uv script in `apps/api/scripts/` (such as the
   [benchmark](benchmarks.md)) declares them inline instead. CI runs on Linux and must never import
   them.
 - Pipeline steps are tested with fake providers; real models are checked by hand on the Mac and the
@@ -62,7 +64,7 @@ Requirements: macOS on Apple Silicon, [Bun](https://bun.sh) 1.4, [uv](https://do
 
 ```bash
 bun install
-uv sync --all-packages
+uv sync --all-packages --extra local
 bun run dev
 ```
 
