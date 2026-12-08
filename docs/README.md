@@ -10,6 +10,7 @@ it where this table says and link to it from elsewhere. Paths are relative to `d
 | --- | --- |
 | What Reelforge is, for whom, by which principles; what is deliberately not built | `product/vision.md` |
 | What comes in which stage, and when a stage is done | `product/roadmap.md` |
+| How the web app looks: screens, colour, type, spacing, components | `product/design.md` |
 
 ## Architecture
 
