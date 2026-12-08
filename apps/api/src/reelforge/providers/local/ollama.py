@@ -25,6 +25,9 @@ class OllamaProvider:
                     {"role": "user", "content": prompt},
                 ],
                 format=schema,
+                # Qwen3 otherwise thinks for 500–2000 tokens before answering (40–150 s on the
+                # M1 Pro); Gemma 3 accepts the flag too.
+                think=False,
             )
         except ollama.ResponseError as error:
             if error.status_code == 404:

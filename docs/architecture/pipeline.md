@@ -39,11 +39,13 @@ Final model choices, quantisation and keyframe resolution are fixed by the stage
 
 The step asks the LLM for `character`, `style` and 6–8 scenes of `narration` and `image_prompt`,
 using Ollama structured output with the model's JSON schema; `topic` and `motion: parallax` are
-filled in by the step. An answer is rejected when it is not valid JSON, has fewer than 6 or more
-than 8 scenes, or its narration would not take 30–45 s to speak, counted at an estimated 2.5 words
-a second (75–112 words in total) until the voice step measures Kokoro's pace. A rejected answer is
-retried with the reason, up to 3 attempts; then the step fails with the last reason. The model is
-unloaded (`keep_alive: 0`) when the step ends, also on failure.
+filled in by the step. Each narration is 90–130 characters, a limit in the schema that Ollama
+enforces while the model writes; Qwen3 8B ignores word counts in the prompt. Thinking is off
+(`think: false`). An answer is rejected when it is not valid JSON, has fewer than 6 or more than 8
+scenes, or its narration would not take 30–45 s to speak at Kokoro's measured 3.0 words a second
+(90–135 words in total; [benchmarks](../engineering/benchmarks.md)). A rejected answer is retried
+with the answer and the reason, up to 3 attempts; then the step fails with the last reason. The
+model is unloaded (`keep_alive: 0`) when the step ends, also on failure.
 
 ## Memory budget
 

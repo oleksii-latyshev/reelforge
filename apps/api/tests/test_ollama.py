@@ -24,6 +24,7 @@ def test_chat_sends_the_schema_and_returns_the_content() -> None:
     assert requests[0].url.path == "/api/chat"
     assert body["format"] == {"type": "object"}
     assert body["stream"] is False
+    assert body["think"] is False
     assert answer == '{"ok": true}'
 
 

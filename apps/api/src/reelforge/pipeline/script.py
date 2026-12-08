@@ -12,9 +12,16 @@ MIN_SCENES = 6
 MAX_SCENES = 8
 MIN_SECONDS = 30
 MAX_SECONDS = 45
-# Estimated narration pace (about 150 words a minute). Replace it with the measured Kokoro pace
-# once the voice step exists.
-WORDS_PER_SECOND = 2.5
+# Kokoro's pace measured on the M1 Pro (docs/engineering/benchmarks.md).
+WORDS_PER_SECOND = 3.0
+MIN_WORDS = round(MIN_SECONDS * WORDS_PER_SECOND)
+MAX_WORDS = round(MAX_SECONDS * WORDS_PER_SECOND)
+TARGET_WORDS = (MIN_WORDS + MAX_WORDS) // 2
+# Per scene, in characters (about 5.5 per English word with its space). The minimum makes 6 scenes
+# reach the minimum total; the maximum keeps most answers under the maximum total, and the word
+# check below rejects the rest.
+NARRATION_MIN_CHARS = 90
+NARRATION_MAX_CHARS = 130
 MAX_ATTEMPTS = 3
 
 
@@ -38,7 +45,9 @@ class Script(BaseModel):
 
 
 class DraftScene(BaseModel):
-    narration: str = Field(min_length=1)
+    # Ollama compiles the schema into a decoding grammar, so this length is enforced while the
+    # model writes; asked for a word count, Qwen3 8B writes 20–30 % too little.
+    narration: str = Field(min_length=NARRATION_MIN_CHARS, max_length=NARRATION_MAX_CHARS)
     image_prompt: str = Field(min_length=1)
 
 
@@ -52,12 +61,13 @@ class Draft(BaseModel):
     @model_validator(mode="after")
     def fits_video_length(self) -> Self:
         words = sum(len(scene.narration.split()) for scene in self.scenes)
-        seconds = words / WORDS_PER_SECOND
-        if not MIN_SECONDS <= seconds <= MAX_SECONDS:
+        if not MIN_WORDS <= words <= MAX_WORDS:
+            change = round((TARGET_WORDS - words) / len(self.scenes))
+            direction = "longer" if change > 0 else "shorter"
             raise ValueError(
-                f"the narration has {words} words in total, about {seconds:.0f} s spoken; "
-                f"it must have {MIN_SECONDS * WORDS_PER_SECOND:.0f}–"
-                f"{MAX_SECONDS * WORDS_PER_SECOND:.0f} words"
+                f"the narration has {words} words in total, about {words / WORDS_PER_SECOND:.0f} s "
+                f"spoken; it needs {MIN_WORDS}–{MAX_WORDS} words, so make each scene's narration "
+                f"about {abs(change)} words {direction}"
             )
         return self
 
@@ -68,9 +78,9 @@ Return JSON only, matching the given schema.
 - character: one recurring character, described visually so an image model can draw it the same \
 way in every scene.
 - style: one visual style for every image, such as "soft 3D illustration, warm light".
-- scenes: {MIN_SCENES} to {MAX_SCENES} scenes. The narrations together have \
-{MIN_SECONDS * WORDS_PER_SECOND:.0f} to {MAX_SECONDS * WORDS_PER_SECOND:.0f} words, so each scene \
-has one or two short spoken sentences.
+- scenes: {MIN_SCENES} to {MAX_SCENES} scenes.
+- narration: two spoken sentences of 18–22 words together. All narrations together have \
+{MIN_WORDS}–{MAX_WORDS} words.
 - image_prompt: what the image shows in that scene, without repeating the character or style.
 - Write in English. Make the first scene a hook and the last a payoff."""
 
@@ -88,8 +98,8 @@ def generate_script(topic: str, llm: LLMProvider, max_attempts: int = MAX_ATTEMP
             except ValidationError as invalid:
                 error = _summary(invalid)
                 prompt = (
-                    f"Topic: {topic}\n\nYour previous answer was rejected: {error}. "
-                    "Write the script again."
+                    f"Topic: {topic}\n\nYour previous answer:\n{answer}\n\n"
+                    f"It was rejected: {error}. Return the corrected script."
                 )
                 continue
             return Script(

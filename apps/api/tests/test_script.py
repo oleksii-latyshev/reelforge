@@ -29,8 +29,8 @@ class BrokenLLM(FakeLLM):
         raise LLMError("Ollama is not running. Start it with `ollama serve`.")
 
 
-def draft(scenes: int = 6, words_per_scene: int = 15) -> str:
-    narration = " ".join(["word"] * words_per_scene)
+def draft(scenes: int = 6, words_per_scene: int = 15, word: str = "octopus") -> str:
+    narration = " ".join([word] * words_per_scene)
     return json.dumps(
         {
             "character": "a small orange cartoon octopus",
@@ -57,16 +57,19 @@ def test_invalid_json_is_retried_with_the_reason() -> None:
     generate_script("topic", llm)
 
     assert len(llm.prompts) == 2
-    assert "previous answer was rejected" in llm.prompts[1]
+    assert "{not json" in llm.prompts[1]
+    assert "It was rejected: Invalid JSON" in llm.prompts[1]
 
 
 @pytest.mark.parametrize(
     ("answer", "reason"),
     [
         (draft(scenes=5), "scenes"),
-        (draft(scenes=9, words_per_scene=10), "scenes"),
-        (draft(words_per_scene=5), "30 words in total"),
-        (draft(words_per_scene=30), "180 words in total"),
+        (draft(scenes=9, words_per_scene=12), "scenes"),
+        (draft(words_per_scene=5), "at least 90 characters"),
+        (draft(words_per_scene=12), "72 words in total, about 24 s spoken"),
+        (draft(words_per_scene=12), "about 7 words longer"),
+        (draft(scenes=8, words_per_scene=30, word="fin"), "about 16 words shorter"),
     ],
 )
 def test_out_of_range_answers_fail_after_bounded_attempts(answer: str, reason: str) -> None:
