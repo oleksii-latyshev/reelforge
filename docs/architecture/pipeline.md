@@ -34,8 +34,16 @@ Final model choices, quantisation and keyframe resolution are fixed by the stage
 }
 ```
 
-`motion` is `parallax` (default) or `video` (stage 8). The exact schema is a Pydantic model in code
-once stage 2 is built.
+`motion` is `parallax` (default) or `video` (stage 8). The exact schema is the `Script` model in
+`apps/api/src/reelforge/pipeline/script.py`.
+
+The step asks the LLM for `character`, `style` and 6–8 scenes of `narration` and `image_prompt`,
+using Ollama structured output with the model's JSON schema; `topic` and `motion: parallax` are
+filled in by the step. An answer is rejected when it is not valid JSON, has fewer than 6 or more
+than 8 scenes, or its narration would not take 30–45 s to speak, counted at an estimated 2.5 words
+a second (75–112 words in total) until the voice step measures Kokoro's pace. A rejected answer is
+retried with the reason, up to 3 attempts; then the step fails with the last reason. The model is
+unloaded (`keep_alive: 0`) when the step ends, also on failure.
 
 ## Memory budget
 
