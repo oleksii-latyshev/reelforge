@@ -7,6 +7,9 @@ dependencies = []
 
 [tool.uv]
 package = false
+# mflux pins mlx[cuda13]==0.32.2 on Linux, which conflicts with mlx-audio's mlx>=0.32.4 when uv
+# resolves the Linux fork; MLX is never installed on Linux here (the `local` extra is macOS-only).
+override-dependencies = ["mlx>=0.32.4,<0.33 ; sys_platform == 'darwin'"]
 
 [tool.uv.workspace]
 members = ["apps/api"]
@@ -32,6 +35,7 @@ python_version = "3.12"
 [[tool.mypy.overrides]]
 module = [
     "PIL.*",
+    "mflux.*",
     "torch.*",
     "transformers.*",
     "mlx.*",
