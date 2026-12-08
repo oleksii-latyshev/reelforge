@@ -32,7 +32,8 @@ section; never read the docs end to end "for context".
 - Bun is the package manager (`bun install`, `bun run <task>`); Turborepo runs tasks across
   workspaces; Python uses `uv` with one workspace at the root.
 - Apple-Silicon-only libraries (MLX, mflux, mlx-audio, mlx-whisper) are imported only in
-  `apps/api/src/reelforge/providers/local/`; CI runs on Linux and must never import them.
+  `apps/api/src/reelforge/providers/local/` and in standalone uv scripts under `apps/api/scripts/`
+  (own inline dependencies); CI runs on Linux and must never import them.
 - **Look things up instead of guessing.** FastAPI, MLX, mflux, Ollama, fal, Replicate, ElevenLabs,
   Turborepo and Bun APIs change between versions: read the installed package's docs or the
   official API reference before using an API not yet used in this repository.

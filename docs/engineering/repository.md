@@ -7,6 +7,7 @@ reelforge/
 ├── apps/
 │   ├── web/                  # React + Vite client
 │   └── api/                  # Python package `reelforge`: FastAPI server, worker, pipeline
+│       ├── scripts/          # standalone uv scripts, e.g. the model benchmark
 │       ├── src/reelforge/
 │       │   ├── app.py        # FastAPI app
 │       │   ├── queue/        # SQLite job queue and worker loop        (stage 4)
@@ -47,7 +48,9 @@ The Python workspace's `package.json` scripts call `uv run --frozen` against the
   file names). Python: Ruff and mypy strict.
 - Python dependencies that only work on Apple Silicon (MLX, mflux, mlx-audio, mlx-whisper) go into
   an optional dependency group with a `sys_platform == 'darwin'` marker, and code that imports them
-  lives only in `providers/local/`. CI runs on Linux and must never import them.
+  lives only in `providers/local/`. A standalone uv script in `apps/api/scripts/` (such as the
+  [benchmark](benchmarks.md)) declares them inline instead. CI runs on Linux and must never import
+  them.
 - Pipeline steps are tested with fake providers; real models are checked by hand on the Mac and the
   result is written in the PR's Verification section.
 - Conventional Commits: `feat(pipeline): …`, `fix(web): …`, `docs: …`.
