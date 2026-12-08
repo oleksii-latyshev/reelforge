@@ -7,17 +7,17 @@ next through files in `jobs/<job-id>/`.
 
 | # | Step | Input | Output | Default model |
 | --- | --- | --- | --- | --- |
-| 1 | `script` | Topic | `script.json`: character, scenes (narration, image prompt, motion type) | Ollama, Qwen3 8B or Gemma 3 |
-| 2 | `keyframes` | Image prompts + character | One PNG per scene | mflux, FLUX.1 schnell 4-bit |
+| 1 | `script` | Topic | `script.json`: character, scenes (narration, image prompt, motion type) | Ollama, Qwen3 8B (Q4_K_M) |
+| 2 | `keyframes` | Image prompts + character | One 576×1024 PNG per scene | mflux, FLUX.1 schnell 4-bit, low-RAM settings |
 | 3 | `depth` | Keyframes | One depth map per scene | Depth Anything V2 Small |
 | 4 | `motion` | Keyframe + depth map | One clip per scene | Depth parallax rendered with ffmpeg; LTX-Video for `motion: video` scenes |
-| 5 | `voice` | Narration per scene | One WAV per scene | Kokoro |
+| 5 | `voice` | Narration per scene | One WAV per scene, one call per scene | Kokoro |
 | 6 | `subtitles` | Voice WAVs | Word timings per scene | mlx-whisper |
 | 7 | `assemble` | Clips, WAVs, timings | `final.mp4`, 1080×1920 | ffmpeg |
 
-Final model choices, quantisation and keyframe resolution are fixed by the stage 1 benchmarks
-([roadmap](../product/roadmap.md)). Provider alternatives per step are in
-[providers](providers.md).
+Models, quantisation and keyframe resolution follow the stage 1
+[benchmarks](../engineering/benchmarks.md) ([decisions](../decisions.md)). Provider alternatives
+per step are in [providers](providers.md).
 
 ### Script format
 
@@ -41,8 +41,9 @@ once stage 2 is built.
 
 The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by the OS, the browser
 and the GPU. Only one heavy model is loaded at a time; the peak of a run is the peak of its largest
-step, not the sum. The pipeline's peak-memory limit is set after stage 1
-([open question 1](../open-questions.md)).
+step, not the sum. The model manager enforces a limit of 11 GB peak memory per step, leaving about
+5 GB for the OS and a browser. The largest step, `keyframes`, peaks at 10.6 GB
+([benchmarks](../engineering/benchmarks.md#results)).
 
 ## Model manager
 

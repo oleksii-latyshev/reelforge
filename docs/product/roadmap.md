@@ -16,7 +16,7 @@ peak memory: Ollama LLM, Flux schnell 4-bit, Depth Anything V2 Small, Kokoro, ml
 
 - **Done when:** `docs/engineering/benchmarks.md` holds the table; the models, quantisation and
   keyframe resolution that fit 16 GB are chosen and recorded in [decisions](../decisions.md); the
-  peak-memory limit for the pipeline is set ([open question 1](../open-questions.md)).
+  peak-memory limit for the pipeline is set ([memory budget](../architecture/pipeline.md#memory-budget)).
 
 ## Stage 2 — Pipeline from the command line
 

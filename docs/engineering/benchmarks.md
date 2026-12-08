@@ -12,9 +12,9 @@ dependencies, so CI never installs or imports the Apple-Silicon-only libraries i
 | Model | Library | Input | Output |
 | --- | --- | --- | --- |
 | Qwen3 8B, Gemma 3 | Ollama, `/api/generate` with a JSON schema, thinking off | Script prompt for one topic | `script.json` |
-| FLUX.1 schnell, 4-bit (`mflux-community/flux-1-schnell-mflux-q4`) | mflux, 4 steps | One image prompt at 576×1024 and 720×1280 | Two keyframes |
+| FLUX.1 schnell, 4-bit (`mflux-community/flux-1-schnell-mflux-q4`) | mflux, 4 steps | One image prompt: a first image, then one keyframe at 576×1024 and one at 720×1280 | Keyframes |
 | Depth Anything V2 Small | transformers on PyTorch MPS | The 720×1280 keyframe | Depth map |
-| Kokoro 82M | mlx-audio, voice `af_heart` | Seven sentences of narration (about 30 s) | WAV |
+| Kokoro 82M | mlx-audio, voice `af_heart` | Seven sentences of narration (about 30 s), one call per sentence | WAV |
 | Whisper large-v3-turbo | mlx-whisper, word timestamps | The Kokoro WAV | Word timings |
 
 Each model runs in its own child process, so it is fully released before the next one starts.
@@ -40,5 +40,35 @@ uv run --script apps/api/scripts/benchmark_models.py
 
 ## Results
 
-Pending: the first run on the target machine has not happened yet. The table, the machine and the
-date go here from that run's output.
+MacBook Pro, Apple M1 Pro, 16 GB, macOS 27.2.1; 2026-12-08. Ollama 0.40.8, MLX 0.32.5, mflux 0.24.0,
+mlx-audio 0.6.10, mlx-whisper 0.4.3, PyTorch 2.15.0, transformers 5.24.1. The Claude desktop app
+and VS Code were open, as in normal use.
+
+| Model | Load (s) | Run (s) | Wall (s) | Peak memory (GB) | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Qwen3 8B, Q4_K_M | 3.1 | 25.1 | 28.3 | 5.44 | 447 tokens at 18.4 tok/s; valid JSON, 5 scenes |
+| Gemma 3 12B, Q4_K_M | 6.7 | 58.6 | 65.6 | 9.28 | 668 tokens at 11.7 tok/s; valid JSON, 6 scenes |
+| FLUX.1 schnell, 4-bit | 3.6 | 311.0 | 317.6 | 10.64 | Per keyframe: 90.2 s at 576×1024, 129.3 s at 720×1280; first image 91.5 s |
+| Depth Anything V2 Small | 0.8 | 0.8 | 9.9 | 1.54 | One 720×1280 keyframe |
+| Kokoro 82M | 0.4 | 7.2 | 8.3 | 3.44 | 27.9 s of audio, 0.26× real time; 83 words, 3.0 words/s |
+| Whisper large-v3-turbo | 0.5 | 4.3 | 7.3 | 2.77 | 83 words with timestamps; transcript matches the narration exactly |
+
+GB here is 1024³ bytes. *Run* for Flux covers three images: the first image and one keyframe at
+each size.
+
+What else the runs showed:
+
+- **Flux needs mflux's low-RAM settings.** Through the plain Python API it keeps the text
+  encoders and an unbounded MLX cache: 16.2 GB peak and heavy swapping. With the settings the
+  mflux CLI uses for `--low-ram` (text encoders dropped after encoding, 1 GB cache limit, tiled
+  VAE), the peak is 10.6 GB. The script applies them; the pipeline must too.
+- **Flux has no warm-up cost.** The first image takes as long as the next one at the same size,
+  so a job of *n* scenes costs about *n* × 90 s at 576×1024.
+- **Kokoro's memory grows with the length of one call.** One sentence per call peaks at 3.4 GB;
+  the whole 28-second narration in one call peaked at 7.8 GB. The voice step speaks one scene per
+  call.
+- **LLM speed varies between runs.** Over four runs the same day, Qwen3 8B generated 14–23 tok/s
+  and Gemma 3 12B 10–14 tok/s, with Gemma 1.4–1.6× slower in each run.
+- **Both LLMs return valid JSON** when the schema is passed as Ollama's `format`. In this one
+  sample Gemma's narration was more detailed. Qwen's contained a factual slip and a typo in one
+  image prompt.

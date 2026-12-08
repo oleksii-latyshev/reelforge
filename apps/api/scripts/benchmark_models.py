@@ -214,14 +214,38 @@ def mlx_peak() -> int:
 
 
 def bench_flux(out: Path, flux_model: str) -> dict[str, Any]:
+    import mlx.core as mx
+    from mflux.callbacks.instances.memory_saver import MemorySaver
     from mflux.models.common.config.model_config import ModelConfig
     from mflux.models.flux.variants.txt2img.flux import Flux1
 
-    # A Hugging Face repo or folder saved by `mflux-save`; the quantisation is in the weights.
-    flux, load_s = timed(lambda: Flux1(model_config=ModelConfig.schnell(), model_path=flux_model))
+    def load() -> Flux1:
+        # A Hugging Face repo or folder saved by `mflux-save`; the quantisation is in the weights.
+        model = Flux1(model_config=ModelConfig.schnell(), model_path=flux_model)
+        mx.eval(model.parameters())  # weights load lazily otherwise
+        return model
+
+    flux, load_s = timed(load)
+    # What mflux's own CLI does with --low-ram, keeping the transformer for the next image: drop
+    # the text encoders once the prompt is encoded, cap MLX's buffer cache at 1 GB, tile the VAE.
+    flux.callbacks.register(MemorySaver(model=flux, keep_transformer=True))
     per_size: dict[str, float] = {}
-    run_s = 0.0
+    peak_per_size: dict[str, int] = {}
+    # The first image also encodes the prompt and warms up Metal; the pipeline pays that once per
+    # job, so it is timed apart from the per-keyframe times.
+    first_width, first_height = KEYFRAME_SIZES[0]
+    _, first_s = timed(
+        lambda: flux.generate_image(
+            seed=SEED + 1,
+            prompt=IMAGE_PROMPT,
+            num_inference_steps=4,
+            width=first_width,
+            height=first_height,
+        )
+    )
+    run_s = first_s
     for width, height in KEYFRAME_SIZES:
+        mx.reset_peak_memory()
         image, seconds = timed(
             lambda w=width, h=height: flux.generate_image(
                 seed=SEED, prompt=IMAGE_PROMPT, num_inference_steps=4, width=w, height=h
@@ -229,6 +253,7 @@ def bench_flux(out: Path, flux_model: str) -> dict[str, Any]:
         )
         image.save(path=str(out / f"keyframe-{width}x{height}.png"))
         per_size[f"{width}x{height}"] = seconds
+        peak_per_size[f"{width}x{height}"] = mlx_peak()
         run_s += seconds
     return {
         "load_s": load_s,
@@ -236,8 +261,9 @@ def bench_flux(out: Path, flux_model: str) -> dict[str, Any]:
         "detail": {
             "model": flux_model,
             "steps": 4,
+            "first_image_s": first_s,
             "seconds_per_keyframe": per_size,
-            "mlx_peak_bytes": mlx_peak(),
+            "mlx_peak_bytes_per_keyframe": peak_per_size,
         },
     }
 
@@ -387,7 +413,8 @@ def notes(r: dict[str, Any]) -> str:
             f"tok/s, scenes in valid JSON: {d['valid_json_scenes']}"
         )
     if "seconds_per_keyframe" in d:
-        return ", ".join(f"{size}: {s:.1f} s" for size, s in d["seconds_per_keyframe"].items())
+        sizes = ", ".join(f"{size}: {s:.1f} s" for size, s in d["seconds_per_keyframe"].items())
+        return f"first image {d['first_image_s']:.1f} s; then per keyframe {sizes}"
     if "real_time_factor" in d:
         return f"{d['audio_s']:.1f} s of audio, real-time factor {d['real_time_factor']:.2f}"
     if "words" in d:
