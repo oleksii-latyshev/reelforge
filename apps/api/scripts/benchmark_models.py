@@ -19,7 +19,7 @@ Run from the repository root (macOS on Apple Silicon only; CI never runs or impo
 
 Each model runs in its own child process, so the model is fully released before the next one
 starts and the child's peak memory belongs to that model alone. Ollama models run inside the
-Ollama server; their peak is read from the Ollama runner process and they are unloaded with
+Ollama server; their peak is read from the process that serves the model and they are unloaded with
 `keep_alive: 0`. Results go to `jobs/benchmarks/<timestamp>/results.json` and a Markdown table is
 printed for `docs/engineering/benchmarks.md`.
 """
@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any
 
 OLLAMA_URL = "http://127.0.0.1:11434"
-FLUX_DEFAULT = "schnell"
+FLUX_DEFAULT = "mflux-community/flux-1-schnell-mflux-q4"  # pre-quantised 4-bit, not gated
 DEPTH_REPO = "depth-anything/Depth-Anything-V2-Small-hf"
 KOKORO_REPO = "mlx-community/Kokoro-82M-bf16"
 WHISPER_REPO = "mlx-community/whisper-large-v3-turbo"
@@ -65,6 +65,7 @@ NARRATION = (
     "Strangely, the main heart stops beating while the octopus swims, "
     "which is why it would rather crawl."
 )
+NARRATION_SENTENCES = [s.strip() for s in NARRATION.split(". ") if s.strip()]
 SCRIPT_PROMPT = f"""Write the script for a 30-second vertical explainer video.
 Topic: {TOPIC}
 Return JSON with: "topic"; "character" (one visual description reused in every image);
@@ -99,23 +100,34 @@ GB = 1024**3
 # --- memory -------------------------------------------------------------------------------------
 
 
-def lifetime_peak_footprint(pid: int) -> int:
-    """Return the lifetime peak physical footprint of a process in bytes.
-
-    The physical footprint is what Activity Monitor shows as "Memory"; on Apple Silicon it includes
-    the process's Metal (GPU) allocations in unified memory. Read through `proc_pid_rusage` with
-    `RUSAGE_INFO_V4`, field `ri_lifetime_max_phys_footprint` (<sys/resource.h>).
-    """
+def rusage(pid: int) -> list[int]:
+    """Return the `rusage_info_v4` fields of a process (`proc_pid_rusage`, <sys/resource.h>)."""
     libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
     buffer = (ctypes.c_uint64 * 64)()  # rusage_info_v4 is 16 bytes of uuid + 37 uint64 fields
     if libproc.proc_pid_rusage(pid, 4, ctypes.byref(buffer)) != 0:
         raise OSError(f"proc_pid_rusage failed for pid {pid}")
-    fields = buffer[2:]  # skip ri_uuid
-    return int(fields[28])  # ri_lifetime_max_phys_footprint
+    return [int(field) for field in buffer[2:]]  # skip ri_uuid
+
+
+def lifetime_peak_footprint(pid: int) -> int:
+    """Return the lifetime peak physical footprint of a process in bytes.
+
+    The physical footprint is what Activity Monitor shows as "Memory"; on Apple Silicon it includes
+    the process's Metal (GPU) allocations in unified memory.
+    """
+    return rusage(pid)[28]  # ri_lifetime_max_phys_footprint
+
+
+def resident_size(pid: int) -> int:
+    """Return the resident size of a process in bytes, including file-mapped pages."""
+    return rusage(pid)[6]  # ri_resident_size
 
 
 def ollama_runner_pids() -> list[int]:
-    result = subprocess.run(["pgrep", "-f", "ollama runner"], capture_output=True, text=True)
+    # Ollama 0.40 serves each loaded model from a `llama-server` child; older versions from
+    # `ollama runner`.
+    pattern = "ollama runner|lib/ollama/llama-server"
+    result = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True)
     return [int(pid) for pid in result.stdout.split()]
 
 
@@ -154,8 +166,12 @@ def bench_ollama(model: str, out: Path) -> dict[str, Any]:
             },
         )
         run_s = time.perf_counter() - start
+        # Ollama maps some models' weights from the file; those pages count as resident but
+        # not in the footprint, so take the larger of the two while the model is still loaded.
         pids = ollama_runner_pids()
-        peak = max((lifetime_peak_footprint(pid) for pid in pids), default=0)
+        peak = max(
+            (max(lifetime_peak_footprint(pid), resident_size(pid)) for pid in pids), default=0
+        )
     finally:
         ollama("/api/generate", {"model": model, "keep_alive": 0})
     text = response["response"]
@@ -201,12 +217,8 @@ def bench_flux(out: Path, flux_model: str) -> dict[str, Any]:
     from mflux.models.common.config.model_config import ModelConfig
     from mflux.models.flux.variants.txt2img.flux import Flux1
 
-    if flux_model == FLUX_DEFAULT:
-        flux, load_s = timed(lambda: Flux1.from_name(model_name="schnell", quantize=4))
-    else:  # a folder or repo saved by `mflux-save --model schnell --quantize 4`
-        flux, load_s = timed(
-            lambda: Flux1(model_config=ModelConfig.schnell(), model_path=flux_model)
-        )
+    # A Hugging Face repo or folder saved by `mflux-save`; the quantisation is in the weights.
+    flux, load_s = timed(lambda: Flux1(model_config=ModelConfig.schnell(), model_path=flux_model))
     per_size: dict[str, float] = {}
     run_s = 0.0
     for width, height in KEYFRAME_SIZES:
@@ -264,7 +276,13 @@ def bench_kokoro(out: Path) -> dict[str, Any]:
     model, load_s = timed(lambda: load(KOKORO_REPO))
 
     def speak() -> list[Any]:
-        return [r.audio for r in model.generate(text=NARRATION, voice="af_heart", lang_code="a")]
+        # One call per sentence, as the pipeline makes one WAV per scene; memory grows with the
+        # length of a single call.
+        return [
+            r.audio
+            for sentence in NARRATION_SENTENCES
+            for r in model.generate(text=sentence, voice="af_heart", lang_code="a")
+        ]
 
     chunks, run_s = timed(speak)
     audio = np.array(mx.concatenate(chunks, axis=0))
@@ -384,7 +402,7 @@ def main() -> None:
     parser.add_argument(
         "--flux-model",
         default=FLUX_DEFAULT,
-        help="'schnell' (quantise on load) or a folder saved by mflux-save -q 4",
+        help="Hugging Face repo or folder with FLUX.1 schnell weights saved by mflux-save",
     )
     parser.add_argument("--child", help=argparse.SUPPRESS)
     args = parser.parse_args()

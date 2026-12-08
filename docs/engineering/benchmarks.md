@@ -12,7 +12,7 @@ dependencies, so CI never installs or imports the Apple-Silicon-only libraries i
 | Model | Library | Input | Output |
 | --- | --- | --- | --- |
 | Qwen3 8B, Gemma 3 | Ollama, `/api/generate` with a JSON schema, thinking off | Script prompt for one topic | `script.json` |
-| FLUX.1 schnell, 4-bit | mflux, 4 steps | One image prompt at 576×1024 and 720×1280 | Two keyframes |
+| FLUX.1 schnell, 4-bit (`mflux-community/flux-1-schnell-mflux-q4`) | mflux, 4 steps | One image prompt at 576×1024 and 720×1280 | Two keyframes |
 | Depth Anything V2 Small | transformers on PyTorch MPS | The 720×1280 keyframe | Depth map |
 | Kokoro 82M | mlx-audio, voice `af_heart` | Seven sentences of narration (about 30 s) | WAV |
 | Whisper large-v3-turbo | mlx-whisper, word timestamps | The Kokoro WAV | Word timings |
@@ -23,7 +23,9 @@ Each model runs in its own child process, so it is fully released before the nex
   **Wall** is the whole child process, including Python imports.
 - **Peak memory** is the process's lifetime peak physical footprint (`proc_pid_rusage`,
   `ri_lifetime_max_phys_footprint`): what Activity Monitor shows as Memory, including Metal
-  allocations in unified memory. For Ollama it is read from the Ollama runner process, and the
+  allocations in unified memory. For Ollama it is read from the process that serves the model
+  (`llama-server` in Ollama 0.40), as the larger of that footprint and the resident size, because
+  Ollama maps some models' weights from the file and those pages are not in the footprint. The
   model is unloaded with `keep_alive: 0` afterwards.
 - Weights are already downloaded before a run, so no time is download time. Nothing else heavy
   runs during the benchmark; Ollama must have no model loaded when it starts.
