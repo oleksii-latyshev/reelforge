@@ -1,4 +1,4 @@
-"""Step 6, `subtitles`: each `voice/scene-NN.wav` becomes `subtitles/scene-NN.json`."""
+"""Step 5, `subtitles`: each `voice/scene-NN.wav` becomes `subtitles/scene-NN.json`."""
 
 import os
 from pathlib import Path

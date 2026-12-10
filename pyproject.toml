@@ -34,7 +34,6 @@ python_version = "3.12"
 # The `local` extra installs these on macOS only; CI on Linux type-checks without them.
 [[tool.mypy.overrides]]
 module = [
-    "PIL.*",
     "mflux.*",
     "torch.*",
     "transformers.*",

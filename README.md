@@ -50,6 +50,14 @@ bun run dev
 
 The web app opens on Vite's port and proxies `/api` to the FastAPI server on port 8000.
 
+To make a video from the command line, with Ollama running (`ollama serve`, `ollama pull qwen3:8b`):
+
+```bash
+uv run --all-packages reelforge run "Why octopuses have three hearts"
+```
+
+It prints each step as it starts and finishes and writes `jobs/<date-time>/assemble/final.mp4`.
+
 ## Development
 
 | Command | What it does |

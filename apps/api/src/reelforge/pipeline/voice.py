@@ -1,4 +1,4 @@
-"""Step 5, `voice`: each scene's narration becomes `voice/scene-NN.wav`."""
+"""Step 4, `voice`: each scene's narration becomes `voice/scene-NN.wav`."""
 
 import os
 import wave
