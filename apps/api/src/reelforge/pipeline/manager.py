@@ -92,7 +92,7 @@ def reset_peak() -> None:
 
 
 def peak() -> int:
-    """Peak memory in bytes since `reset_peak`, plus any loaded Ollama model's server process."""
+    """Peak memory in bytes since `reset_peak`, plus any model server process (Ollama, ComfyUI)."""
     if sys.platform != "darwin":
         # CI on Linux has no footprint counters: the lifetime peak resident size, in KiB.
         import resource
@@ -101,8 +101,19 @@ def peak() -> int:
     own = rusage(os.getpid())[33]  # ri_interval_max_phys_footprint
     # Like the benchmark: Ollama's model weights are file-mapped, so they show in the resident size
     # but not in the footprint.
-    served = sum(max(rusage(pid)[28], rusage(pid)[6]) for pid in ollama_runner_pids())
+    # A ComfyUI server is started by its step (LTX-Video), so its lifetime peak is the step's.
+    served = sum(served_peak(pid) for pid in ollama_runner_pids() + comfyui_pids())
     return int(own + served)
+
+
+def served_peak(pid: int) -> int:
+    """A model server's peak: its lifetime peak footprint, or its resident size if larger."""
+    try:
+        fields = rusage(pid)
+    except OSError:
+        # The process ended after `pgrep` listed it (macOS `pgrep` can even list itself).
+        return 0
+    return max(fields[28], fields[6])
 
 
 def rusage(pid: int) -> list[int]:
@@ -119,4 +130,14 @@ def ollama_runner_pids() -> list[int]:
     # `ollama runner`.
     pattern = "ollama runner|lib/ollama/llama-server"
     result = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True)
+    return [int(pid) for pid in result.stdout.split()]
+
+
+def comfyui_pids() -> list[int]:
+    # Only the server `providers/local/comfyui.py` starts, never one the owner runs by hand.
+    from reelforge.providers.local.comfyui import PORT
+
+    result = subprocess.run(
+        ["pgrep", "-f", f"main.py --listen 127.0.0.1 --port {PORT}"], capture_output=True, text=True
+    )
     return [int(pid) for pid in result.stdout.split()]

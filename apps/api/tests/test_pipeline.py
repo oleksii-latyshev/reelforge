@@ -11,7 +11,8 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from reelforge.cli import Providers, run_pipeline
+from reelforge.cli import Providers, motion_step, run_pipeline
+from reelforge.pipeline.manager import NoModel
 from reelforge.providers.image import ImageRequest
 from reelforge.providers.motion import CameraMove
 from reelforge.providers.transcribe import Word
@@ -171,3 +172,16 @@ def test_run_pipeline_makes_a_vertical_video_with_sound(tmp_path: Path) -> None:
         "script", "keyframes", "depth", "voice", "subtitles", "motion", "assemble",
     ]  # fmt: skip
     assert all(step["status"] == "done" for step in metrics["steps"].values())
+
+
+def test_motion_step_loads_the_video_model_only_when_video_is_enabled() -> None:
+    def fail() -> Any:
+        raise AssertionError("not called")
+
+    class FakeVideo(FakeMotion):
+        def unload(self) -> None:
+            pass
+
+    assert motion_step(Providers(fail, fail, fail, fail, fail, FakeMotion)).model is NoModel
+    video = Providers(fail, fail, fail, fail, fail, FakeMotion, video=FakeVideo)
+    assert motion_step(video).model is FakeVideo

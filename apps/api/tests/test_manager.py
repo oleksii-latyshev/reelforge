@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from reelforge.pipeline import manager
 from reelforge.pipeline.manager import PEAK_LIMIT, NoModel, Step, run_step
 
 
@@ -49,3 +50,8 @@ def test_metrics_json_keeps_every_step(tmp_path: Path) -> None:
     assert list(metrics["steps"]) == ["script", "assemble"]
     assert set(metrics["steps"]["script"]) == {"status", "seconds", "peak_bytes"}
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_server_that_ended_after_pgrep_adds_nothing() -> None:
+    # No process has this pid: pid_max on macOS is 99999.
+    assert manager.served_peak(999_999) == 0

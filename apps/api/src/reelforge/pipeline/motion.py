@@ -33,29 +33,36 @@ def voice_seconds(job_dir: Path, number: int) -> float:
 
 
 def run(
-    job_dir: Path, motion: MotionProvider, seconds: Sequence[float] | None = None
+    job_dir: Path,
+    motion: MotionProvider,
+    seconds: Sequence[float] | None = None,
+    video: MotionProvider | None = None,
 ) -> list[Path]:
-    """Render every scene's clip; `seconds` overrides the lengths read from the voice WAVs."""
+    """Render every scene's clip; `seconds` overrides the lengths read from the voice WAVs.
+
+    Scenes marked `motion: video` are rendered by `video`, which is opt-in (LTX-Video).
+    """
     script = Script.model_validate_json((job_dir / "script" / "script.json").read_text("utf-8"))
     count = len(script.scenes)
     for number, scene in enumerate(script.scenes, start=1):
-        if scene.motion != "parallax":
+        if scene.motion == "video" and video is None:
             raise MotionError(
-                f"Scene {number} asks for motion '{scene.motion}', which arrives in stage 8; "
-                "set it to 'parallax' in script.json."
+                f"Scene {number} asks for motion 'video'; run with --video to render it with "
+                "LTX-Video (experimental), or set it to 'parallax' in script.json."
             )
     if seconds is None:
         seconds = [voice_seconds(job_dir, number) for number in range(1, count + 1)]
     if len(seconds) != count:
         raise MotionError(f"Got {len(seconds)} clip lengths for {count} scenes.")
     paths = []
-    for number, length in enumerate(seconds, start=1):
+    for number, (scene, length) in enumerate(zip(script.scenes, seconds, strict=True), start=1):
+        provider = video if scene.motion == "video" and video is not None else motion
         path = motion_path(job_dir, number)
         path.parent.mkdir(parents=True, exist_ok=True)
         # Rendered under a temporary name, then renamed, so a crash never leaves a clip that
         # looks finished.
         temporary = path.with_suffix(".tmp.mp4")
-        motion.render(
+        provider.render(
             job_dir / "keyframes" / f"scene-{number:02d}.png",
             job_dir / "depth" / f"scene-{number:02d}.png",
             camera_move(number),

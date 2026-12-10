@@ -16,3 +16,11 @@ class MotionProvider(Protocol):
     ) -> None:
         """Write an MP4 clip of `seconds` to `output`, moving the camera through the keyframe."""
         ...
+
+
+class VideoProvider(MotionProvider, Protocol):
+    """A `MotionProvider` backed by a video model; the model manager unloads it after the step."""
+
+    def unload(self) -> None:
+        """Release the model from memory; a no-op when nothing is loaded."""
+        ...
