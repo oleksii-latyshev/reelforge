@@ -133,7 +133,7 @@ def test_motion_needs_one_length_per_scene(tmp_path: Path) -> None:
         motion.run(tmp_path, FakeMotion(), seconds=[1.0] * 5)
 
 
-def test_motion_refuses_video_scenes_before_rendering_any(tmp_path: Path) -> None:
+def test_motion_refuses_video_scenes_unless_video_is_enabled(tmp_path: Path) -> None:
     write_script(tmp_path)
     path = tmp_path / "script" / "script.json"
     script = Script.model_validate_json(path.read_text("utf-8"))
@@ -145,3 +145,39 @@ def test_motion_refuses_video_scenes_before_rendering_any(tmp_path: Path) -> Non
         motion.run(tmp_path, provider, seconds=[1.0] * 6)
 
     assert provider.calls == []
+
+
+def test_motion_renders_video_scenes_with_the_video_provider(tmp_path: Path) -> None:
+    write_script(tmp_path)
+    path = tmp_path / "script" / "script.json"
+    script = Script.model_validate_json(path.read_text("utf-8"))
+    script.scenes[1] = Scene(narration="n", image_prompt="p", motion="video")
+    path.write_text(script.model_dump_json(), encoding="utf-8")
+    parallax, video = FakeMotion(), FakeMotion()
+
+    motion.run(tmp_path, parallax, seconds=[1.0, 2.5, 1.0, 1.0, 1.0, 1.0], video=video)
+
+    assert [call[4].name for call in video.calls] == ["scene-02.tmp.mp4"]
+    assert video.calls[0][3] == 2.5
+    assert len(parallax.calls) == 5
+
+
+def test_a_resumed_step_never_calls_the_video_provider_for_finished_clips(tmp_path: Path) -> None:
+    write_script(tmp_path)
+    path = tmp_path / "script" / "script.json"
+    script = Script.model_validate_json(path.read_text("utf-8"))
+    script.scenes[1] = Scene(narration="n", image_prompt="p", motion="video")
+    path.write_text(script.model_dump_json(), encoding="utf-8")
+    for number in (1, 2):
+        motion.motion_path(tmp_path, number).parent.mkdir(exist_ok=True)
+        motion.motion_path(tmp_path, number).write_bytes(b"done")
+    parallax, video = FakeMotion(), FakeMotion()
+
+    motion.run(tmp_path, parallax, seconds=[1.0] * 6, video=video)
+
+    # LTX-Video starts ComfyUI on its first render, so a finished video clip loads no model.
+    assert video.calls == []
+    assert [call[4].name for call in parallax.calls] == [
+        f"scene-{n:02d}.tmp.mp4" for n in range(3, 7)
+    ]
+    assert motion.motion_path(tmp_path, 2).read_bytes() == b"done"

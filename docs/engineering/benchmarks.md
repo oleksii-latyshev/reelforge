@@ -92,3 +92,36 @@ limit.
 
 The script peak is higher than Qwen3 alone (5.4 GB) because it adds the pipeline's own process
 to Ollama's.
+
+## LTX-Video
+
+The `motion` step alone with `--video` on the job above, with scenes 2 and 4 set to
+`"motion": "video"`, on the same machine, 2026-12-10. ComfyUI at commit `fdeffc2`, PyTorch 2.15.0;
+LTX-Video 2B 0.9.8 distilled, bf16, 480×832, 97 frames at 24 fps, 8 steps. The step's time and
+peak come from `metrics.json`, which includes the ComfyUI server; each clip was timed around its
+`render` call.
+
+| | Wall (s) | Peak memory (GB) |
+| --- | --- | --- |
+| Scene 2 (6.1 s): encode both prompts, restart ComfyUI, render | 273.9 | |
+| Scene 4 (6.9 s): render | 198.3 | |
+| Whole step, 2 video and 4 parallax clips | 497.6 | 9.7 |
+
+A video clip takes about 3.3 min against about 7 s for a parallax clip, and the text encoding
+adds about 1 min once per job. In ComfyUI, one render takes 195 s: 8 sampling steps of about
+14 s, then 46 s of tiled decoding. The peak is the one-off text encoding (T5 in fp16 on the CPU,
+9.7 GB); rendering stays under 9.3 GB.
+
+How the peak came down to that, one measured run each:
+
+| Graph | Peak (GB) | What set it |
+| --- | --- | --- |
+| One graph with the checkpoint and T5 | 16.4 | Both models loaded together; 3.4 GB swapped |
+| T5 in its own prompt, conditioning saved | 13.1 | Decoding all 97 frames at once, plus 4 GB T5 left in the process |
+| ComfyUI restarted after encoding, decode in tiles of 32 frames | 11.3 | Loading the checkpoint: the file and the model briefly held together |
+| Diffusion model and VAE split into two files, tiles of 16 frames | 9.7 | T5 encoding |
+
+Quality, judged from frames of the two clips: with a prompt naming only the camera move, the
+cartoon octopus became a person within two seconds. With the scene's image prompt, style and
+character in the prompt, it stays the same octopus, but details melt in the first half second
+(the heart it holds dissolves). LTX-Video therefore stays an opt-in experiment.

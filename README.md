@@ -33,7 +33,7 @@ Planned providers; the table gains a status column as each one is built.
 | --- | --- | --- |
 | Script | Ollama | — |
 | Keyframes | mflux (FLUX.1 schnell) | fal, Replicate (FLUX.1 schnell) — Ready to connect |
-| Motion | Depth parallax, LTX-Video | fal (Kling O3, Veo 3 Fast), Replicate (Kling 2.6) — Ready to connect |
+| Motion | Depth parallax; LTX-Video for scenes marked `video` (experiment, `--video`) | fal (Kling O3, Veo 3 Fast), Replicate (Kling 2.6) — Ready to connect |
 | Voice | Kokoro | ElevenLabs (Flash v2.5, free tier) — Verified live |
 | Subtitles | mlx-whisper | — |
 
@@ -57,6 +57,11 @@ uv run --all-packages reelforge run "Why octopuses have three hearts"
 ```
 
 It prints each step as it starts and finishes and writes `jobs/<date-time>/assemble/final.mp4`.
+
+Experiment: scenes set to `"motion": "video"` in `script.json` get generated motion from LTX-Video
+with `--video`. It needs ComfyUI ([setup](docs/engineering/repository.md#comfyui-for-video-scenes-optional))
+and is slow: about 3.3 min per clip on an M1 Pro 16 GB against seconds for parallax, and details
+can melt in the first half second ([benchmarks](docs/engineering/benchmarks.md#ltx-video)).
 
 ## Development
 
@@ -83,5 +88,6 @@ are downloaded on first run and keep their own licences:
 | [Qwen3 8B](https://huggingface.co/Qwen/Qwen3-8B) | Apache-2.0 |
 | [Gemma 3](https://ai.google.dev/gemma/terms) | Gemma Terms of Use, with a prohibited-use policy |
 | [LTX-Video](https://huggingface.co/Lightricks/LTX-Video) | Per version: Open RAIL-M for 2B 0.9.5, LTXV Open Weights License from 0.9.6 (free below $10M annual revenue); both restrict some uses and require disclosing output as machine-generated |
+| [T5-XXL](https://huggingface.co/google/t5-v1_1-xxl) (LTX-Video's text encoder) | Apache-2.0 |
 
 Check a model's licence before using its output commercially.

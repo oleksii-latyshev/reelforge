@@ -78,7 +78,20 @@ the clip. A camera move runs on top, eased in and out:
 | 4, 8, … | Pan left, the same way |
 
 The filter graph is built in `apps/api/src/reelforge/providers/local/parallax.py`, which documents
-each filter. A scene marked `motion: video` fails the step until stage 8.
+each filter.
+
+A scene marked `motion: video` gets generated motion from LTX-Video 2B (0.9.8 distilled, bf16) in
+ComfyUI. This is an experiment, off unless the run asks for it (`reelforge run --video`); without
+it, such a scene fails the step. `providers/local/ltx_video.py` starts ComfyUI on the first video
+scene, with its own input and output folders. The prompt for each video scene combines its image
+prompt, the style, the character and the camera move. T5 encodes all of them in one ComfyUI prompt
+of its own, and ComfyUI then restarts, so the text encoder and the video model are never in memory
+together. ComfyUI stops when the step ends, and the model leaves memory with the process.
+
+The model renders 480×832 at 24 fps, at most 97 frames (about 4 s). ffmpeg then slows the clip
+down to fill the scene, at most 1.5×, holds the last frame for the rest, and scales it to
+1080×1920 at 30 fps. The ComfyUI server's peak memory counts towards the step's. A clip takes
+about 3.3 min and the step peaks at 9.7 GB ([benchmarks](../engineering/benchmarks.md#ltx-video)).
 
 ### Voice
 
@@ -136,7 +149,7 @@ and the command exits with status 1.
 `reelforge run --job-dir <dir>` without a topic resumes that job (the topic is read from
 `script/script.json`); with a topic and an existing folder it resumes as well.
 `reelforge regenerate <dir> --scene N` redoes scene *N* and the final video. Both follow
-[Resume](#resume).
+[Resume](#resume), and both take `--video` for scenes marked `video`.
 
 ## Memory budget
 
@@ -191,6 +204,7 @@ calls the same functions.
   skips a finished step without loading its model.
 - A step that runs again processes only the scenes whose output is missing; scenes written before
   a crash are kept. `assemble` always renders the whole video.
+  A resumed `motion` step starts ComfyUI only if a `video` scene's clip is missing.
 - `regenerate_scene(job_dir, n)` deletes scene *n*'s outputs from `keyframes` onwards (`keyframes`,
   `depth`, `voice`, `subtitles`, `motion`) and the final video, and removes those steps from
   `metrics.json`, so they count as `pending`. The next run redraws only scene *n*, then assembles;

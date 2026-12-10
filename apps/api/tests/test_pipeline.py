@@ -12,8 +12,9 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from reelforge.cli import Providers, main, run_pipeline
+from reelforge.cli import Providers, main, motion_step, run_pipeline
 from reelforge.pipeline.job import JobError, regenerate_scene
+from reelforge.pipeline.manager import NoModel
 from reelforge.providers.image import ImageRequest
 from reelforge.providers.motion import CameraMove
 from reelforge.providers.transcribe import Word
@@ -273,3 +274,19 @@ def test_the_cli_reports_a_bad_scene(tmp_path: Path, capsys: pytest.CaptureFixtu
 def test_the_cli_needs_a_topic_or_a_job_to_resume() -> None:
     with pytest.raises(SystemExit):
         main(["run"])
+
+
+def test_motion_step_loads_the_video_model_only_when_video_is_enabled() -> None:
+    models = Models()
+
+    class FakeVideo(FakeMotion):
+        def unload(self) -> None:
+            pass
+
+    def video() -> FakeVideo:
+        return FakeVideo(models)
+
+    assert motion_step(fakes(models)).model is NoModel
+    providers = fakes(models)
+    with_video = Providers(**{**providers.__dict__, "video": video})
+    assert motion_step(with_video).model is video

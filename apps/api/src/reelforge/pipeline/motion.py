@@ -33,16 +33,23 @@ def voice_seconds(job_dir: Path, number: int) -> float:
 
 
 def run(
-    job_dir: Path, motion: MotionProvider, seconds: Sequence[float] | None = None
+    job_dir: Path,
+    motion: MotionProvider,
+    seconds: Sequence[float] | None = None,
+    video: MotionProvider | None = None,
 ) -> list[Path]:
-    """Render every scene that has no clip yet; `seconds` overrides the voice WAVs' lengths."""
+    """Render every scene that has no clip yet; `seconds` overrides the voice WAVs' lengths.
+
+    Scenes marked `motion: video` are rendered by `video`, which is opt-in (LTX-Video). It starts
+    its model on its first scene, so a resumed step whose video clips all exist never loads it.
+    """
     script = Script.model_validate_json((job_dir / "script" / "script.json").read_text("utf-8"))
     count = len(script.scenes)
     for number, scene in enumerate(script.scenes, start=1):
-        if scene.motion != "parallax":
+        if scene.motion == "video" and video is None:
             raise MotionError(
-                f"Scene {number} asks for motion '{scene.motion}', which arrives in stage 8; "
-                "set it to 'parallax' in script.json."
+                f"Scene {number} asks for motion 'video'; run with --video to render it with "
+                "LTX-Video (experimental), or set it to 'parallax' in script.json."
             )
     if seconds is not None and len(seconds) != count:
         raise MotionError(f"Got {len(seconds)} clip lengths for {count} scenes.")
@@ -53,8 +60,10 @@ def run(
         for number, _ in missing
     }
     for number, path in missing:
+        scene = script.scenes[number - 1]
+        provider = video if scene.motion == "video" and video is not None else motion
         with atomic_path(path) as temporary:
-            motion.render(
+            provider.render(
                 job_dir / "keyframes" / f"scene-{number:02d}.png",
                 job_dir / "depth" / f"scene-{number:02d}.png",
                 camera_move(number),

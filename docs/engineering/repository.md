@@ -71,6 +71,34 @@ bun run dev
 
 `bun install` also installs the Lefthook pre-commit hook. `bun run verify` runs every check CI runs.
 
+### ComfyUI for video scenes (optional)
+
+Only `--video` needs it ([pipeline](../architecture/pipeline.md#depth-and-motion)).
+ComfyUI lives outside the repository, by default in `~/ComfyUI` (`REELFORGE_COMFYUI` points
+elsewhere), with its own environment in `.venv`; Reelforge starts it on port 8189 and stops it.
+The server's output goes to `reelforge.log` in that folder.
+
+```bash
+git clone https://github.com/comfyanonymous/ComfyUI ~/ComfyUI
+cd ~/ComfyUI && uv venv --python 3.12 && uv pip install -r requirements.txt
+```
+
+Download two model files, about 16 GB in all:
+
+| File | Folder in ComfyUI | Size | From |
+| --- | --- | --- | --- |
+| `ltxv-2b-0.9.8-distilled.safetensors` | `models/checkpoints` | 6.3 GB | [Lightricks/LTX-Video](https://huggingface.co/Lightricks/LTX-Video) |
+| `t5xxl_fp16.safetensors` | `models/text_encoders` | 9.8 GB | [comfyanonymous/flux_text_encoders](https://huggingface.co/comfyanonymous/flux_text_encoders) |
+
+The fp8 versions of both are smaller but do not run on the Mac GPU (MPS). Then split the
+checkpoint into its diffusion model and VAE, which load one at a time
+([benchmarks](benchmarks.md#ltx-video)); this writes 6.3 GB more, and the checkpoint itself is no
+longer needed afterwards:
+
+```bash
+~/ComfyUI/.venv/bin/python apps/api/scripts/split_ltxv_checkpoint.py ~/ComfyUI
+```
+
 ## Tests
 
 | Level | What | Where it runs |

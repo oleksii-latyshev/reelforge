@@ -26,7 +26,7 @@ from reelforge.pipeline.subtitles import SubtitlesError
 from reelforge.providers.depth import DepthProvider
 from reelforge.providers.image import ImageError, ImageProvider
 from reelforge.providers.llm import LLMError, LLMProvider
-from reelforge.providers.motion import MotionError, MotionProvider
+from reelforge.providers.motion import MotionError, MotionProvider, VideoProvider
 from reelforge.providers.transcribe import TranscribeProvider
 from reelforge.providers.voice import VoiceProvider
 
@@ -46,9 +46,11 @@ class Providers:
     voice: Callable[[], VoiceProvider]
     transcriber: Callable[[], TranscribeProvider]
     motion: Callable[[], MotionProvider]
+    # Opt-in, experimental: renders scenes marked `motion: video` (stage 8).
+    video: Callable[[], VideoProvider] | None = None
 
 
-def local_providers() -> Providers:
+def local_providers(video: bool = False) -> Providers:
     def llm() -> LLMProvider:
         from reelforge.providers.local.ollama import OllamaProvider
 
@@ -79,7 +81,20 @@ def local_providers() -> Providers:
 
         return ParallaxProvider()
 
-    return Providers(llm, images, depth_model, voice_model, transcriber, motion_renderer)
+    def video_renderer() -> VideoProvider:
+        from reelforge.providers.local.ltx_video import LtxVideoProvider
+
+        return LtxVideoProvider()
+
+    return Providers(
+        llm,
+        images,
+        depth_model,
+        voice_model,
+        transcriber,
+        motion_renderer,
+        video_renderer if video else None,
+    )
 
 
 def steps(topic: str, providers: Providers) -> list[Step[Any]]:
@@ -90,10 +105,21 @@ def steps(topic: str, providers: Providers) -> list[Step[Any]]:
         Step("depth", providers.depth, depth.run),
         Step("voice", providers.voice, voice.run),
         Step("subtitles", providers.transcriber, subtitles.run),
-        # ffmpeg renders, no model.
-        Step("motion", NoModel, lambda job, _: motion.run(job, providers.motion())),
+        motion_step(providers),
         Step("assemble", NoModel, lambda job, _: assemble.run(job)),
     ]
+
+
+def motion_step(providers: Providers) -> Step[Any]:
+    if providers.video is None:
+        # ffmpeg renders, no model.
+        return Step("motion", NoModel, lambda job, _: motion.run(job, providers.motion()))
+    # The video model (LTX-Video in ComfyUI) loads on the first `video` scene and unloads after.
+    return Step(
+        "motion",
+        providers.video,
+        lambda job, video: motion.run(job, providers.motion(), video=video),
+    )
 
 
 def run_pipeline(
@@ -144,6 +170,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     regenerate.add_argument("job_dir", type=Path, help="the job's folder")
     regenerate.add_argument("--scene", type=int, required=True, help="scene number, from 1")
+    for command in (run, regenerate):
+        command.add_argument(
+            "--video",
+            action="store_true",
+            help="render `motion: video` scenes with LTX-Video in ComfyUI (experimental, slow)",
+        )
     args = parser.parse_args(argv)
 
     if args.command == "run" and args.topic is None and args.job_dir is None:
@@ -155,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
             deleted = regenerate_scene(job_dir, args.scene)
             print(f"Scene {args.scene}: deleted {len(deleted)} files")
         topic = args.topic if args.command == "run" and args.topic else job_topic(job_dir)
-        final = run_pipeline(topic, job_dir, local_providers())
+        final = run_pipeline(topic, job_dir, local_providers(video=args.video))
     except STEP_ERRORS as error:
         print(f"Failed: {error}", file=sys.stderr)
         return 1
