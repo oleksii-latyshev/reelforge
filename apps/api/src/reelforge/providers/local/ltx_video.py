@@ -5,6 +5,17 @@ official LTXV image-to-video example (comfyanonymous.github.io/ComfyUI_examples/
 nodes only; the node inputs are those of `comfy_extras/nodes_lt.py` and `nodes_video.py`.
 LTX-Video needs a width and height divisible by 32 and 8n + 1 frames.
 
+Memory, measured on the M1 Pro 16 GB (docs/engineering/benchmarks.md), shapes the graphs:
+
+- The text encoder (T5-XXL, 9 GB) and the video model do not fit together, and ComfyUI loads them
+  in no fixed order. So the first `video` scene runs `encode_workflow` alone: T5 encodes every
+  `video` scene's prompt and the negative prompt, and `SaveConditioning` writes them. Each scene's
+  `workflow` reads them with `ConditioningLoader` and never loads T5.
+- ComfyUI is restarted after encoding: freeing T5 leaves 4 GB in the process.
+- The diffusion model and the VAE load from separate files (`UNETLoader`, `VAELoader`): loading
+  the whole checkpoint briefly held both twice, 11.3 GB.
+- The VAE decodes in tiles of 16 frames; decoding 97 frames at once peaked at 13.1 GB.
+
 The model renders a few seconds at a low resolution; ffmpeg then fills the scene's length (slowing
 the clip down a little, then holding its last frame) and scales it to the pipeline's 1080×1920 at
 30 fps, like a parallax clip.
@@ -17,13 +28,18 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from reelforge.pipeline.motion import camera_move
+from reelforge.pipeline.script import Script
 from reelforge.providers.cloud.jobs import motion_prompt
 from reelforge.providers.local.comfyui import ComfyUI
 from reelforge.providers.local.parallax import FPS, HEIGHT, WIDTH, frame_count
 from reelforge.providers.motion import CameraMove, MotionError
 
-# Files in ComfyUI's models/checkpoints and models/text_encoders (docs/engineering/repository.md).
-CHECKPOINT = "ltxv-2b-0.9.8-distilled.safetensors"
+# Files in ComfyUI's models/diffusion_models, models/vae and models/text_encoders; the first two are
+# split from the checkpoint by apps/api/scripts/split_ltxv_checkpoint.py
+# (docs/engineering/repository.md).
+DIFFUSION_MODEL = "ltxv-2b-0.9.8-distilled-model.safetensors"
+VAE = "ltxv-2b-0.9.8-distilled-vae.safetensors"
 TEXT_ENCODER = "t5xxl_fp16.safetensors"
 # 9:16 at about the pixel count of the official 768×512 example.
 RENDER_WIDTH = 480
@@ -45,21 +61,71 @@ def render_frames(seconds: float, fps: int = RENDER_FPS, most: int = MAX_FRAMES)
     return min(8 * math.ceil(max(needed - 1, 8) / 8) + 1, most)
 
 
-def workflow(image: str, prompt: str, frames: int, prefix: str) -> dict[str, Any]:
-    """The API-format graph: keyframe and prompt in, an H.264 MP4 under `prefix` out."""
+# ComfyUI's `embeddings` folder in the provider's own folder (an extra model-paths file).
+CONDITIONING = "conditioning"
+
+
+def conditioning_file(name: str) -> str:
+    """The file `SaveConditioning` writes first for prefix `conditioning/<name>`."""
+    return f"{name}_00001_.safetensors"
+
+
+def scene_prompts(job_dir: Path) -> dict[str, str]:
+    """A prompt per `video` scene, keyed like its keyframe: what the keyframe shows, then the move.
+
+    A prompt with the camera move alone let the model drift off the keyframe within two seconds
+    (a cartoon octopus became a person).
+    """
+    script = Script.model_validate_json((job_dir / "script" / "script.json").read_text("utf-8"))
     return {
-        "checkpoint": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": CHECKPOINT}},
+        f"scene-{number:02d}": (
+            f"{scene.image_prompt}. {script.style}. {script.character} keeps the same look and "
+            f"shape throughout. {motion_prompt(camera_move(number))}"
+        )
+        for number, scene in enumerate(script.scenes, start=1)
+        if scene.motion == "video"
+    }
+
+
+def encode_workflow(prompts: dict[str, str]) -> dict[str, Any]:
+    """The API-format graph that encodes every prompt once and saves the conditionings."""
+    texts = prompts | {"negative": NEGATIVE}
+    graph: dict[str, Any] = {
         "text_encoder": {
             "class_type": "CLIPLoader",
             "inputs": {"clip_name": TEXT_ENCODER, "type": "ltxv"},
         },
-        "positive": {
+    }
+    for name, text in texts.items():
+        graph[f"encode_{name}"] = {
             "class_type": "CLIPTextEncode",
-            "inputs": {"text": prompt, "clip": ["text_encoder", 0]},
+            "inputs": {"text": text, "clip": ["text_encoder", 0]},
+        }
+        graph[f"save_{name}"] = {
+            "class_type": "SaveConditioning",
+            "inputs": {
+                "conditioning": [f"encode_{name}", 0],
+                "filename_prefix": f"{CONDITIONING}/{name}",
+            },
+        }
+    return graph
+
+
+def workflow(image: str, prompt: str, frames: int, prefix: str) -> dict[str, Any]:
+    """The API-format graph: keyframe and saved prompts in, an H.264 MP4 under `prefix` out."""
+    return {
+        "model": {
+            "class_type": "UNETLoader",
+            "inputs": {"unet_name": DIFFUSION_MODEL, "weight_dtype": "default"},
+        },
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": VAE}},
+        "positive": {
+            "class_type": "ConditioningLoader",
+            "inputs": {"conditioning_name": conditioning_file(prompt)},
         },
         "negative": {
-            "class_type": "CLIPTextEncode",
-            "inputs": {"text": NEGATIVE, "clip": ["text_encoder", 0]},
+            "class_type": "ConditioningLoader",
+            "inputs": {"conditioning_name": conditioning_file("negative")},
         },
         "keyframe": {"class_type": "LoadImage", "inputs": {"image": image}},
         "preprocess": {
@@ -71,7 +137,7 @@ def workflow(image: str, prompt: str, frames: int, prefix: str) -> dict[str, Any
             "inputs": {
                 "positive": ["positive", 0],
                 "negative": ["negative", 0],
-                "vae": ["checkpoint", 2],
+                "vae": ["vae", 0],
                 "image": ["preprocess", 0],
                 "width": RENDER_WIDTH,
                 "height": RENDER_HEIGHT,
@@ -103,7 +169,7 @@ def workflow(image: str, prompt: str, frames: int, prefix: str) -> dict[str, Any
         "sampler": {
             "class_type": "SamplerCustom",
             "inputs": {
-                "model": ["checkpoint", 0],
+                "model": ["model", 0],
                 "add_noise": True,
                 "noise_seed": SEED,
                 "cfg": CFG,
@@ -115,8 +181,15 @@ def workflow(image: str, prompt: str, frames: int, prefix: str) -> dict[str, Any
             },
         },
         "decode": {
-            "class_type": "VAEDecode",
-            "inputs": {"samples": ["sampler", 0], "vae": ["checkpoint", 2]},
+            "class_type": "VAEDecodeTiled",
+            "inputs": {
+                "samples": ["sampler", 0],
+                "vae": ["vae", 0],
+                "tile_size": 512,
+                "overlap": 64,
+                "temporal_size": 16,
+                "temporal_overlap": 8,
+            },
         },
         "video": {
             "class_type": "CreateVideo",
@@ -128,7 +201,6 @@ def workflow(image: str, prompt: str, frames: int, prefix: str) -> dict[str, Any
                 "video": ["video", 0],
                 "filename_prefix": prefix,
                 "format": "mp4",
-                "codec": "h264",
             },
         },
     }
@@ -163,13 +235,24 @@ class LtxVideoProvider:
     def __init__(self, server: ComfyUI | None = None, ffmpeg: str = "ffmpeg") -> None:
         # ComfyUI keeps every upload and render; a folder of our own is removed on `unload`.
         self.folder = tempfile.TemporaryDirectory(prefix="reelforge-comfyui-")
+        paths = Path(self.folder.name) / "extra_model_paths.yaml"
+        paths.write_text(
+            f"reelforge:\n  base_path: {self.folder.name}\n  embeddings: {CONDITIONING}\n",
+            encoding="utf-8",
+        )
+        self.encoded = False
+        self.prompts: dict[str, str] = {}
         self.server = server or ComfyUI(
             comfyui_home(),
             arguments=(
                 "--input-directory", self.folder.name,
                 "--output-directory", self.folder.name,
-                # Unload the text encoder before the video model loads.
-                "--disable-smart-memory",
+                "--extra-model-paths-config", str(paths),
+                # Keep no node outputs: a clip's latents and frames go once it is saved.
+                "--cache-none",
+                # Read weights from disk as needed instead of copying the whole file into RAM
+                # first; that copy pushed loading the checkpoint to 11.3 GB.
+                "--fast-disk",
             ),
         )  # fmt: skip
         self.ffmpeg = ffmpeg
@@ -178,10 +261,20 @@ class LtxVideoProvider:
         self, keyframe: Path, depth: Path, move: CameraMove, seconds: float, output: Path
     ) -> None:
         # The depth map is not used: the video model moves the camera itself.
+        # Keyframes are `<job>/keyframes/scene-NN.png` (docs/architecture/pipeline.md).
+        scene = keyframe.stem
+        if not self.encoded:
+            self.prompts = scene_prompts(keyframe.parent.parent)
+            self.server.ensure_started()
+            self.server.run(encode_workflow(self.prompts))
+            self.server.stop()
+            self.encoded = True
+        if scene not in self.prompts:
+            raise MotionError(f"{scene} is not marked 'video' in script.json.")
         self.server.ensure_started()
         frames = render_frames(seconds)
         image = self.server.upload(keyframe)
-        outputs = self.server.run(workflow(image, motion_prompt(move), frames, "reelforge/clip"))
+        outputs = self.server.run(workflow(image, scene, frames, "reelforge/clip"))
         files = outputs.get("save", {}).get("images", [])
         if not files:
             raise MotionError("ComfyUI finished without saving a clip.")

@@ -78,14 +78,17 @@ The filter graph is built in `apps/api/src/reelforge/providers/local/parallax.py
 each filter.
 
 A scene marked `motion: video` gets generated motion from LTX-Video 2B (0.9.8 distilled, bf16) in
-ComfyUI, an experiment that is off unless the run asks for it (`reelforge run --video`); without
+ComfyUI. This is an experiment, off unless the run asks for it (`reelforge run --video`); without
 it, such a scene fails the step. `providers/local/ltx_video.py` starts ComfyUI on the first video
-scene with its own input and output folders, sends the keyframe and a prompt for the scene's camera
-move, and stops the server when the step ends, so the model leaves memory with the process. The
-model renders 480×832 at 24 fps, at most 97 frames (about 4 s); ffmpeg slows the clip down to fill
-the scene, at most 1.5×, holds the last frame for the rest and scales it to 1080×1920 at 30 fps.
-The ComfyUI server's peak memory counts towards the step's. Time and memory per clip:
-[benchmarks](../engineering/benchmarks.md).
+scene, with its own input and output folders. The prompt for each video scene combines its image
+prompt, the style, the character and the camera move. T5 encodes all of them in one ComfyUI prompt
+of its own, and ComfyUI then restarts, so the text encoder and the video model are never in memory
+together. ComfyUI stops when the step ends, and the model leaves memory with the process.
+
+The model renders 480×832 at 24 fps, at most 97 frames (about 4 s). ffmpeg then slows the clip
+down to fill the scene, at most 1.5×, holds the last frame for the rest, and scales it to
+1080×1920 at 30 fps. The ComfyUI server's peak memory counts towards the step's. A clip takes
+about 3.3 min and the step peaks at 9.7 GB ([benchmarks](../engineering/benchmarks.md#ltx-video)).
 
 ### Voice
 

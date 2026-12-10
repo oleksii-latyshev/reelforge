@@ -157,6 +157,9 @@ class ComfyUI:
         process, self.process = self.process, None
         if process is None:
             return
+        from reelforge.pipeline.manager import server_stopped
+
+        server_stopped(process.pid)
         process.terminate()
         try:
             process.wait(timeout=30)

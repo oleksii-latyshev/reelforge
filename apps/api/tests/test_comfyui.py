@@ -18,6 +18,7 @@ class FakeProcess:
 
     def __init__(self, exit_code: int | None = None) -> None:
         self.exit_code = exit_code
+        self.pid = 999_999  # No such process: its peak reads as 0.
         self.terminated = False
 
     def poll(self) -> int | None:

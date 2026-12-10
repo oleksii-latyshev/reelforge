@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -55,3 +56,14 @@ def test_metrics_json_keeps_every_step(tmp_path: Path) -> None:
 def test_a_server_that_ended_after_pgrep_adds_nothing() -> None:
     # No process has this pid: pid_max on macOS is 99999.
     assert manager.served_peak(999_999) == 0
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="Linux measures only this process")
+def test_a_server_stopped_during_the_step_still_counts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(manager, "served_peak", lambda pid: 9 * 1024**3)
+    manager.reset_peak()
+    manager.server_stopped(123)
+
+    assert manager.peak() >= 9 * 1024**3
+    manager.reset_peak()
+    assert manager.stopped_servers == []

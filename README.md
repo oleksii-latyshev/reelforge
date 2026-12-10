@@ -59,7 +59,9 @@ uv run --all-packages reelforge run "Why octopuses have three hearts"
 It prints each step as it starts and finishes and writes `jobs/<date-time>/assemble/final.mp4`.
 
 Experiment: scenes set to `"motion": "video"` in `script.json` get generated motion from LTX-Video
-with `--video`; it needs ComfyUI ([setup](docs/engineering/repository.md#comfyui-for-video-scenes-optional)).
+with `--video`. It needs ComfyUI ([setup](docs/engineering/repository.md#comfyui-for-video-scenes-optional))
+and is slow: about 3.3 min per clip on an M1 Pro 16 GB against seconds for parallax, and details
+can melt in the first half second ([benchmarks](docs/engineering/benchmarks.md#ltx-video)).
 
 ## Development
 

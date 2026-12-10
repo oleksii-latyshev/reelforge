@@ -86,7 +86,17 @@ def record(job_dir: Path, name: str, metrics: StepMetrics) -> None:
     os.replace(temporary, path)
 
 
+# Peaks of model servers that a step started and stopped before it ended (`server_stopped`).
+stopped_servers: list[int] = []
+
+
+def server_stopped(pid: int) -> None:
+    """Record a model server's peak just before it stops, so the step's peak still counts it."""
+    stopped_servers.append(served_peak(pid))
+
+
 def reset_peak() -> None:
+    stopped_servers.clear()
     if sys.platform == "darwin":
         ctypes.CDLL("/usr/lib/libproc.dylib").proc_reset_footprint_interval(os.getpid())
 
@@ -103,7 +113,8 @@ def peak() -> int:
     # but not in the footprint.
     # A ComfyUI server is started by its step (LTX-Video), so its lifetime peak is the step's.
     served = sum(served_peak(pid) for pid in ollama_runner_pids() + comfyui_pids())
-    return int(own + served)
+    # Servers run one after another, so the largest one counts, not their sum.
+    return int(own + max([served, *stopped_servers]))
 
 
 def served_peak(pid: int) -> int:
