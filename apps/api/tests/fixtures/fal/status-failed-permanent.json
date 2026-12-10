@@ -1,0 +1,7 @@
+{
+  "_source": "https://fal.ai/docs/model-endpoints/queue (error and error_type are set only on COMPLETED; error_type from https://fal.ai/docs/documentation/model-apis/errors.md)",
+  "status": "COMPLETED",
+  "logs": [],
+  "error": "The content could not be processed because it contained material flagged by a content checker.",
+  "error_type": "content_policy_violation"
+}

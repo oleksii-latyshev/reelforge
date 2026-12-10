@@ -32,8 +32,8 @@ Planned providers; the table gains a status column as each one is built.
 | Step | Local (default) | Cloud (stage 7) |
 | --- | --- | --- |
 | Script | Ollama | — |
-| Keyframes | mflux (FLUX.1 schnell) | fal, Replicate — fixture-tested |
-| Motion | Depth parallax, LTX-Video | fal (Kling, Veo), Replicate — fixture-tested |
+| Keyframes | mflux (FLUX.1 schnell) | fal, Replicate (FLUX.1 schnell) — Ready to connect |
+| Motion | Depth parallax, LTX-Video | fal (Kling O3, Veo 3 Fast), Replicate (Kling 2.6) — Ready to connect |
 | Voice | Kokoro | ElevenLabs — live, free tier |
 | Subtitles | mlx-whisper | — |
 
