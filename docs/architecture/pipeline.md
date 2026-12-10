@@ -13,7 +13,7 @@ next through files in `jobs/<job-id>/`.
 | 4 | `voice` | Narration per scene | One WAV per scene, one call per scene | Kokoro |
 | 5 | `subtitles` | Voice WAVs | Word timings per scene | mlx-whisper |
 | 6 | `motion` | Keyframe + depth map + voice WAV length | One 1080×1920 clip per scene, as long as its WAV | Depth parallax rendered with ffmpeg; LTX-Video for `motion: video` scenes |
-| 7 | `assemble` | Clips, WAVs, timings | `final.mp4`, 1080×1920 | ffmpeg |
+| 7 | `assemble` | Clips, WAVs, timings | `final.mp4`, 1080×1920 | ffmpeg; captions drawn with Pillow |
 
 Models, quantisation and keyframe resolution follow the stage 1
 [benchmarks](../engineering/benchmarks.md) ([decisions](../decisions.md)). Provider alternatives
@@ -106,6 +106,29 @@ Whisper's spelling, with punctuation attached to the word and no surrounding spa
 checks that every scene's WAV exists before loading the model, and unloads it when the step ends,
 also on failure. The exact schema is the `Subtitles` model in
 `apps/api/src/reelforge/pipeline/subtitles.py`.
+
+### Assemble
+
+`assemble` joins every scene's `motion/scene-NN.mp4` and `voice/scene-NN.wav` with ffmpeg's
+`concat` filter into `assemble/final.mp4`: 1080×1920, 30 fps, H.264 and AAC stereo at 48 kHz. A
+clip of another size is scaled to fit and padded. A scene lasts as long as its longer stream; a
+WAV shorter than its clip is padded with silence.
+
+Captions are burned in from `subtitles/scene-NN.json`, shifted by the scenes before them. A
+caption holds up to 3 words and ends early after punctuation; it stays until the next caption
+starts, and a scene's last caption stays 0.4 s after its last word, within the scene. Each is
+white bold text with a black outline, centred at 70 % of the height, wrapped to 88 % of the
+width. Pillow draws each caption into a transparent PNG and ffmpeg's `overlay` shows it at its
+time: Homebrew's ffmpeg has neither the `subtitles` filter (libass) nor `drawtext` (freetype).
+The code is `apps/api/src/reelforge/pipeline/assemble.py`.
+
+### Running every step
+
+`reelforge run "<topic>"` (`apps/api/src/reelforge/cli.py`) runs the seven steps in the order of
+the table above in `jobs/<date-time>/` (or `--job-dir`), printing each step as it starts and its
+wall time when it ends. Each step creates its provider when it starts and unloads the model when
+it ends, so one model is in memory at a time; local providers are imported only by their step. A
+failed step prints its message and the command exits with status 1.
 
 ## Memory budget
 
