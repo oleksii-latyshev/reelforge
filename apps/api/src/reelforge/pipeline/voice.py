@@ -9,14 +9,11 @@ from reelforge.providers.voice import Speech, VoiceProvider
 
 
 def speak_scenes(script: Script, job_dir: Path, voice: VoiceProvider) -> list[Path]:
-    """Speak every scene, one call each, and unload the model afterwards, also on failure."""
-    try:
-        return [
-            write_wav(voice.speak(scene.narration), wav_path(job_dir, number))
-            for number, scene in enumerate(script.scenes, start=1)
-        ]
-    finally:
-        voice.unload()
+    """Speak every scene, one call each."""
+    return [
+        write_wav(voice.speak(scene.narration), wav_path(job_dir, number))
+        for number, scene in enumerate(script.scenes, start=1)
+    ]
 
 
 def wav_path(job_dir: Path, scene: int) -> Path:

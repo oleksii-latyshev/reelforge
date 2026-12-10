@@ -1,0 +1,122 @@
+"""Model manager: one model in memory at a time, and each step's wall time and peak memory.
+
+A step declares the model it needs as a factory. The manager creates the model before the step,
+unloads it afterwards, also when the step fails, and records the step in `metrics.json`.
+
+Peak memory is measured as `apps/api/scripts/benchmark_models.py` measures a model: the physical
+footprint macOS reports, which on Apple Silicon includes Metal (GPU) allocations. This process's
+footprint peak is reset when a step starts; an Ollama model is served by its own process, whose
+footprint is added while the model is still loaded.
+"""
+
+import ctypes
+import json
+import os
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Literal, Protocol
+
+GB = 1024**3
+# docs/decisions.md, Peak-memory limit.
+PEAK_LIMIT = 11 * GB
+
+
+class Model(Protocol):
+    def unload(self) -> None:
+        """Release the model from memory; a no-op when nothing is loaded."""
+        ...
+
+
+class NoModel:
+    """The model of a step that loads none (motion, assemble)."""
+
+    def unload(self) -> None:
+        """Nothing to release."""
+
+
+@dataclass(frozen=True)
+class Step[M: Model]:
+    name: str
+    model: Callable[[], M]
+    run: Callable[[Path, M], object]
+
+
+@dataclass(frozen=True)
+class StepMetrics:
+    status: Literal["done", "failed"]
+    seconds: float
+    peak_bytes: int
+
+
+def run_step(step: Step[Any], job_dir: Path) -> StepMetrics:
+    """Load the step's model, run the step, record its metrics and unload, also on failure."""
+    reset_peak()
+    started = time.monotonic()
+    model = step.model()
+    status: Literal["done", "failed"] = "failed"
+    try:
+        step.run(job_dir, model)
+        status = "done"
+    finally:
+        try:
+            # Measured before unloading: an Ollama model's server process ends with the model.
+            metrics = StepMetrics(status, round(time.monotonic() - started, 1), peak())
+            record(job_dir, step.name, metrics)
+        finally:
+            model.unload()
+    return metrics
+
+
+def record(job_dir: Path, name: str, metrics: StepMetrics) -> None:
+    """Add a step to `metrics.json` atomically: a temporary file, then a rename."""
+    path = job_dir / "metrics.json"
+    data: dict[str, Any] = (
+        json.loads(path.read_text(encoding="utf-8"))
+        if path.exists()
+        else {"peak_limit_bytes": PEAK_LIMIT, "steps": {}}
+    )
+    data["steps"][name] = asdict(metrics)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def reset_peak() -> None:
+    if sys.platform == "darwin":
+        ctypes.CDLL("/usr/lib/libproc.dylib").proc_reset_footprint_interval(os.getpid())
+
+
+def peak() -> int:
+    """Peak memory in bytes since `reset_peak`, plus any loaded Ollama model's server process."""
+    if sys.platform != "darwin":
+        # CI on Linux has no footprint counters: the lifetime peak resident size, in KiB.
+        import resource
+
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+    own = rusage(os.getpid())[33]  # ri_interval_max_phys_footprint
+    # Like the benchmark: Ollama's model weights are file-mapped, so they show in the resident size
+    # but not in the footprint.
+    served = sum(max(rusage(pid)[28], rusage(pid)[6]) for pid in ollama_runner_pids())
+    return int(own + served)
+
+
+def rusage(pid: int) -> list[int]:
+    """Return the `rusage_info_v4` fields of a process (`proc_pid_rusage`, <sys/resource.h>)."""
+    libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
+    buffer = (ctypes.c_uint64 * 64)()  # rusage_info_v4 is 16 bytes of uuid + 37 uint64 fields
+    if libproc.proc_pid_rusage(pid, 4, ctypes.byref(buffer)) != 0:
+        raise OSError(f"proc_pid_rusage failed for pid {pid}")
+    return [int(field) for field in buffer[2:]]  # skip ri_uuid
+
+
+def ollama_runner_pids() -> list[int]:
+    # Ollama 0.40 serves each loaded model from a `llama-server` child; older versions from
+    # `ollama runner`.
+    pattern = "ollama runner|lib/ollama/llama-server"
+    result = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True)
+    return [int(pid) for pid in result.stdout.split()]

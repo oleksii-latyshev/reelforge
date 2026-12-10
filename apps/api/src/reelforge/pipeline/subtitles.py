@@ -23,21 +23,18 @@ class Subtitles(BaseModel):
 def transcribe_scenes(
     wavs: list[Path], job_dir: Path, transcriber: TranscribeProvider
 ) -> list[Path]:
-    """Time the words of every WAV and unload the model afterwards, also on failure."""
+    """Time the words of every WAV."""
     missing = [wav.name for wav in wavs if not wav.exists()]
     if missing:
         raise SubtitlesError(
             f"Missing voice files: {', '.join(missing)}. Run the voice step first."
         )
-    try:
-        return [
-            write_subtitles(
-                Subtitles(words=transcriber.transcribe(wav)), subtitles_path(job_dir, number)
-            )
-            for number, wav in enumerate(wavs, start=1)
-        ]
-    finally:
-        transcriber.unload()
+    return [
+        write_subtitles(
+            Subtitles(words=transcriber.transcribe(wav)), subtitles_path(job_dir, number)
+        )
+        for number, wav in enumerate(wavs, start=1)
+    ]
 
 
 def subtitles_path(job_dir: Path, scene: int) -> Path:

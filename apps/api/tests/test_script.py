@@ -14,14 +14,13 @@ class FakeLLM:
     def __init__(self, *answers: str) -> None:
         self.answers = list(answers)
         self.prompts: list[str] = []
-        self.unloaded = 0
 
     def generate_json(self, system: str, prompt: str, schema: dict[str, Any]) -> str:
         self.prompts.append(prompt)
         return self.answers.pop(0)
 
     def unload(self) -> None:
-        self.unloaded += 1
+        pass
 
 
 class BrokenLLM(FakeLLM):
@@ -48,7 +47,6 @@ def test_valid_answer_becomes_a_script() -> None:
     assert script.topic == "Why octopuses have three hearts"
     assert len(script.scenes) == 6
     assert all(scene.motion == "parallax" for scene in script.scenes)
-    assert llm.unloaded == 1
 
 
 def test_invalid_json_is_retried_with_the_reason() -> None:
@@ -80,16 +78,13 @@ def test_out_of_range_answers_fail_after_bounded_attempts(answer: str, reason: s
 
     assert reason in str(failure.value)
     assert len(llm.prompts) == 3
-    assert llm.unloaded == 1
 
 
-def test_provider_error_fails_at_once_and_still_unloads() -> None:
+def test_provider_error_fails_at_once() -> None:
     llm = BrokenLLM()
 
     with pytest.raises(LLMError, match="ollama serve"):
         generate_script("topic", llm)
-
-    assert llm.unloaded == 1
 
 
 def test_run_writes_script_json(tmp_path: Path) -> None:

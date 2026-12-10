@@ -20,15 +20,12 @@ def write_depth(png: bytes, path: Path) -> None:
 
 
 def run(job_dir: Path, depth: DepthProvider) -> list[Path]:
-    """Estimate every scene's depth, then unload the model, also on failure."""
+    """Estimate every scene's depth."""
     script = Script.model_validate_json((job_dir / "script" / "script.json").read_text("utf-8"))
     paths = []
-    try:
-        for number in range(1, len(script.scenes) + 1):
-            keyframe = job_dir / "keyframes" / f"scene-{number:02d}.png"
-            path = depth_path(job_dir, number)
-            write_depth(depth.estimate(keyframe.read_bytes()), path)
-            paths.append(path)
-    finally:
-        depth.unload()
+    for number in range(1, len(script.scenes) + 1):
+        keyframe = job_dir / "keyframes" / f"scene-{number:02d}.png"
+        path = depth_path(job_dir, number)
+        write_depth(depth.estimate(keyframe.read_bytes()), path)
+        paths.append(path)
     return paths

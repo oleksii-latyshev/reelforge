@@ -126,26 +126,33 @@ The code is `apps/api/src/reelforge/pipeline/assemble.py`.
 
 `reelforge run "<topic>"` (`apps/api/src/reelforge/cli.py`) runs the seven steps in the order of
 the table above in `jobs/<date-time>/` (or `--job-dir`), printing each step as it starts and its
-wall time when it ends. Each step creates its provider when it starts and unloads the model when
-it ends, so one model is in memory at a time; local providers are imported only by their step. A
-failed step prints its message and the command exits with status 1.
+wall time and peak memory when it ends. The [model manager](#model-manager) loads and unloads each
+step's model; local providers are imported only by their step. A failed step prints its message
+and the command exits with status 1.
 
 ## Memory budget
 
 The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by the OS, the browser
 and the GPU. Only one heavy model is loaded at a time; the peak of a run is the peak of its largest
-step, not the sum. The model manager enforces a limit of 11 GB peak memory per step, leaving about
-5 GB for the OS and a browser. The largest step, `keyframes`, peaks at 10.6 GB
-([benchmarks](../engineering/benchmarks.md#results)).
+step, not the sum. The limit is 11 GB peak memory per step, leaving about 5 GB for the OS and a
+browser; the model manager prints a warning when a step goes over it. The largest step,
+`keyframes`, peaks at 10.6 GB ([benchmarks](../engineering/benchmarks.md#results)).
 
 ## Model manager
 
+`apps/api/src/reelforge/pipeline/manager.py`:
+
 - A step declares the model it needs; the manager loads it before the step and unloads it after,
-  even when the step fails.
+  even when the step fails. Steps themselves never unload.
 - Ollama models are unloaded with `keep_alive: 0`; in-process models (MLX, PyTorch MPS) are released
   and the cache cleared.
-- Every step records wall time and peak resident memory into the job's step record and
-  `jobs/<job-id>/metrics.json`.
+- Every step, finished or failed, records its status, wall time and peak memory in
+  `jobs/<job-id>/metrics.json` (`{"peak_limit_bytes": …, "steps": {"script": {"status": "done",
+  "seconds": 25.3, "peak_bytes": …}, …}}`); the job's step record gets them in stage 4.
+- Peak memory is the physical footprint macOS reports, as in the
+  [benchmark](../engineering/benchmarks.md): it includes Metal (GPU) allocations. The process's
+  peak is reset when a step starts; a loaded Ollama model's server process is added before the
+  model is unloaded. On Linux (CI) the number is the process's lifetime peak resident size.
 - Only light work runs in parallel (ffmpeg renders of separate scenes); two models never do.
 
 ## Artifact layout

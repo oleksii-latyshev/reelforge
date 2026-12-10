@@ -72,3 +72,23 @@ What else the runs showed:
 - **Both LLMs return valid JSON** when the schema is passed as Ollama's `format`. In this one
   sample Gemma's narration was more detailed. Qwen's contained a factual slip and a typo in one
   image prompt.
+
+## Full run
+
+One `reelforge run "Why octopuses have three hearts"` on the same machine, 2026-12-10: 6 scenes,
+38.7 s of video, 11.8 min in all. Per-step numbers come from the job's `metrics.json`
+([model manager](../architecture/pipeline.md#model-manager)); every step stayed under the 11 GB
+limit.
+
+| Step | Wall (s) | Peak memory (GB) |
+| --- | --- | --- |
+| script | 33.7 | 6.1 |
+| keyframes | 565.3 | 10.6 |
+| depth | 20.2 | 1.6 |
+| voice | 12.0 | 3.8 |
+| subtitles | 22.5 | 3.2 |
+| motion | 40.0 | 1.4 |
+| assemble | 14.1 | 0.6 |
+
+The script peak is higher than Qwen3 alone (5.4 GB) because it adds the pipeline's own process
+to Ollama's.

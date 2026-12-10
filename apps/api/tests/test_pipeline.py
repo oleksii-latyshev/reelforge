@@ -166,3 +166,8 @@ def test_run_pipeline_makes_a_vertical_video_with_sound(tmp_path: Path) -> None:
         "[5/7] subtitles", "[6/7] motion", "[7/7] assemble",
     ]  # fmt: skip
     assert not list((tmp_path / "assemble").glob("*tmp*"))
+    metrics = json.loads((tmp_path / "metrics.json").read_text())
+    assert list(metrics["steps"]) == [
+        "script", "keyframes", "depth", "voice", "subtitles", "motion", "assemble",
+    ]  # fmt: skip
+    assert all(step["status"] == "done" for step in metrics["steps"].values())
