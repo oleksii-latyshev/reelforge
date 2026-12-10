@@ -34,7 +34,7 @@ Planned providers; the table gains a status column as each one is built.
 | Script | Ollama | — |
 | Keyframes | mflux (FLUX.1 schnell) | fal, Replicate (FLUX.1 schnell) — Ready to connect |
 | Motion | Depth parallax, LTX-Video | fal (Kling O3, Veo 3 Fast), Replicate (Kling 2.6) — Ready to connect |
-| Voice | Kokoro | ElevenLabs — live, free tier |
+| Voice | Kokoro | ElevenLabs (Flash v2.5, free tier) — Verified live |
 | Subtitles | mlx-whisper | — |
 
 ## Quick start

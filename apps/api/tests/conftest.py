@@ -38,7 +38,7 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(socket, "create_connection", refuse)
     monkeypatch.setattr(socket.socket, "connect", refuse)
-    for name in ("FAL_KEY", "REPLICATE_API_TOKEN"):
+    for name in ("ELEVENLABS_API_KEY", "FAL_KEY", "REPLICATE_API_TOKEN"):
         monkeypatch.delenv(name, raising=False)
 
 

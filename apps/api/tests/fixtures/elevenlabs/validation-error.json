@@ -1,0 +1,9 @@
+{
+  "_source": "Recorded 2026-12-10: the same request without `text`; shape documented as 422 HTTPValidationError at https://elevenlabs.io/docs/api-reference/text-to-speech/convert",
+  "status": 422,
+  "body": {
+    "detail": [
+      { "type": "missing", "loc": ["body", "text"], "msg": "Field required", "input": null }
+    ]
+  }
+}

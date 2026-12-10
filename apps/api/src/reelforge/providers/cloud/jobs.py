@@ -44,7 +44,8 @@ class Backoff:
 
 
 def error_message(response: httpx.Response) -> str:
-    """The provider's own message: `detail` as a string or as a list of `{msg}` items."""
+    """The provider's own message: `detail` as a string, a `{message}` object (ElevenLabs) or a
+    list of `{msg}` items."""
     try:
         body = response.json()
     except ValueError:
@@ -52,6 +53,8 @@ def error_message(response: httpx.Response) -> str:
     detail = body.get("detail") if isinstance(body, dict) else None
     if isinstance(detail, str):
         return detail
+    if isinstance(detail, dict) and isinstance(message := detail.get("message"), str):
+        return message
     if isinstance(detail, list):
         return "; ".join(str(item.get("msg", item)) for item in detail if isinstance(item, dict))
     return response.text[:300]

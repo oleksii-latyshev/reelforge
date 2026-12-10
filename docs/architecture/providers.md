@@ -38,8 +38,8 @@ Long-running cloud generations are asynchronous on every provider. An adapter:
 4. Maps provider errors to `transient` (retry with backoff) or `permanent` (fail the step with the
    provider's message).
 
-The fal and Replicate adapters live in `apps/api/src/reelforge/providers/cloud/`, with the shared
-submit, poll and retry helpers in `jobs.py`. An HTTP 408, 429 or 5xx, or a dropped connection, is
+Cloud adapters live in `apps/api/src/reelforge/providers/cloud/`, with the shared
+submit, poll and retry helpers and the `CloudError` they raise in `jobs.py`. An HTTP 408, 429 or 5xx, or a dropped connection, is
 retried; any other 4xx fails at once. A generation that fails on the provider's side is resubmitted
 only when the provider marks it retryable (fal `error_type`, Replicate `E1000` and `E6716`).
 
@@ -52,6 +52,22 @@ Known limits, from the API references:
   fails with a message. The depth map is unused: the model moves the camera itself.
 - Progress is not reported to the step yet; the step sees one result per scene.
 
+### ElevenLabs
+
+Text to speech is one synchronous request that returns the audio, so it uses only `jobs.request()`
+(retries) and skips steps 1–2.
+
+- `POST /v1/text-to-speech/{voice_id}?output_format=pcm_24000`
+  ([reference](https://elevenlabs.io/docs/api-reference/text-to-speech/convert)): raw mono 16-bit
+  PCM at 24 kHz, the rate Kokoro uses, so the `voice` step writes the same WAV either way.
+  44.1 kHz PCM needs the paid Pro tier and is never requested.
+- Model `eleven_flash_v2_5`: half a credit per character, so the free tier's 10,000 monthly
+  credits speak about 20,000 characters. Voice `JBFqnCBsd6RMkjVDRZzb`, the premade voice in the
+  reference's example.
+- A bad key (401), exhausted quota or invalid text (422) fails the step with ElevenLabs' message.
+- Verified live on the free tier on 2026-12-10: two sentences (73 characters) came back as
+  little-endian 16-bit mono PCM at 24 kHz, 1.76 s and 2.93 s of speech in 1.20 s and 0.38 s.
+
 ## Recorded fixtures
 
 - Fixtures live in `apps/api/tests/fixtures/<provider>/` and are built from the examples in each
@@ -62,6 +78,8 @@ Known limits, from the API references:
   network and no API key. `apps/api/tests/conftest.py` blocks socket connections and unsets the
   cloud keys for every test.
 - An adapter's fixtures are updated in the same change as the adapter.
+- Error responses the reference does not show may be recorded from a real call that uses no key
+  (an invalid key, a request missing a field); the fixture says so in `_source`.
 
 ## Keys
 
