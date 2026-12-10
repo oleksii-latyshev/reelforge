@@ -38,6 +38,23 @@ Long-running cloud generations are asynchronous on every provider. An adapter:
 4. Maps provider errors to `transient` (retry with backoff) or `permanent` (fail the step with the
    provider's message).
 
+Short synchronous calls skip steps 1–2: one request returns the result. Adapters live in
+`apps/api/src/reelforge/providers/cloud/` and raise `TransientError` or `PermanentError` from
+`providers/cloud/errors.py`; HTTP 429 and 5xx, timeouts and connection errors are transient,
+every other failure is permanent. An adapter retries transient errors itself before giving up.
+
+### ElevenLabs
+
+- `POST /v1/text-to-speech/{voice_id}?output_format=pcm_24000`
+  ([reference](https://elevenlabs.io/docs/api-reference/text-to-speech/convert)): raw mono 16-bit
+  PCM at 24 kHz, the rate Kokoro uses, so the `voice` step writes the same WAV either way.
+  44.1 kHz PCM needs the paid Pro tier and is never requested.
+- Model `eleven_flash_v2_5`: half a credit per character, so the free tier's 10,000 monthly
+  credits speak about 20,000 characters. Voice `JBFqnCBsd6RMkjVDRZzb`, the premade voice in the
+  reference's example.
+- Three attempts per scene, 1 s and 2 s apart. A bad key (401), exhausted quota or invalid text
+  (422) fails the step with ElevenLabs' message.
+
 ## Recorded fixtures
 
 - Fixtures live in `apps/api/tests/fixtures/<provider>/` and are built from the examples in each
@@ -45,6 +62,8 @@ Long-running cloud generations are asynchronous on every provider. An adapter:
 - Tests replay submit → status (queued, in progress, completed, failed) → result download, with no
   network and no API key.
 - An adapter's fixtures are updated in the same change as the adapter.
+- Error responses the reference does not show may be recorded from a real call that uses no key
+  (an invalid key, a request missing a field); the fixture says so in its `source`.
 
 ## Keys
 
