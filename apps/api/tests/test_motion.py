@@ -69,7 +69,7 @@ def test_depth_writes_one_map_per_keyframe(tmp_path: Path) -> None:
         f"depth/scene-{n:02d}.png" for n in range(1, 7)
     ]
     assert paths[1].read_bytes() == b"depth of png 2"
-    assert not list((tmp_path / "depth").glob("*.tmp"))
+    assert not list((tmp_path / "depth").glob("*tmp*"))
 
 
 def test_depth_keeps_finished_maps_when_a_scene_fails(tmp_path: Path) -> None:

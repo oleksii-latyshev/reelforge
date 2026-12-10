@@ -1,8 +1,8 @@
 """Step 2, `keyframes`: every scene of `script/script.json` becomes `keyframes/scene-NN.png`."""
 
-import os
 from pathlib import Path
 
+from reelforge.pipeline.files import write_atomic
 from reelforge.pipeline.script import Scene, Script
 from reelforge.providers.image import ImageProvider, ImageRequest
 
@@ -24,13 +24,6 @@ def keyframe_path(job_dir: Path, number: int) -> Path:
     return job_dir / "keyframes" / f"scene-{number:02d}.png"
 
 
-def write_keyframe(png: bytes, path: Path) -> None:
-    """Write a keyframe atomically: a temporary file, then a rename."""
-    temporary = path.with_suffix(".png.tmp")
-    temporary.write_bytes(png)
-    os.replace(temporary, path)
-
-
 def run(job_dir: Path, images: ImageProvider) -> list[Path]:
     """Draw the keyframes that do not exist yet.
 
@@ -45,8 +38,7 @@ def run(job_dir: Path, images: ImageProvider) -> list[Path]:
         if not path.exists()
     ]
     if missing:
-        paths[0].parent.mkdir(parents=True, exist_ok=True)
         drawn = images.draw([request for _, request in missing], WIDTH, HEIGHT)
         for (path, _), png in zip(missing, drawn, strict=True):
-            write_keyframe(png, path)
+            write_atomic(path, png)
     return paths

@@ -48,4 +48,4 @@ def test_metrics_json_keeps_every_step(tmp_path: Path) -> None:
     assert metrics["peak_limit_bytes"] == PEAK_LIMIT
     assert list(metrics["steps"]) == ["script", "assemble"]
     assert set(metrics["steps"]["script"]) == {"status", "seconds", "peak_bytes"}
-    assert not list(tmp_path.glob("*.tmp"))
+    assert not list(tmp_path.glob("*tmp*"))

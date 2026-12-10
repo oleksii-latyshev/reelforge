@@ -4,11 +4,11 @@ A clip lasts as long as the scene's voice-over, read from `voice/scene-NN.wav`, 
 after `voice` (docs/architecture/pipeline.md).
 """
 
-import os
 import wave
 from collections.abc import Sequence
 from pathlib import Path
 
+from reelforge.pipeline.files import atomic_path
 from reelforge.pipeline.script import Script
 from reelforge.providers.motion import CameraMove, MotionError, MotionProvider
 
@@ -35,7 +35,7 @@ def voice_seconds(job_dir: Path, number: int) -> float:
 def run(
     job_dir: Path, motion: MotionProvider, seconds: Sequence[float] | None = None
 ) -> list[Path]:
-    """Render every scene's clip; `seconds` overrides the lengths read from the voice WAVs."""
+    """Render every scene that has no clip yet; `seconds` overrides the voice WAVs' lengths."""
     script = Script.model_validate_json((job_dir / "script" / "script.json").read_text("utf-8"))
     count = len(script.scenes)
     for number, scene in enumerate(script.scenes, start=1):
@@ -44,24 +44,21 @@ def run(
                 f"Scene {number} asks for motion '{scene.motion}', which arrives in stage 8; "
                 "set it to 'parallax' in script.json."
             )
-    if seconds is None:
-        seconds = [voice_seconds(job_dir, number) for number in range(1, count + 1)]
-    if len(seconds) != count:
+    if seconds is not None and len(seconds) != count:
         raise MotionError(f"Got {len(seconds)} clip lengths for {count} scenes.")
-    paths = []
-    for number, length in enumerate(seconds, start=1):
-        path = motion_path(job_dir, number)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # Rendered under a temporary name, then renamed, so a crash never leaves a clip that
-        # looks finished.
-        temporary = path.with_suffix(".tmp.mp4")
-        motion.render(
-            job_dir / "keyframes" / f"scene-{number:02d}.png",
-            job_dir / "depth" / f"scene-{number:02d}.png",
-            camera_move(number),
-            length,
-            temporary,
-        )
-        os.replace(temporary, path)
-        paths.append(path)
+    paths = [motion_path(job_dir, number) for number in range(1, count + 1)]
+    missing = [(number, path) for number, path in enumerate(paths, start=1) if not path.exists()]
+    lengths = {
+        number: seconds[number - 1] if seconds is not None else voice_seconds(job_dir, number)
+        for number, _ in missing
+    }
+    for number, path in missing:
+        with atomic_path(path) as temporary:
+            motion.render(
+                job_dir / "keyframes" / f"scene-{number:02d}.png",
+                job_dir / "depth" / f"scene-{number:02d}.png",
+                camera_move(number),
+                lengths[number],
+                temporary,
+            )
     return paths
