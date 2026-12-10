@@ -38,6 +38,7 @@ Every workspace exposes the same task names, so `turbo run` covers both language
 | `check-types` | `tsc` | `mypy` (strict) |
 | `test` | `vitest run` | `pytest` |
 | `build` | `vite build` | — |
+| `worker` | — | `python -m reelforge.queue.worker`: runs queued jobs from `jobs/reelforge.db`, one at a time |
 
 The Python workspace's `package.json` scripts call `uv run --frozen` against the root uv workspace.
 
