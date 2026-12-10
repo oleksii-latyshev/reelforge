@@ -20,7 +20,7 @@ from reelforge.pipeline import assemble, depth, keyframes, motion, script, subti
 from reelforge.pipeline.assemble import AssembleError
 from reelforge.pipeline.job import JobError, finished, regenerate_scene
 from reelforge.pipeline.job import topic as job_topic
-from reelforge.pipeline.manager import GB, PEAK_LIMIT, NoModel, Step, run_step
+from reelforge.pipeline.manager import GB, PEAK_LIMIT, NoModel, Step, StepMetrics, run_step
 from reelforge.pipeline.script import ScriptError
 from reelforge.pipeline.subtitles import SubtitlesError
 from reelforge.providers.depth import DepthProvider
@@ -97,9 +97,17 @@ def steps(topic: str, providers: Providers) -> list[Step[Any]]:
 
 
 def run_pipeline(
-    topic: str, job_dir: Path, providers: Providers, report: Callable[[str], None] = print
+    topic: str,
+    job_dir: Path,
+    providers: Providers,
+    report: Callable[[str], None] = print,
+    on_step: Callable[[str, StepMetrics | None], None] = lambda name, metrics: None,
 ) -> Path:
-    """Run every step that is not finished yet; a new or half-done job folder works the same."""
+    """Run every step that is not finished yet; a new or half-done job folder works the same.
+
+    `on_step` is called as a step that runs starts (no metrics) and finishes; finished steps are
+    skipped without a call.
+    """
     plan = steps(topic, providers)
     for number, step in enumerate(plan, start=1):
         prefix = f"[{number}/{len(plan)}] {step.name}"
@@ -107,7 +115,9 @@ def run_pipeline(
             report(f"{prefix} already done")
             continue
         report(prefix)
+        on_step(step.name, None)
         metrics = run_step(step, job_dir)
+        on_step(step.name, metrics)
         report(f"{prefix} done in {metrics.seconds:.1f} s, peak {metrics.peak_bytes / GB:.1f} GB")
         if metrics.peak_bytes > PEAK_LIMIT:
             report(f"{prefix} went over the {PEAK_LIMIT / GB:.0f} GB peak-memory limit")

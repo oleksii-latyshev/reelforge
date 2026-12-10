@@ -1,0 +1,104 @@
+"""The SQLite job queue: jobs and their steps, written by the API and the worker.
+
+Statuses follow docs/architecture/overview.md › Statuses. The API (#11) and the worker are separate
+processes on one database file; WAL mode lets the API read while the worker writes.
+"""
+
+import sqlite3
+import uuid
+from pathlib import Path
+from typing import Literal
+
+# Pipeline order, as `reelforge.cli.steps` runs them (a test keeps the two in step).
+STEPS = ("script", "keyframes", "depth", "voice", "subtitles", "motion", "assemble")
+# Steps that process every scene; `script` and `assemble` have no scene count.
+SCENE_STEPS = ("keyframes", "depth", "voice", "subtitles", "motion")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS jobs (
+    id TEXT PRIMARY KEY,
+    topic TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'queued'
+        CHECK (status IN ('queued', 'running', 'done', 'failed')),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE TABLE IF NOT EXISTS steps (
+    job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'running', 'done', 'failed', 'skipped')),
+    scenes_done INTEGER NOT NULL DEFAULT 0,
+    scenes_total INTEGER,
+    seconds REAL,
+    peak_memory_mb INTEGER,
+    error TEXT,
+    PRIMARY KEY (job_id, name)
+);
+"""
+
+
+def connect(path: Path) -> sqlite3.Connection:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path, timeout=10)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA journal_mode = WAL")
+    db.execute("PRAGMA foreign_keys = ON")
+    db.executescript(SCHEMA)
+    return db
+
+
+def create_job(db: sqlite3.Connection, topic: str) -> str:
+    """Queue a job with all its steps `pending`; return its id."""
+    job_id = uuid.uuid4().hex[:12]
+    with db:
+        db.execute("INSERT INTO jobs (id, topic) VALUES (?, ?)", (job_id, topic))
+        db.executemany(
+            "INSERT INTO steps (job_id, position, name) VALUES (?, ?, ?)",
+            [(job_id, position, name) for position, name in enumerate(STEPS)],
+        )
+    return job_id
+
+
+def claim(db: sqlite3.Connection) -> tuple[str, str] | None:
+    """Set the next job `running` and return its id and topic, or None when nothing waits.
+
+    A job still `running` comes first: with one worker it is the job a stopped worker left
+    unfinished. Otherwise the oldest `queued` job.
+    """
+    with db:
+        row = db.execute(
+            """
+            UPDATE jobs SET status = 'running' WHERE id = (
+                SELECT id FROM jobs WHERE status IN ('running', 'queued')
+                ORDER BY status = 'queued', created_at, rowid LIMIT 1
+            )
+            RETURNING id, topic
+            """
+        ).fetchone()
+    return None if row is None else (row["id"], row["topic"])
+
+
+def update_step(
+    db: sqlite3.Connection, job_id: str, name: str, **fields: str | int | float | None
+) -> None:
+    """Set columns of one step; the column names come from code, never from a request."""
+    columns = ", ".join(f"{column} = ?" for column in fields)
+    with db:
+        db.execute(
+            f"UPDATE steps SET {columns} WHERE job_id = ? AND name = ?",
+            (*fields.values(), job_id, name),
+        )
+
+
+def set_scenes_total(db: sqlite3.Connection, job_id: str, total: int) -> None:
+    with db:
+        db.executemany(
+            "UPDATE steps SET scenes_total = ? WHERE job_id = ? AND name = ?",
+            [(total, job_id, name) for name in SCENE_STEPS],
+        )
+
+
+def finish_job(db: sqlite3.Connection, job_id: str, status: Literal["done", "failed"]) -> None:
+    with db:
+        db.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job_id))

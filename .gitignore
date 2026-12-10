@@ -19,7 +19,8 @@ __pycache__
 .pytest_cache
 
 # Job artifacts and model weights (generated locally, never committed)
-/jobs/
+# Anywhere: the CLI and the worker write jobs/ in the folder they run from.
+jobs/
 /models/
 
 # Misc
