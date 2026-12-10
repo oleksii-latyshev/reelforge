@@ -1,0 +1,9 @@
+{
+  "_source": "https://fal.ai/models/fal-ai/kling-video/o3/standard/image-to-video/api",
+  "video": {
+    "file_size": 12037975,
+    "content_type": "video/mp4",
+    "url": "https://v3b.fal.media/files/b/0a8d0278/pgIO9yOXTFCTetKBsqDwX_output.mp4",
+    "file_name": "output.mp4"
+  }
+}

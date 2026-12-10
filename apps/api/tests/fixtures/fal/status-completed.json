@@ -1,0 +1,8 @@
+{
+  "_source": "https://fal.ai/docs/model-endpoints/queue",
+  "status": "COMPLETED",
+  "logs": [],
+  "metrics": {
+    "inference_time": 3.42
+  }
+}

@@ -32,9 +32,9 @@ Planned providers; the table gains a status column as each one is built.
 | Step | Local (default) | Cloud (stage 7) |
 | --- | --- | --- |
 | Script | Ollama | — |
-| Keyframes | mflux (FLUX.1 schnell) | fal, Replicate — fixture-tested |
-| Motion | Depth parallax, LTX-Video | fal (Kling, Veo), Replicate — fixture-tested |
-| Voice | Kokoro | ElevenLabs — verified live, free tier |
+| Keyframes | mflux (FLUX.1 schnell) | fal, Replicate (FLUX.1 schnell) — Ready to connect |
+| Motion | Depth parallax, LTX-Video | fal (Kling O3, Veo 3 Fast), Replicate (Kling 2.6) — Ready to connect |
+| Voice | Kokoro | ElevenLabs (Flash v2.5, free tier) — Verified live |
 | Subtitles | mlx-whisper | — |
 
 ## Quick start
@@ -49,6 +49,14 @@ bun run dev
 ```
 
 The web app opens on Vite's port and proxies `/api` to the FastAPI server on port 8000.
+
+To make a video from the command line, with Ollama running (`ollama serve`, `ollama pull qwen3:8b`):
+
+```bash
+uv run --all-packages reelforge run "Why octopuses have three hearts"
+```
+
+It prints each step as it starts and finishes and writes `jobs/<date-time>/assemble/final.mp4`.
 
 ## Development
 

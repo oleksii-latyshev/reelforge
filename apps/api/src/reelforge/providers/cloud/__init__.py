@@ -1,1 +1,1 @@
-"""Opt-in cloud providers. Keys come from environment variables (docs/architecture/providers.md)."""
+"""Cloud providers; opt-in per job, keys from the environment (docs/architecture/providers.md)."""

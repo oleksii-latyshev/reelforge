@@ -1,0 +1,10 @@
+{
+  "_source": "https://fal.ai/docs/documentation/model-apis/errors.md",
+  "detail": [
+    {
+      "loc": ["body", "prompt"],
+      "msg": "Field 'prompt' is required but was not provided.",
+      "type": "missing"
+    }
+  ]
+}

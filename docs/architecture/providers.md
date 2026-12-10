@@ -8,9 +8,9 @@ job). Switching a provider never changes the step's inputs or outputs.
 | Step | Interface | Local (default) | Cloud, live | Cloud, recorded fixtures only |
 | --- | --- | --- | --- | --- |
 | `script` | `LLMProvider` | Ollama | — | — |
-| `keyframes` | `ImageProvider` | mflux (FLUX.1 schnell) | — | fal (Flux), Replicate |
+| `keyframes` | `ImageProvider` | mflux (FLUX.1 schnell) | — | fal and Replicate (FLUX.1 schnell) |
 | `depth` | `DepthProvider` | Depth Anything V2 | — | — |
-| `motion` | `MotionProvider` | Depth parallax + ffmpeg; LTX-Video via ComfyUI | — | fal (Kling, Veo), Replicate |
+| `motion` | `MotionProvider` | Depth parallax + ffmpeg; LTX-Video via ComfyUI | — | fal (Kling O3, Veo 3 Fast), Replicate (Kling 2.6) |
 | `voice` | `VoiceProvider` | Kokoro (mlx-audio) | ElevenLabs, free monthly tier | — |
 | `subtitles` | `TranscribeProvider` | mlx-whisper | — | — |
 
@@ -38,12 +38,24 @@ Long-running cloud generations are asynchronous on every provider. An adapter:
 4. Maps provider errors to `transient` (retry with backoff) or `permanent` (fail the step with the
    provider's message).
 
-Short synchronous calls skip steps 1–2: one request returns the result. Adapters live in
-`apps/api/src/reelforge/providers/cloud/` and raise `TransientError` or `PermanentError` from
-`providers/cloud/errors.py`; HTTP 429 and 5xx, timeouts and connection errors are transient,
-every other failure is permanent. An adapter retries transient errors itself before giving up.
+Cloud adapters live in `apps/api/src/reelforge/providers/cloud/`, with the shared
+submit, poll and retry helpers and the `CloudError` they raise in `jobs.py`. An HTTP 408, 429 or 5xx, or a dropped connection, is
+retried; any other 4xx fails at once. A generation that fails on the provider's side is resubmitted
+only when the provider marks it retryable (fal `error_type`, Replicate `E1000` and `E6716`).
+
+Known limits, from the API references:
+
+- Keyframes are sent inline as data URIs, because there is no public file host and webhooks are out
+  of scope. Replicate recommends a hosted URL above 256 KB, and Veo accepts images up to 8 MB.
+- Video models accept fixed durations (Kling O3 3–15 s, Veo 3 Fast 4, 6 or 8 s, Kling 2.6 on
+  Replicate 5 or 10 s). A clip is rounded up to the next one, and a scene longer than the maximum
+  fails with a message. The depth map is unused: the model moves the camera itself.
+- Progress is not reported to the step yet; the step sees one result per scene.
 
 ### ElevenLabs
+
+Text to speech is one synchronous request that returns the audio, so it uses only `jobs.request()`
+(retries) and skips steps 1–2.
 
 - `POST /v1/text-to-speech/{voice_id}?output_format=pcm_24000`
   ([reference](https://elevenlabs.io/docs/api-reference/text-to-speech/convert)): raw mono 16-bit
@@ -52,20 +64,22 @@ every other failure is permanent. An adapter retries transient errors itself bef
 - Model `eleven_flash_v2_5`: half a credit per character, so the free tier's 10,000 monthly
   credits speak about 20,000 characters. Voice `JBFqnCBsd6RMkjVDRZzb`, the premade voice in the
   reference's example.
-- Three attempts per scene, 1 s and 2 s apart. A bad key (401), exhausted quota or invalid text
-  (422) fails the step with ElevenLabs' message.
+- A bad key (401), exhausted quota or invalid text (422) fails the step with ElevenLabs' message.
 - Verified live on the free tier on 2026-12-10: two sentences (73 characters) came back as
   little-endian 16-bit mono PCM at 24 kHz, 1.76 s and 2.93 s of speech in 1.20 s and 0.38 s.
 
 ## Recorded fixtures
 
 - Fixtures live in `apps/api/tests/fixtures/<provider>/` and are built from the examples in each
-  provider's official API reference, with the source URL noted in a comment.
+  provider's official API reference, with the source URL in the file's `_source` field (JSON has no
+  comments). Ids and media URLs are example values. Where the reference gives a field but no
+  example (fal `error`, Replicate `error`), the fixture says so in `_source`.
 - Tests replay submit → status (queued, in progress, completed, failed) → result download, with no
-  network and no API key.
+  network and no API key. `apps/api/tests/conftest.py` blocks socket connections and unsets the
+  cloud keys for every test.
 - An adapter's fixtures are updated in the same change as the adapter.
 - Error responses the reference does not show may be recorded from a real call that uses no key
-  (an invalid key, a request missing a field); the fixture says so in its `source`.
+  (an invalid key, a request missing a field); the fixture says so in `_source`.
 
 ## Keys
 
