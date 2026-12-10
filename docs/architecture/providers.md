@@ -54,6 +54,8 @@ every other failure is permanent. An adapter retries transient errors itself bef
   reference's example.
 - Three attempts per scene, 1 s and 2 s apart. A bad key (401), exhausted quota or invalid text
   (422) fails the step with ElevenLabs' message.
+- Verified live on the free tier on 2026-12-10: two sentences (73 characters) came back as
+  little-endian 16-bit mono PCM at 24 kHz, 1.76 s and 2.93 s of speech in 1.20 s and 0.38 s.
 
 ## Recorded fixtures
 
