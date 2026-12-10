@@ -39,24 +39,27 @@ per step are in [providers](providers.md).
 
 The step asks the LLM for `character`, `style` and 6–8 scenes of `narration` and `image_prompt`,
 using Ollama structured output with the model's JSON schema; `topic` and `motion: parallax` are
-filled in by the step. Each narration is 90–130 characters, a limit in the schema that Ollama
-enforces while the model writes; Qwen3 8B ignores word counts in the prompt. Thinking is off
-(`think: false`). An answer is rejected when it is not valid JSON, has fewer than 6 or more than 8
-scenes, or its narration would not take 30–45 s to speak at Kokoro's measured 3.0 words a second
-(90–135 words in total; [benchmarks](../engineering/benchmarks.md)). A rejected answer is retried
-with the answer and the reason, up to 3 attempts; then the step fails with the last reason. The
-model is unloaded (`keep_alive: 0`) when the step ends, also on failure.
+filled in by the step. The prompt asks for a `character` of 15–30 words that lists only what can be
+seen (kind, colours, clothing, one distinctive detail) and for each `image_prompt` to show the
+character, named only by its kind, so the keyframes repeat one exact description. Each narration is
+90–130 characters, a limit in the schema that Ollama enforces while the model writes; Qwen3 8B
+ignores word counts in the prompt. Thinking is off (`think: false`). An answer is rejected when it
+is not valid JSON, has fewer than 6 or more than 8 scenes, or its narration would not take 30–45 s
+to speak at Kokoro's measured 3.0 words a second (90–135 words in total;
+[benchmarks](../engineering/benchmarks.md)). A rejected answer is retried with the answer and the
+reason, up to 3 attempts; then the step fails with the last reason. The model is unloaded
+(`keep_alive: 0`) when the step ends, also on failure.
 
 ### Keyframes
 
 The `keyframes` step draws one 576×1024 PNG per scene into `keyframes/scene-NN.png`. The prompt is
 `<character>. <image_prompt>. <style>, vertical composition.`, so every keyframe repeats the same
-character and style; scene *n* uses seed 42 + *n*, so the same script draws the same pictures. A
-keyframe that already exists is kept, so a rerun after a crash draws only the missing ones, and
-when none is missing the model is not loaded. The mflux provider loads FLUX.1 schnell once,
-encodes every prompt first, then lets mflux's low-RAM settings drop the text encoders before
-drawing; the model is unloaded when the step ends, also on failure. The code is
-`apps/api/src/reelforge/pipeline/keyframes.py`.
+character and style; every scene uses seed 42, which keeps the character's look closer across scenes
+and makes the same script draw the same pictures. A keyframe that already exists is kept, so a rerun
+after a crash draws only the missing ones, and when none is missing the model is not loaded. The
+mflux provider loads FLUX.1 schnell once, encodes every prompt first, then lets mflux's low-RAM
+settings drop the text encoders before drawing; the model is unloaded when the step ends, also on
+failure. The code is `apps/api/src/reelforge/pipeline/keyframes.py`.
 
 ### Depth and motion
 
@@ -130,6 +133,11 @@ wall time and peak memory when it ends. The [model manager](#model-manager) load
 step's model; local providers are imported only by their step. A failed step prints its message
 and the command exits with status 1.
 
+`reelforge run --job-dir <dir>` without a topic resumes that job (the topic is read from
+`script/script.json`); with a topic and an existing folder it resumes as well.
+`reelforge regenerate <dir> --scene N` redoes scene *N* and the final video. Both follow
+[Resume](#resume).
+
 ## Memory budget
 
 The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by the OS, the browser
@@ -169,11 +177,22 @@ jobs/<job-id>/
 └── metrics.json
 ```
 
-`jobs/` is git-ignored. A step is `done` only when all its outputs are written; it writes to a
-temporary name and renames, so a crash never leaves a half-written file that looks finished.
+`jobs/` is git-ignored. A step is `done` only when all its outputs are written. Every output is
+written to a temporary name next to it (`scene-01.tmp.png`) and renamed when complete
+(`pipeline/files.py`), so a crash never leaves a half-written file that looks finished; a kill
+leaves at most a stale `.tmp` file, which the next run overwrites.
 
 ## Resume
 
-On start or retry the worker skips every step whose status is `done` and whose outputs exist.
-Regenerating scene *n* deletes that scene's outputs from `keyframes` onwards and the final video,
-then marks those steps `pending`; other scenes are untouched.
+`apps/api/src/reelforge/pipeline/job.py`; `run_pipeline` in `cli.py` applies it, and the worker
+calls the same functions.
+
+- A step is finished when `metrics.json` records it `done` and all its outputs exist. The runner
+  skips a finished step without loading its model.
+- A step that runs again processes only the scenes whose output is missing; scenes written before
+  a crash are kept. `assemble` always renders the whole video.
+- `regenerate_scene(job_dir, n)` deletes scene *n*'s outputs from `keyframes` onwards (`keyframes`,
+  `depth`, `voice`, `subtitles`, `motion`) and the final video, and removes those steps from
+  `metrics.json`, so they count as `pending`. The next run redraws only scene *n*, then assembles;
+  other scenes are untouched. The keyframe is redrawn with the same prompt and seed
+  ([Keyframes](#keyframes)), so it changes only when its `image_prompt` was edited first.

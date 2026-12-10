@@ -2,20 +2,20 @@
 
 `python -m reelforge.queue.worker` claims the next job (docs/architecture/overview.md › Life of a
 job), runs `reelforge.cli.run_pipeline` in `jobs/<job-id>/` and writes each step's status, time and
-peak memory to SQLite. A job left `running` by a stopped worker is claimed again first.
+peak memory to SQLite. A job left `running` by a stopped worker is claimed again first and
+resumes from its first unfinished step.
 """
 
 import argparse
-import json
 import logging
 import sqlite3
 import time
 from pathlib import Path
-from typing import Any
 
 from reelforge.cli import STEP_ERRORS, Providers, local_providers, run_pipeline
-from reelforge.pipeline.manager import StepMetrics
-from reelforge.pipeline.script import Script
+from reelforge.pipeline.job import finished
+from reelforge.pipeline.manager import StepMetrics, read_metrics
+from reelforge.pipeline.script import read_script
 from reelforge.queue import store
 
 MB = 1024**2
@@ -33,44 +33,28 @@ def run_next(db: sqlite3.Connection, jobs: Path, providers: Providers) -> bool:
         return False
     job_id, topic = claimed
     job_dir = jobs / job_id
+    sync_steps(db, job_id, job_dir)
     running = ""  # the step that has started last
 
     def on_step(name: str, metrics: StepMetrics | None) -> None:
         nonlocal running
         if metrics is None:
             running = name
-            store.update_step(
-                db,
-                job_id,
-                name,
-                status="running",
-                scenes_done=0,
-                seconds=None,
-                peak_memory_mb=None,
-                error=None,
-            )
-            return
-        scenes = scene_count(job_dir)
-        if name == "script":
-            store.set_scenes_total(db, job_id, scenes)
-        store.update_step(
-            db,
-            job_id,
-            name,
-            status="done",
-            scenes_done=scenes if name in store.SCENE_STEPS else 0,
-            seconds=metrics.seconds,
-            peak_memory_mb=round(metrics.peak_bytes / MB),
-        )
+            store.update_step(db, job_id, name, status="running")
+        else:
+            mark_done(db, job_id, job_dir, name, metrics.seconds, metrics.peak_bytes)
 
     log.info("Job %s started: %s", job_id, topic)
     try:
+        # The runner skips the steps the job folder shows finished (a restart or a retry).
         run_pipeline(topic, job_dir, providers, log.info, on_step)
     except Exception as error:
         if not isinstance(error, STEP_ERRORS):
             log.exception("Job %s failed unexpectedly", job_id)
         if running:
-            measured = failed_metrics(job_dir, running)
+            # run_step records a failed step's time and peak memory, unless its model fails to load.
+            measured = read_metrics(job_dir)["steps"].get(running, {})
+            measured = measured if measured.get("status") == "failed" else {}
             store.update_step(
                 db,
                 job_id,
@@ -88,19 +72,46 @@ def run_next(db: sqlite3.Connection, jobs: Path, providers: Providers) -> bool:
     return True
 
 
-def scene_count(job_dir: Path) -> int:
-    path = job_dir / "script" / "script.json"
-    return len(Script.model_validate_json(path.read_text(encoding="utf-8")).scenes)
+def sync_steps(db: sqlite3.Connection, job_id: str, job_dir: Path) -> None:
+    """Make the steps match the job folder before a run: finished steps `done`, the rest `pending`.
+
+    A worker stopped mid-step leaves that step `running`, and a retried job has a `failed` step.
+    """
+    recorded = read_metrics(job_dir)["steps"]
+    for name in store.STEPS:
+        if finished(job_dir, name):
+            mark_done(
+                db, job_id, job_dir, name, recorded[name]["seconds"], recorded[name]["peak_bytes"]
+            )
+        else:
+            store.update_step(
+                db,
+                job_id,
+                name,
+                status="pending",
+                scenes_done=0,
+                seconds=None,
+                peak_memory_mb=None,
+                error=None,
+            )
 
 
-def failed_metrics(job_dir: Path, name: str) -> dict[str, Any]:
-    """The time and peak memory `run_step` recorded for a failed step; empty if it recorded none
-    (the model failed to load)."""
-    path = job_dir / "metrics.json"
-    if not path.exists():
-        return {}
-    step: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))["steps"].get(name, {})
-    return step if step.get("status") == "failed" else {}
+def mark_done(
+    db: sqlite3.Connection, job_id: str, job_dir: Path, name: str, seconds: float, peak_bytes: int
+) -> None:
+    scenes = len(read_script(job_dir).scenes)
+    if name == "script":
+        store.set_scenes_total(db, job_id, scenes)
+    store.update_step(
+        db,
+        job_id,
+        name,
+        status="done",
+        scenes_done=scenes if name in store.SCENE_STEPS else 0,
+        seconds=seconds,
+        peak_memory_mb=round(peak_bytes / MB),
+        error=None,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

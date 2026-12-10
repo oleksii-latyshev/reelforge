@@ -8,15 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_pipeline import (
-    FakeDepth,
-    FakeImages,
-    FakeLLM,
-    FakeMotion,
-    FakeTranscriber,
-    FakeVoice,
-    Models,
-)
+from test_pipeline import SCENES, Models, fakes
 
 from reelforge.cli import Providers, steps
 from reelforge.providers.image import ImageRequest
@@ -30,17 +22,6 @@ needs_ffmpeg = pytest.mark.skipif(
     shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
     reason="ffmpeg is not installed",
 )
-
-
-def fake_providers(models: Models) -> Providers:
-    return Providers(
-        llm=lambda: FakeLLM(models),
-        images=lambda: FakeImages(models),
-        depth=lambda: FakeDepth(models),
-        voice=lambda: FakeVoice(models),
-        transcriber=lambda: FakeTranscriber(models),
-        motion=FakeMotion,
-    )
 
 
 @pytest.fixture
@@ -60,7 +41,7 @@ def job_steps(db: sqlite3.Connection, job_id: str) -> list[sqlite3.Row]:
 
 
 def test_steps_are_stored_in_the_runner_order() -> None:
-    assert tuple(step.name for step in steps(TOPIC, fake_providers(Models()))) == store.STEPS
+    assert tuple(step.name for step in steps(TOPIC, fakes(Models()))) == store.STEPS
 
 
 def test_a_new_job_is_queued_with_every_step_pending(db: sqlite3.Connection) -> None:
@@ -80,7 +61,7 @@ def test_worker_runs_the_oldest_queued_job_then_the_next(
     first = store.create_job(db, TOPIC)
     second = store.create_job(db, "Why the sky is blue")
 
-    assert run_next(db, tmp_path, fake_providers(models))
+    assert run_next(db, tmp_path, fakes(models))
 
     assert (job_status(db, first), job_status(db, second)) == ("done", "queued")
     assert (tmp_path / first / "assemble" / "final.mp4").exists()
@@ -95,25 +76,36 @@ def test_worker_runs_the_oldest_queued_job_then_the_next(
         else:
             assert (row["scenes_done"], row["scenes_total"]) == (0, None)
 
-    assert run_next(db, tmp_path, fake_providers(models))
+    assert run_next(db, tmp_path, fakes(models))
     assert job_status(db, second) == "done"
-    assert not run_next(db, tmp_path, fake_providers(models))
+    assert not run_next(db, tmp_path, fakes(models))
 
 
 @needs_ffmpeg
-def test_a_restarted_worker_resumes_the_running_job_first(
+def test_a_restarted_worker_resumes_the_running_job_without_redoing_finished_steps(
     db: sqlite3.Connection, tmp_path: Path
 ) -> None:
-    queued = store.create_job(db, TOPIC)
-    interrupted = store.create_job(db, "Why the sky is blue")
-    # A worker stopped in the middle of `interrupted`.
-    db.execute("UPDATE jobs SET status = 'running' WHERE id = ?", (interrupted,))
-    store.update_step(db, interrupted, "script", status="running")
+    interrupted = store.create_job(db, TOPIC)
+    queued = store.create_job(db, "Why the sky is blue")
+    # The worker is killed while the voice step speaks scene 3.
+    with pytest.raises(KeyboardInterrupt):
+        run_next(db, tmp_path, fakes(Models(), kill_voice_at=3))
+    statuses = {row["name"]: row["status"] for row in job_steps(db, interrupted)}
+    assert job_status(db, interrupted) == "running"
+    assert [statuses[name] for name in ("depth", "voice", "subtitles")] == [
+        "done", "running", "pending",
+    ]  # fmt: skip
+    script_seconds = job_steps(db, interrupted)[0]["seconds"]
 
-    assert run_next(db, tmp_path, fake_providers(Models()))
+    resumed = Models()
+    assert run_next(db, tmp_path, fakes(resumed))
 
     assert (job_status(db, interrupted), job_status(db, queued)) == ("done", "queued")
     assert all(row["status"] == "done" for row in job_steps(db, interrupted))
+    # Finished steps load no model; voice redoes only the scenes it had not spoken.
+    assert set(resumed.calls) == {"voice", "transcriber", "motion"}
+    assert resumed.calls["voice"] == SCENES - 2
+    assert job_steps(db, interrupted)[0]["seconds"] == script_seconds
 
 
 class OllamaDown:
@@ -150,7 +142,7 @@ def test_a_failed_step_keeps_its_error_and_fails_the_job(
     failed: str,
     error: str,
 ) -> None:
-    providers = break_step(fake_providers(Models()))
+    providers = break_step(fakes(Models()))
     job_id = store.create_job(db, TOPIC)
 
     assert run_next(db, tmp_path, providers)

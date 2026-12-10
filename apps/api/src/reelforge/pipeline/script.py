@@ -1,11 +1,11 @@
 """Step 1, `script`: a topic becomes `script/script.json`."""
 
-import os
 from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
+from reelforge.pipeline.files import write_atomic
 from reelforge.providers.llm import LLMProvider
 
 MIN_SCENES = 6
@@ -75,13 +75,17 @@ class Draft(BaseModel):
 SYSTEM_PROMPT = f"""You write scripts for vertical explainer videos of {MIN_SECONDS}–{MAX_SECONDS} \
 seconds.
 Return JSON only, matching the given schema.
-- character: one recurring character, described visually so an image model can draw it the same \
-way in every scene.
+- character: one recurring character in 15–30 words, only what can be seen, so an image model \
+draws it the same way in every scene: what it is, its colours, its clothing or markings and one \
+distinctive detail, such as "a small orange cartoon octopus with large round black eyes, a teal \
+bandana and a white spot on its forehead". No mood, personality or actions.
 - style: one visual style for every image, such as "soft 3D illustration, warm light".
 - scenes: {MIN_SCENES} to {MAX_SCENES} scenes.
 - narration: two spoken sentences of 18–22 words together. All narrations together have \
 {MIN_WORDS}–{MAX_WORDS} words.
-- image_prompt: what the image shows in that scene, without repeating the character or style.
+- image_prompt: what the image shows in that scene, with the character in it: start with what the \
+character does, calling it only by what it is ("the octopus"), then the setting. Do not describe \
+the character's looks again, and do not repeat the style.
 - Write in English. Make the first scene a hook and the last a payoff."""
 
 
@@ -113,13 +117,16 @@ def generate_script(topic: str, llm: LLMProvider, max_attempts: int = MAX_ATTEMP
 
 
 def write_script(script: Script, job_dir: Path) -> Path:
-    """Write `script/script.json` atomically: a temporary file, then a rename."""
-    path = job_dir / "script" / "script.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".json.tmp")
-    temporary.write_text(script.model_dump_json(indent=2) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
-    return path
+    """Write `script/script.json` atomically."""
+    return write_atomic(script_path(job_dir), script.model_dump_json(indent=2) + "\n")
+
+
+def script_path(job_dir: Path) -> Path:
+    return job_dir / "script" / "script.json"
+
+
+def read_script(job_dir: Path) -> Script:
+    return Script.model_validate_json(script_path(job_dir).read_text(encoding="utf-8"))
 
 
 def run(topic: str, job_dir: Path, llm: LLMProvider) -> Path:
