@@ -135,8 +135,8 @@ and the command exits with status 1.
 The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by the OS, the browser
 and the GPU. Only one heavy model is loaded at a time; the peak of a run is the peak of its largest
 step, not the sum. The limit is 11 GB peak memory per step, leaving about 5 GB for the OS and a
-browser; the model manager prints a warning when a step goes over it. The largest step, `keyframes`, peaks at 10.6 GB
-([benchmarks](../engineering/benchmarks.md#results)).
+browser; the model manager prints a warning when a step goes over it. The largest step,
+`keyframes`, peaks at 10.6 GB ([benchmarks](../engineering/benchmarks.md#results)).
 
 ## Model manager
 
