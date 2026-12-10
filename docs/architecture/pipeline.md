@@ -194,5 +194,5 @@ calls the same functions.
 - `regenerate_scene(job_dir, n)` deletes scene *n*'s outputs from `keyframes` onwards (`keyframes`,
   `depth`, `voice`, `subtitles`, `motion`) and the final video, and removes those steps from
   `metrics.json`, so they count as `pending`. The next run redraws only scene *n*, then assembles;
-  other scenes are untouched. The keyframe is redrawn with the scene's seed
+  other scenes are untouched. The keyframe is redrawn with the same prompt and seed
   ([Keyframes](#keyframes)), so it changes only when its `image_prompt` was edited first.
