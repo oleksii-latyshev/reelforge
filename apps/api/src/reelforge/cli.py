@@ -1,5 +1,8 @@
 """`reelforge run "<topic>"`: every pipeline step in order, then the path of the final video.
 
+`reelforge run --job-dir <dir>` resumes a job: finished steps are skipped without loading their
+model. `reelforge regenerate <dir> --scene N` redoes one scene and the final video.
+
 Each step declares its model; the model manager (`pipeline/manager.py`) loads it when the step
 starts and unloads it when the step ends, so only one model is in memory at a time. Local providers
 are imported only when their step starts, so this module imports on any platform.
@@ -15,6 +18,8 @@ from typing import Any
 
 from reelforge.pipeline import assemble, depth, keyframes, motion, script, subtitles, voice
 from reelforge.pipeline.assemble import AssembleError
+from reelforge.pipeline.job import JobError, finished, regenerate_scene
+from reelforge.pipeline.job import topic as job_topic
 from reelforge.pipeline.manager import GB, PEAK_LIMIT, NoModel, Step, run_step
 from reelforge.pipeline.script import ScriptError
 from reelforge.pipeline.subtitles import SubtitlesError
@@ -26,7 +31,9 @@ from reelforge.providers.transcribe import TranscribeProvider
 from reelforge.providers.voice import VoiceProvider
 
 # Errors whose message says what to do; anything else is a bug and shows its traceback.
-STEP_ERRORS = (AssembleError, ImageError, LLMError, MotionError, ScriptError, SubtitlesError)
+STEP_ERRORS = (
+    AssembleError, ImageError, JobError, LLMError, MotionError, ScriptError, SubtitlesError,
+)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -118,9 +125,13 @@ def motion_step(providers: Providers) -> Step[Any]:
 def run_pipeline(
     topic: str, job_dir: Path, providers: Providers, report: Callable[[str], None] = print
 ) -> Path:
+    """Run every step that is not finished yet; a new or half-done job folder works the same."""
     plan = steps(topic, providers)
     for number, step in enumerate(plan, start=1):
         prefix = f"[{number}/{len(plan)}] {step.name}"
+        if finished(job_dir, step.name):
+            report(f"{prefix} already done")
+            continue
         report(prefix)
         metrics = run_step(step, job_dir)
         report(f"{prefix} done in {metrics.seconds:.1f} s, peak {metrics.peak_bytes / GB:.1f} GB")
@@ -132,26 +143,41 @@ def run_pipeline(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="reelforge", description="Turn a topic into a video.")
     commands = parser.add_subparsers(dest="command", required=True)
-    run = commands.add_parser("run", help="run every step and write assemble/final.mp4")
+    run = commands.add_parser("run", help="run every unfinished step and write assemble/final.mp4")
     run.add_argument(
-        "topic", help='what the video explains, such as "Why octopuses have three hearts"'
+        "topic",
+        nargs="?",
+        help='what the video explains, such as "Why octopuses have three hearts"; '
+        "leave it out to resume the job in --job-dir",
     )
     run.add_argument(
         "--job-dir",
         type=Path,
-        help="folder for the job's files (default: jobs/<date-time>)",
+        help="folder for the job's files (default: jobs/<date-time>); an existing job resumes",
     )
-    run.add_argument(
-        "--video",
-        action="store_true",
-        help="render scenes marked `motion: video` with LTX-Video in ComfyUI (experimental, slow)",
+    regenerate = commands.add_parser(
+        "regenerate", help="redo one scene of a job from its keyframe on, then the final video"
     )
+    regenerate.add_argument("job_dir", type=Path, help="the job's folder")
+    regenerate.add_argument("--scene", type=int, required=True, help="scene number, from 1")
+    for command in (run, regenerate):
+        command.add_argument(
+            "--video",
+            action="store_true",
+            help="render `motion: video` scenes with LTX-Video in ComfyUI (experimental, slow)",
+        )
     args = parser.parse_args(argv)
 
+    if args.command == "run" and args.topic is None and args.job_dir is None:
+        parser.error("run needs a topic, or --job-dir to resume a job")
     job_dir: Path = args.job_dir or Path("jobs") / datetime.now().strftime("%Y%m%d-%H%M%S")
     print(f"Job folder: {job_dir}")
     try:
-        final = run_pipeline(args.topic, job_dir, local_providers(video=args.video))
+        if args.command == "regenerate":
+            deleted = regenerate_scene(job_dir, args.scene)
+            print(f"Scene {args.scene}: deleted {len(deleted)} files")
+        topic = args.topic if args.command == "run" and args.topic else job_topic(job_dir)
+        final = run_pipeline(topic, job_dir, local_providers(video=args.video))
     except STEP_ERRORS as error:
         print(f"Failed: {error}", file=sys.stderr)
         return 1

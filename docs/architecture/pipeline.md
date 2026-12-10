@@ -146,6 +146,11 @@ wall time and peak memory when it ends. The [model manager](#model-manager) load
 step's model; local providers are imported only by their step. A failed step prints its message
 and the command exits with status 1.
 
+`reelforge run --job-dir <dir>` without a topic resumes that job (the topic is read from
+`script/script.json`); with a topic and an existing folder it resumes as well.
+`reelforge regenerate <dir> --scene N` redoes scene *N* and the final video. Both follow
+[Resume](#resume), and both take `--video` for scenes marked `video`.
+
 ## Memory budget
 
 The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by the OS, the browser
@@ -185,11 +190,23 @@ jobs/<job-id>/
 └── metrics.json
 ```
 
-`jobs/` is git-ignored. A step is `done` only when all its outputs are written; it writes to a
-temporary name and renames, so a crash never leaves a half-written file that looks finished.
+`jobs/` is git-ignored. A step is `done` only when all its outputs are written. Every output is
+written to a temporary name next to it (`scene-01.tmp.png`) and renamed when complete
+(`pipeline/files.py`), so a crash never leaves a half-written file that looks finished; a kill
+leaves at most a stale `.tmp` file, which the next run overwrites.
 
 ## Resume
 
-On start or retry the worker skips every step whose status is `done` and whose outputs exist.
-Regenerating scene *n* deletes that scene's outputs from `keyframes` onwards and the final video,
-then marks those steps `pending`; other scenes are untouched.
+`apps/api/src/reelforge/pipeline/job.py`; `run_pipeline` in `cli.py` applies it, and the worker
+calls the same functions.
+
+- A step is finished when `metrics.json` records it `done` and all its outputs exist. The runner
+  skips a finished step without loading its model.
+- A step that runs again processes only the scenes whose output is missing; scenes written before
+  a crash are kept. `assemble` always renders the whole video.
+  A resumed `motion` step starts ComfyUI only if a `video` scene's clip is missing.
+- `regenerate_scene(job_dir, n)` deletes scene *n*'s outputs from `keyframes` onwards (`keyframes`,
+  `depth`, `voice`, `subtitles`, `motion`) and the final video, and removes those steps from
+  `metrics.json`, so they count as `pending`. The next run redraws only scene *n*, then assembles;
+  other scenes are untouched. The keyframe is redrawn with the same prompt and seed
+  ([Keyframes](#keyframes)), so it changes only when its `image_prompt` was edited first.

@@ -4,6 +4,7 @@ import io
 import json
 import shutil
 import subprocess
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,8 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from reelforge.cli import Providers, motion_step, run_pipeline
+from reelforge.cli import Providers, main, motion_step, run_pipeline
+from reelforge.pipeline.job import JobError, regenerate_scene
 from reelforge.pipeline.manager import NoModel
 from reelforge.providers.image import ImageRequest
 from reelforge.providers.motion import CameraMove
@@ -23,6 +25,7 @@ NARRATION = (
     "and one feeds the body."
 )
 SCENES = 6
+TOPIC = "Why octopuses have three hearts"
 SPEECH_SECONDS = 0.5
 
 pytestmark = pytest.mark.skipif(
@@ -32,13 +35,15 @@ pytestmark = pytest.mark.skipif(
 
 
 class Models:
-    """Records which fake models are loaded, to check that two never are at once."""
+    """Records which fake models are loaded (two never may be at once) and every model call."""
 
     def __init__(self) -> None:
         self.loaded: set[str] = set()
         self.most_at_once = 0
+        self.calls: Counter[str] = Counter()
 
     def load(self, name: str) -> None:
+        self.calls[name] += 1
         self.loaded.add(name)
         self.most_at_once = max(self.most_at_once, len(self.loaded))
 
@@ -74,6 +79,7 @@ class FakeImages:
     def draw(self, requests: Sequence[ImageRequest], width: int, height: int) -> Iterator[bytes]:
         self.models.load("images")
         for _ in requests:
+            self.models.calls["image"] += 1
             yield png("teal")
 
     def unload(self) -> None:
@@ -93,11 +99,14 @@ class FakeDepth:
 
 
 class FakeVoice:
-    def __init__(self, models: Models) -> None:
+    def __init__(self, models: Models, kill_at: int | None = None) -> None:
         self.models = models
+        self.kill_at = kill_at
 
     def speak(self, text: str) -> Speech:
         self.models.load("voice")
+        if self.models.calls["voice"] == self.kill_at:
+            raise KeyboardInterrupt  # what Ctrl-C raises; a SIGKILL leaves only a stale .tmp file
         return Speech(pcm=b"\0\0" * round(24000 * SPEECH_SECONDS), sample_rate=24000)
 
     def unload(self) -> None:
@@ -119,9 +128,13 @@ class FakeTranscriber:
 class FakeMotion:
     """A small coloured clip instead of a parallax render; `assemble` scales it up."""
 
+    def __init__(self, models: Models) -> None:
+        self.models = models
+
     def render(
         self, keyframe: Path, depth: Path, move: CameraMove, seconds: float, output: Path
     ) -> None:
+        self.models.calls["motion"] += 1
         source = f"color=c=teal:s=108x192:r=30:d={seconds}"
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-f", "mp4", output],
@@ -139,19 +152,22 @@ def probe(path: Path) -> dict[str, Any]:
     return info
 
 
-def test_run_pipeline_makes_a_vertical_video_with_sound(tmp_path: Path) -> None:
-    models = Models()
-    providers = Providers(
+def fakes(models: Models, kill_voice_at: int | None = None) -> Providers:
+    return Providers(
         llm=lambda: FakeLLM(models),
         images=lambda: FakeImages(models),
         depth=lambda: FakeDepth(models),
-        voice=lambda: FakeVoice(models),
+        voice=lambda: FakeVoice(models, kill_voice_at),
         transcriber=lambda: FakeTranscriber(models),
-        motion=FakeMotion,
+        motion=lambda: FakeMotion(models),
     )
+
+
+def test_run_pipeline_makes_a_vertical_video_with_sound(tmp_path: Path) -> None:
+    models = Models()
     progress: list[str] = []
 
-    final = run_pipeline("Why octopuses have three hearts", tmp_path, providers, progress.append)
+    final = run_pipeline(TOPIC, tmp_path, fakes(models), progress.append)
 
     assert final == tmp_path / "assemble" / "final.mp4"
     info = probe(final)
@@ -174,14 +190,103 @@ def test_run_pipeline_makes_a_vertical_video_with_sound(tmp_path: Path) -> None:
     assert all(step["status"] == "done" for step in metrics["steps"].values())
 
 
+def outputs(job_dir: Path) -> dict[str, bytes]:
+    return {
+        path.relative_to(job_dir).as_posix(): path.read_bytes()
+        for path in sorted(job_dir.rglob("*"))
+        if path.is_file() and path.name != "metrics.json"
+    }
+
+
+def test_a_job_killed_mid_step_resumes_from_that_step(tmp_path: Path) -> None:
+    killed = Models()
+    with pytest.raises(KeyboardInterrupt):
+        run_pipeline(TOPIC, tmp_path, fakes(killed, kill_voice_at=3))
+
+    voice = sorted(path.name for path in (tmp_path / "voice").iterdir())
+    assert voice == ["scene-01.wav", "scene-02.wav"]
+    assert not list(tmp_path.rglob("*tmp*"))
+    steps = json.loads((tmp_path / "metrics.json").read_text())["steps"]
+    assert {name: step["status"] for name, step in steps.items()} == {
+        "script": "done", "keyframes": "done", "depth": "done", "voice": "failed",
+    }  # fmt: skip
+    assert killed.loaded == set()
+
+    resumed = Models()
+    progress: list[str] = []
+    final = run_pipeline(TOPIC, tmp_path, fakes(resumed), progress.append)
+
+    assert final.exists()
+    assert progress[:3] == [
+        "[1/7] script already done", "[2/7] keyframes already done", "[3/7] depth already done",
+    ]  # fmt: skip
+    # Finished steps load nothing; the voice step speaks only the scenes it had not finished.
+    assert set(resumed.calls) == {"voice", "transcriber", "motion"}
+    assert resumed.calls["voice"] == SCENES - 2
+
+
+def test_a_finished_job_reruns_nothing(tmp_path: Path) -> None:
+    run_pipeline(TOPIC, tmp_path, fakes(Models()))
+    before = outputs(tmp_path)
+
+    models = Models()
+    run_pipeline(TOPIC, tmp_path, fakes(models))
+
+    assert models.calls == Counter()
+    assert outputs(tmp_path) == before
+
+
+def test_regenerating_a_scene_redoes_only_that_scene_and_the_video(tmp_path: Path) -> None:
+    run_pipeline(TOPIC, tmp_path, fakes(Models()))
+    before = outputs(tmp_path)
+
+    deleted = regenerate_scene(tmp_path, 3)
+
+    assert sorted(p.relative_to(tmp_path).as_posix() for p in deleted) == [
+        "assemble/final.mp4", "depth/scene-03.png", "keyframes/scene-03.png",
+        "motion/scene-03.mp4", "subtitles/scene-03.json", "voice/scene-03.wav",
+    ]  # fmt: skip
+    steps = json.loads((tmp_path / "metrics.json").read_text())["steps"]
+    assert list(steps) == ["script"]
+
+    models = Models()
+    run_pipeline(TOPIC, tmp_path, fakes(models))
+
+    assert models.calls == Counter(image=1, images=1, depth=1, voice=1, transcriber=1, motion=1)
+    after = outputs(tmp_path)
+    assert after.keys() == before.keys()
+    untouched = [name for name in before if "scene-03" not in name and "final" not in name]
+    assert all(after[name] == before[name] for name in untouched)
+
+
+def test_regenerating_a_scene_that_does_not_exist_is_refused(tmp_path: Path) -> None:
+    run_pipeline(TOPIC, tmp_path, fakes(Models()))
+
+    with pytest.raises(JobError, match="scenes 1 to 6"):
+        regenerate_scene(tmp_path, SCENES + 1)
+
+
+def test_the_cli_reports_a_bad_scene(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["regenerate", str(tmp_path), "--scene", "2"]) == 1
+    assert "has no script/script.json" in capsys.readouterr().err
+
+
+def test_the_cli_needs_a_topic_or_a_job_to_resume() -> None:
+    with pytest.raises(SystemExit):
+        main(["run"])
+
+
 def test_motion_step_loads_the_video_model_only_when_video_is_enabled() -> None:
-    def fail() -> Any:
-        raise AssertionError("not called")
+    models = Models()
 
     class FakeVideo(FakeMotion):
         def unload(self) -> None:
             pass
 
-    assert motion_step(Providers(fail, fail, fail, fail, fail, FakeMotion)).model is NoModel
-    video = Providers(fail, fail, fail, fail, fail, FakeMotion, video=FakeVideo)
-    assert motion_step(video).model is FakeVideo
+    def video() -> FakeVideo:
+        return FakeVideo(models)
+
+    assert motion_step(fakes(models)).model is NoModel
+    providers = fakes(models)
+    with_video = Providers(**{**providers.__dict__, "video": video})
+    assert motion_step(with_video).model is video
