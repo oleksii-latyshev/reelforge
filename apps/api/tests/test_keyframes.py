@@ -53,7 +53,7 @@ def test_every_scene_gets_a_keyframe(tmp_path: Path) -> None:
     )
     [(requests, width, height)] = images.calls
     assert (width, height) == (WIDTH, HEIGHT) == (576, 1024)
-    assert [request.seed for request in requests] == list(range(43, 50))
+    assert [request.seed for request in requests] == [42] * 7
 
 
 def test_existing_keyframes_are_kept(tmp_path: Path) -> None:
@@ -67,7 +67,9 @@ def test_existing_keyframes_are_kept(tmp_path: Path) -> None:
 
     assert first.read_bytes() == b"drawn before"
     [(requests, _, _)] = images.calls
-    assert [request.seed for request in requests] == list(range(44, 49))
+    assert [request.prompt.split(". ")[1] for request in requests] == [
+        f"scene {n}" for n in range(2, 7)
+    ]
 
 
 def test_nothing_is_loaded_when_every_keyframe_exists(tmp_path: Path) -> None:
