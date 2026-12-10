@@ -26,18 +26,16 @@ START_TIMEOUT = 300.0
 RUN_TIMEOUT = 3600.0
 POLL_SECONDS = 2.0
 
-type Launch = Callable[[list[str], Path], subprocess.Popen[bytes]]
+type Launch = Callable[[list[str], Path, Path], subprocess.Popen[bytes]]
 type Sleep = Callable[[float], None]
 
 
-def launch(command: list[str], cwd: Path) -> subprocess.Popen[bytes]:
-    return subprocess.Popen(
-        command,
-        cwd=cwd,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        stdin=subprocess.DEVNULL,
-    )
+def launch(command: list[str], cwd: Path, log: Path) -> subprocess.Popen[bytes]:
+    """Start the server with its output in `log`: an unread pipe would fill up and stall it."""
+    with log.open("wb") as output:
+        return subprocess.Popen(
+            command, cwd=cwd, stdout=output, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL
+        )
 
 
 class ComfyUI:
@@ -60,6 +58,11 @@ class ComfyUI:
         self.sleep = sleep
         self.clock = clock
         self.process: subprocess.Popen[bytes] | None = None
+
+    @property
+    def log(self) -> Path:
+        """The server's output, rewritten on every start; kept for reading after a failure."""
+        return self.home / "reelforge.log"
 
     @property
     def python(self) -> Path:
@@ -90,17 +93,12 @@ class ComfyUI:
             raise MotionError(
                 f"Another program already listens on port {self.port}; stop it and run again."
             )
-        self.process = self.start(self.command(), self.home)
+        self.process = self.start(self.command(), self.home, self.log)
         deadline = self.clock() + START_TIMEOUT
         while self.clock() < deadline:
             if self.process.poll() is not None:
-                error = (
-                    self.process.stderr.read().decode(errors="replace")
-                    if self.process.stderr
-                    else ""
-                )
                 self.process = None
-                raise MotionError(f"ComfyUI exited while starting: {error.strip()[-2000:]}")
+                raise MotionError(f"ComfyUI exited while starting: {self.log_tail()}")
             try:
                 self.client.get("/system_stats").raise_for_status()
                 return
@@ -138,7 +136,7 @@ class ComfyUI:
             if entry and entry.get("status", {}).get("status_str") == "error":
                 raise MotionError(f"ComfyUI failed: {failure(entry['status'])}")
             if self.process is not None and self.process.poll() is not None:
-                raise MotionError("ComfyUI stopped while rendering; it may have run out of memory.")
+                raise MotionError(f"ComfyUI stopped while rendering: {self.log_tail()}")
             self.sleep(POLL_SECONDS)
         raise MotionError(f"ComfyUI did not finish within {RUN_TIMEOUT:.0f} s.")
 
@@ -165,6 +163,11 @@ class ComfyUI:
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait()
+
+    def log_tail(self) -> str:
+        if not self.log.exists():
+            return "no output"
+        return self.log.read_text(errors="replace").strip()[-2000:] + f" (log: {self.log})"
 
     @staticmethod
     def check(response: httpx.Response) -> None:

@@ -75,6 +75,7 @@ bun run dev
 Only `reelforge run --video` needs it ([pipeline](../architecture/pipeline.md#depth-and-motion)).
 ComfyUI lives outside the repository, by default in `~/ComfyUI` (`REELFORGE_COMFYUI` points
 elsewhere), with its own environment in `.venv`; Reelforge starts it on port 8189 and stops it.
+The server's output goes to `reelforge.log` in that folder.
 
 ```bash
 git clone https://github.com/comfyanonymous/ComfyUI ~/ComfyUI

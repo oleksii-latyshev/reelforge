@@ -18,7 +18,6 @@ class FakeProcess:
 
     def __init__(self, exit_code: int | None = None) -> None:
         self.exit_code = exit_code
-        self.stderr = None
         self.terminated = False
 
     def poll(self) -> int | None:
@@ -47,7 +46,7 @@ def server(
     launched: list[list[str]] = []
     started = process or FakeProcess()
 
-    def start(command: list[str], cwd: Path) -> Any:
+    def start(command: list[str], cwd: Path, log: Path) -> Any:
         launched.append(command)
         return started
 
@@ -108,12 +107,13 @@ def test_starts_its_own_server_once_and_stops_it(tmp_path: Path) -> None:
 
 def test_reports_a_server_that_exits_while_starting(tmp_path: Path) -> None:
     comfy, _ = server(install(tmp_path), lambda _: httpx.Response(200), FakeProcess(exit_code=1))
+    comfy.log.write_text("ModuleNotFoundError: No module named 'torch'\n")
     comfy.client = httpx.Client(
         transport=httpx.MockTransport(lambda _: (_ for _ in ()).throw(httpx.ConnectError("no"))),
         base_url="http://comfy",
     )
 
-    with pytest.raises(MotionError, match="exited while starting"):
+    with pytest.raises(MotionError, match="exited while starting: ModuleNotFoundError"):
         comfy.ensure_started()
 
 
@@ -185,9 +185,11 @@ def test_stop_without_start_does_nothing(tmp_path: Path) -> None:
     assert launched == []
 
 
-def test_launch_runs_a_real_process(tmp_path: Path) -> None:
+def test_launch_writes_the_server_output_to_its_log(tmp_path: Path) -> None:
     from reelforge.providers.local.comfyui import launch
 
-    process = launch(["true"], tmp_path)
+    log = tmp_path / "reelforge.log"
+    process = launch(["sh", "-c", "echo out; echo err >&2"], tmp_path, log)
     assert process.wait(timeout=10) == 0
     assert isinstance(process, subprocess.Popen)
+    assert log.read_text().split() == ["out", "err"]
