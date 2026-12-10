@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { type Job, STEP_NAMES, type Step } from './api.js';
+import {
+  applyEvent,
+  describeJob,
+  formatMemory,
+  formatSeconds,
+  stepDetail,
+  stepFill,
+} from './job-state.js';
+
+function step(overrides: Partial<Step> & Pick<Step, 'name'>): Step {
+  return {
+    status: 'pending',
+    scenes_done: 0,
+    scenes_total: null,
+    seconds: null,
+    peak_memory_mb: null,
+    error: null,
+    ...overrides,
+  };
+}
+
+function job(overrides: Partial<Job> = {}): Job {
+  return {
+    id: 'abc',
+    topic: 'Tides',
+    status: 'queued',
+    steps: STEP_NAMES.map((name) => step({ name })),
+    video: null,
+    ...overrides,
+  };
+}
+
+describe('applyEvent', () => {
+  it('replaces the step with the same name and marks the job running', () => {
+    const running = step({ name: 'script', status: 'running' });
+    const next = applyEvent(job(), { type: 'step', step: running });
+    expect(next.steps[0]).toEqual(running);
+    expect(next.steps).toHaveLength(7);
+    expect(next.status).toBe('running');
+  });
+
+  it('keeps the job status for steps that are not running', () => {
+    const failed = step({ name: 'voice', status: 'failed', error: 'Kokoro failed.' });
+    const next = applyEvent(job({ status: 'failed' }), { type: 'step', step: failed });
+    expect(next.status).toBe('failed');
+  });
+
+  it('takes the final status and video from a job event', () => {
+    const next = applyEvent(job({ status: 'running' }), {
+      type: 'job',
+      status: 'done',
+      video: 'assemble/final.mp4',
+    });
+    expect(next).toMatchObject({ status: 'done', video: 'assemble/final.mp4' });
+  });
+});
+
+describe('describeJob', () => {
+  it('names the running step and the scene it works on', () => {
+    const steps = STEP_NAMES.map((name) =>
+      name === 'keyframes'
+        ? step({ name, status: 'running', scenes_done: 2, scenes_total: 7 })
+        : step({ name }),
+    );
+    expect(describeJob(job({ status: 'running', steps }))).toBe('Drawing keyframes · scene 3 of 7');
+  });
+
+  it('names a step without scenes on its own', () => {
+    const steps = [step({ name: 'script', status: 'running' })];
+    expect(describeJob(job({ status: 'running', steps }))).toBe('Writing the script');
+  });
+
+  it('covers queued, finished and failed jobs', () => {
+    expect(describeJob(job())).toBe('Waiting for the worker to start');
+    expect(describeJob(job({ status: 'done' }))).toBe('Your video is ready');
+    const steps = [step({ name: 'voice', status: 'failed' })];
+    expect(describeJob(job({ status: 'failed', steps }))).toBe('Voice step failed');
+  });
+});
+
+describe('step display', () => {
+  it('fills a running bar by finished scenes, or leaves it indeterminate', () => {
+    expect(
+      stepFill(step({ name: 'depth', status: 'running', scenes_done: 3, scenes_total: 6 })),
+    ).toBe(0.5);
+    expect(stepFill(step({ name: 'script', status: 'running' }))).toBeNull();
+    expect(stepFill(step({ name: 'script' }))).toBe(0);
+    expect(stepFill(step({ name: 'script', status: 'done' }))).toBe(1);
+  });
+
+  it('shows measured time and memory only once they exist', () => {
+    expect(stepDetail(step({ name: 'script', status: 'done' }))).toBe('Done');
+    expect(
+      stepDetail(step({ name: 'keyframes', status: 'done', seconds: 412, peak_memory_mb: 10854 })),
+    ).toBe('Done · 6 min 52 s · 10.6 GB peak');
+  });
+
+  it('formats seconds and memory', () => {
+    expect(formatSeconds(41.6)).toBe('42 s');
+    expect(formatSeconds(120)).toBe('2 min');
+    expect(formatMemory(850)).toBe('850 MB');
+    expect(formatMemory(2048)).toBe('2.0 GB');
+  });
+});

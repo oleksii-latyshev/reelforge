@@ -1,11 +1,9 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { mockApi } from './dev/mock-api.js';
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    proxy: {
-      '/api': 'http://127.0.0.1:8000',
-    },
-  },
-});
+// `vite --mode mock` answers /api from an in-memory mock instead of proxying to the API.
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), mode === 'mock' ? mockApi() : null],
+  server: mode === 'mock' ? {} : { proxy: { '/api': 'http://127.0.0.1:8000' } },
+}));
