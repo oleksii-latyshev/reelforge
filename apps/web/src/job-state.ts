@@ -1,0 +1,111 @@
+import type { Job, JobEvent, Step, StepName } from './api.js';
+
+const STEP_LABELS: Record<StepName, { short: string; doing: string }> = {
+  script: { short: 'Script', doing: 'Writing the script' },
+  keyframes: { short: 'Keyframes', doing: 'Drawing keyframes' },
+  depth: { short: 'Depth', doing: 'Estimating depth' },
+  voice: { short: 'Voice', doing: 'Recording the voice-over' },
+  subtitles: { short: 'Subtitles', doing: 'Timing subtitles' },
+  motion: { short: 'Motion', doing: 'Animating scenes' },
+  assemble: { short: 'Assemble', doing: 'Assembling the video' },
+};
+
+export function stepTitle(name: StepName): string {
+  return STEP_LABELS[name].short;
+}
+
+export function applyEvent(job: Job, event: JobEvent): Job {
+  switch (event.type) {
+    case 'step': {
+      const known = job.steps.some((step) => step.name === event.step.name);
+      const steps = known
+        ? job.steps.map((step) => (step.name === event.step.name ? event.step : step))
+        : [...job.steps, event.step];
+      // A running step means the job runs, even if its own `job` event has not arrived yet.
+      const status = event.step.status === 'running' ? 'running' : job.status;
+      return { ...job, steps, status };
+    }
+    case 'job':
+      return { ...job, status: event.status, video: event.video };
+  }
+}
+
+/** One line for the status region: what is happening now ("Drawing keyframes · scene 3 of 7"). */
+export function describeJob(job: Job): string {
+  switch (job.status) {
+    case 'queued':
+      return 'Waiting for the worker to start';
+    case 'done':
+      return 'Your video is ready';
+    case 'failed': {
+      const failed = job.steps.find((step) => step.status === 'failed');
+      return failed ? `${stepTitle(failed.name)} step failed` : 'The job failed';
+    }
+    case 'running': {
+      const running = job.steps.find((step) => step.status === 'running');
+      if (!running) return 'Starting the next step';
+      const scene = sceneText(running);
+      return scene
+        ? `${STEP_LABELS[running.name].doing} · ${scene}`
+        : STEP_LABELS[running.name].doing;
+    }
+  }
+}
+
+/** Fill of a step's bar from 0 to 1, or null while a running step cannot tell how far it is. */
+export function stepFill(step: Step): number | null {
+  switch (step.status) {
+    case 'done':
+    case 'skipped':
+    case 'failed':
+      return 1;
+    case 'pending':
+      return 0;
+    case 'running':
+      return step.scenes_total ? step.scenes_done / step.scenes_total : null;
+  }
+}
+
+/** The detail under a step's name: status, then measured time and peak memory once known. */
+export function stepDetail(step: Step): string {
+  switch (step.status) {
+    case 'pending':
+      return 'Waiting';
+    case 'skipped':
+      return 'Skipped';
+    case 'failed':
+      return 'Failed';
+    case 'running':
+      return sceneText(step) ?? 'Running';
+    case 'done':
+      return [
+        'Done',
+        step.seconds === null ? null : formatSeconds(step.seconds),
+        step.peak_memory_mb === null ? null : `${formatMemory(step.peak_memory_mb)} peak`,
+      ]
+        .filter((part) => part !== null)
+        .join(' · ');
+  }
+}
+
+export function failedStep(job: Job): Step | undefined {
+  return job.steps.find((step) => step.status === 'failed');
+}
+
+export function formatSeconds(seconds: number): string {
+  const whole = Math.round(seconds);
+  if (whole < 60) return `${whole} s`;
+  const rest = whole % 60;
+  const minutes = `${Math.floor(whole / 60)} min`;
+  return rest === 0 ? minutes : `${minutes} ${rest} s`;
+}
+
+export function formatMemory(megabytes: number): string {
+  return megabytes < 1024 ? `${Math.round(megabytes)} MB` : `${(megabytes / 1024).toFixed(1)} GB`;
+}
+
+function sceneText(step: Step): string | null {
+  if (!step.scenes_total) return null;
+  const current = Math.min(step.scenes_done + 1, step.scenes_total);
+  return `scene ${current} of ${step.scenes_total}`;
+}

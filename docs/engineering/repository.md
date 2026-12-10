@@ -34,9 +34,10 @@ Every workspace exposes the same task names, so `turbo run` covers both language
 | Task | `apps/web` | `apps/api` |
 | --- | --- | --- |
 | `dev` | `vite` | `uvicorn reelforge.app:app --reload` |
+| `dev:mock` | `vite --mode mock`: the job endpoints answered by an in-memory mock | — |
 | `lint` | — (Biome runs at the root) | `ruff check` + `ruff format --check` |
 | `check-types` | `tsc` | `mypy` (strict) |
-| `test` | — (added with the first component logic) | `pytest` |
+| `test` | `vitest run` | `pytest` |
 | `build` | `vite build` | — |
 
 The Python workspace's `package.json` scripts call `uv run --frozen` against the root uv workspace.
@@ -76,5 +77,6 @@ bun run dev
 | --- | --- | --- |
 | Unit | Pure logic: script parsing, artifact paths, resume rules, ffmpeg command building | CI and pre-commit |
 | Pipeline | Full job with fake providers producing tiny placeholder files | CI and pre-commit |
+| Web | API client against the [HTTP and SSE contract](../architecture/overview.md#http-and-sse-api) with mocked `fetch` and `EventSource`; job state from events | CI and pre-commit |
 | Cloud adapters | Recorded fixtures, no network ([providers](../architecture/providers.md#recorded-fixtures)) | CI and pre-commit |
 | Real models | One full run on the Mac with local models; time and peak memory noted | By hand, before merging pipeline changes |
