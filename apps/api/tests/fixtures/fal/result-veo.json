@@ -1,0 +1,6 @@
+{
+  "_source": "https://fal.ai/models/fal-ai/veo3/fast/image-to-video/api",
+  "video": {
+    "url": "https://storage.googleapis.com/falserverless/example_outputs/veo3-i2v-output.mp4"
+  }
+}

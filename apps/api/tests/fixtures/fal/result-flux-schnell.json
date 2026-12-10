@@ -1,0 +1,17 @@
+{
+  "_source": "https://fal.ai/models/fal-ai/flux/schnell/api",
+  "images": [
+    {
+      "url": "https://v3.fal.media/files/rabbit/abc123.png",
+      "width": 576,
+      "height": 1024,
+      "content_type": "image/png"
+    }
+  ],
+  "prompt": "a sunset over mountains",
+  "seed": 42,
+  "has_nsfw_concepts": [false],
+  "timings": {
+    "inference": 0.3
+  }
+}

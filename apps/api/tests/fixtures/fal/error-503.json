@@ -1,0 +1,5 @@
+{
+  "_source": "https://fal.ai/docs/documentation/model-apis/request-errors.md",
+  "detail": "Runner scheduling failure",
+  "error_type": "runner_scheduling_failure"
+}
