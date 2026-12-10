@@ -86,30 +86,27 @@ way in every scene.
 
 
 def generate_script(topic: str, llm: LLMProvider, max_attempts: int = MAX_ATTEMPTS) -> Script:
-    """Ask the model for a script, retrying invalid answers, and unload the model afterwards."""
+    """Ask the model for a script, retrying invalid answers."""
     schema = Draft.model_json_schema()
     prompt = f"Topic: {topic}"
     error = ""
-    try:
-        for _ in range(max_attempts):
-            answer = llm.generate_json(SYSTEM_PROMPT, prompt, schema)
-            try:
-                draft = Draft.model_validate_json(answer)
-            except ValidationError as invalid:
-                error = _summary(invalid)
-                prompt = (
-                    f"Topic: {topic}\n\nYour previous answer:\n{answer}\n\n"
-                    f"It was rejected: {error}. Return the corrected script."
-                )
-                continue
-            return Script(
-                topic=topic,
-                character=draft.character,
-                style=draft.style,
-                scenes=[Scene(**scene.model_dump()) for scene in draft.scenes],
+    for _ in range(max_attempts):
+        answer = llm.generate_json(SYSTEM_PROMPT, prompt, schema)
+        try:
+            draft = Draft.model_validate_json(answer)
+        except ValidationError as invalid:
+            error = _summary(invalid)
+            prompt = (
+                f"Topic: {topic}\n\nYour previous answer:\n{answer}\n\n"
+                f"It was rejected: {error}. Return the corrected script."
             )
-    finally:
-        llm.unload()
+            continue
+        return Script(
+            topic=topic,
+            character=draft.character,
+            style=draft.style,
+            scenes=[Scene(**scene.model_dump()) for scene in draft.scenes],
+        )
     raise ScriptError(
         f"The model returned no valid script in {max_attempts} attempts. Last problem: {error}."
     )

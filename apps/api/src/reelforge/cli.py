@@ -1,20 +1,21 @@
 """`reelforge run "<topic>"`: every pipeline step in order, then the path of the final video.
 
-Each step creates its provider when it starts and unloads the model when it ends, so only one
-model is in memory at a time. Local providers are imported only when their step starts, so this
-module imports on any platform.
+Each step declares its model; the model manager (`pipeline/manager.py`) loads it when the step
+starts and unloads it when the step ends, so only one model is in memory at a time. Local providers
+are imported only when their step starts, so this module imports on any platform.
 """
 
 import argparse
 import sys
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from reelforge.pipeline import assemble, depth, keyframes, motion, script, subtitles, voice
 from reelforge.pipeline.assemble import AssembleError
+from reelforge.pipeline.manager import GB, PEAK_LIMIT, NoModel, Step, run_step
 from reelforge.pipeline.script import ScriptError
 from reelforge.pipeline.subtitles import SubtitlesError
 from reelforge.providers.depth import DepthProvider
@@ -74,16 +75,17 @@ def local_providers() -> Providers:
     return Providers(llm, images, depth_model, voice_model, transcriber, motion_renderer)
 
 
-def steps(topic: str, providers: Providers) -> list[tuple[str, Callable[[Path], object]]]:
+def steps(topic: str, providers: Providers) -> list[Step[Any]]:
     """The steps in the order of docs/architecture/pipeline.md: motion needs the voice WAVs."""
     return [
-        ("script", lambda job: script.run(topic, job, providers.llm())),
-        ("keyframes", lambda job: keyframes.run(job, providers.images())),
-        ("depth", lambda job: depth.run(job, providers.depth())),
-        ("voice", lambda job: voice.run(job, providers.voice())),
-        ("subtitles", lambda job: subtitles.run(job, providers.transcriber())),
-        ("motion", lambda job: motion.run(job, providers.motion())),
-        ("assemble", assemble.run),
+        Step("script", providers.llm, lambda job, llm: script.run(topic, job, llm)),
+        Step("keyframes", providers.images, keyframes.run),
+        Step("depth", providers.depth, depth.run),
+        Step("voice", providers.voice, voice.run),
+        Step("subtitles", providers.transcriber, subtitles.run),
+        # ffmpeg renders, no model.
+        Step("motion", NoModel, lambda job, _: motion.run(job, providers.motion())),
+        Step("assemble", NoModel, lambda job, _: assemble.run(job)),
     ]
 
 
@@ -91,11 +93,13 @@ def run_pipeline(
     topic: str, job_dir: Path, providers: Providers, report: Callable[[str], None] = print
 ) -> Path:
     plan = steps(topic, providers)
-    for number, (name, step) in enumerate(plan, start=1):
-        report(f"[{number}/{len(plan)}] {name}")
-        started = time.monotonic()
-        step(job_dir)
-        report(f"[{number}/{len(plan)}] {name} done in {time.monotonic() - started:.1f} s")
+    for number, step in enumerate(plan, start=1):
+        prefix = f"[{number}/{len(plan)}] {step.name}"
+        report(prefix)
+        metrics = run_step(step, job_dir)
+        report(f"{prefix} done in {metrics.seconds:.1f} s, peak {metrics.peak_bytes / GB:.1f} GB")
+        if metrics.peak_bytes > PEAK_LIMIT:
+            report(f"{prefix} went over the {PEAK_LIMIT / GB:.0f} GB peak-memory limit")
     return assemble.final_path(job_dir)
 
 

@@ -14,7 +14,6 @@ class FakeImages:
     def __init__(self, fail_after: int | None = None) -> None:
         self.fail_after = fail_after
         self.calls: list[tuple[list[ImageRequest], int, int]] = []
-        self.unloaded = 0
 
     def draw(self, requests: Sequence[ImageRequest], width: int, height: int) -> Iterator[bytes]:
         self.calls.append((list(requests), width, height))
@@ -24,7 +23,7 @@ class FakeImages:
             yield f"png:{request.prompt}".encode()
 
     def unload(self) -> None:
-        self.unloaded += 1
+        pass
 
 
 def write_job(job_dir: Path, scenes: int = 6) -> None:
@@ -55,7 +54,6 @@ def test_every_scene_gets_a_keyframe(tmp_path: Path) -> None:
     [(requests, width, height)] = images.calls
     assert (width, height) == (WIDTH, HEIGHT) == (576, 1024)
     assert [request.seed for request in requests] == list(range(43, 50))
-    assert images.unloaded == 1
 
 
 def test_existing_keyframes_are_kept(tmp_path: Path) -> None:
@@ -82,7 +80,7 @@ def test_nothing_is_loaded_when_every_keyframe_exists(tmp_path: Path) -> None:
     assert images.calls == []
 
 
-def test_a_failure_keeps_finished_keyframes_and_still_unloads(tmp_path: Path) -> None:
+def test_a_failure_keeps_finished_keyframes(tmp_path: Path) -> None:
     write_job(tmp_path)
     images = FakeImages(fail_after=2)
 
@@ -93,4 +91,3 @@ def test_a_failure_keeps_finished_keyframes_and_still_unloads(tmp_path: Path) ->
         "scene-01.png",
         "scene-02.png",
     ]
-    assert images.unloaded == 1

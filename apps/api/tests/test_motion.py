@@ -33,7 +33,6 @@ class FakeDepth:
     def __init__(self, fail_on: int | None = None) -> None:
         self.images: list[bytes] = []
         self.fail_on = fail_on
-        self.unloaded = 0
 
     def estimate(self, image: bytes) -> bytes:
         self.images.append(image)
@@ -42,7 +41,7 @@ class FakeDepth:
         return b"depth of " + image
 
     def unload(self) -> None:
-        self.unloaded += 1
+        pass
 
 
 class FakeMotion:
@@ -56,7 +55,7 @@ class FakeMotion:
         output.write_bytes(b"mp4")
 
 
-def test_depth_writes_one_map_per_keyframe_and_unloads(tmp_path: Path) -> None:
+def test_depth_writes_one_map_per_keyframe(tmp_path: Path) -> None:
     write_script(tmp_path)
     for number in range(1, 7):
         path = tmp_path / "keyframes" / f"scene-{number:02d}.png"
@@ -70,11 +69,10 @@ def test_depth_writes_one_map_per_keyframe_and_unloads(tmp_path: Path) -> None:
         f"depth/scene-{n:02d}.png" for n in range(1, 7)
     ]
     assert paths[1].read_bytes() == b"depth of png 2"
-    assert provider.unloaded == 1
     assert not list((tmp_path / "depth").glob("*.tmp"))
 
 
-def test_depth_unloads_the_model_when_a_scene_fails(tmp_path: Path) -> None:
+def test_depth_keeps_finished_maps_when_a_scene_fails(tmp_path: Path) -> None:
     write_script(tmp_path)
     (tmp_path / "keyframes").mkdir()
     for number in range(1, 7):
@@ -84,7 +82,6 @@ def test_depth_unloads_the_model_when_a_scene_fails(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="out of memory"):
         depth.run(tmp_path, provider)
 
-    assert provider.unloaded == 1
     assert [p.name for p in (tmp_path / "depth").iterdir()] == ["scene-01.png"]
 
 

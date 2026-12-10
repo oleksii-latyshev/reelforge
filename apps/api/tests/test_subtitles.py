@@ -20,7 +20,6 @@ class FakeTranscriber:
 
     def __init__(self, fail: bool = False) -> None:
         self.audio: list[Path] = []
-        self.unloaded = 0
         self.fail = fail
 
     def transcribe(self, audio: Path) -> list[Word]:
@@ -30,7 +29,7 @@ class FakeTranscriber:
         return [Word(text=audio.stem, start=0.0, end=0.5)]
 
     def unload(self) -> None:
-        self.unloaded += 1
+        pass
 
 
 def test_run_writes_word_timings_per_scene(job_dir: Path) -> None:
@@ -43,7 +42,6 @@ def test_run_writes_word_timings_per_scene(job_dir: Path) -> None:
     assert [audio.name for audio in transcriber.audio] == [
         f"scene-{n:02d}.wav" for n in range(1, 7)
     ]
-    assert transcriber.unloaded == 1
     assert json.loads(paths[1].read_text()) == {
         "words": [{"text": "scene-02", "start": 0.0, "end": 0.5}]
     }
@@ -59,14 +57,13 @@ def test_missing_voice_files_fail_before_transcribing(job_dir: Path) -> None:
     assert transcriber.audio == []
 
 
-def test_provider_error_still_unloads(job_dir: Path) -> None:
+def test_provider_error_writes_nothing(job_dir: Path) -> None:
     write_voice(job_dir)
     transcriber = FakeTranscriber(fail=True)
 
     with pytest.raises(RuntimeError, match="Whisper failed"):
         run(job_dir, transcriber)
 
-    assert transcriber.unloaded == 1
     assert not (job_dir / "subtitles").exists()
 
 

@@ -31,7 +31,7 @@ def write_keyframe(png: bytes, path: Path) -> None:
 
 
 def run(job_dir: Path, images: ImageProvider) -> list[Path]:
-    """Draw the keyframes that do not exist yet, and unload the model afterwards.
+    """Draw the keyframes that do not exist yet.
 
     Each keyframe is written as soon as it is drawn, so a rerun after a crash draws only the rest.
     """
@@ -45,10 +45,7 @@ def run(job_dir: Path, images: ImageProvider) -> list[Path]:
     ]
     if missing:
         paths[0].parent.mkdir(parents=True, exist_ok=True)
-        try:
-            drawn = images.draw([request for _, request in missing], WIDTH, HEIGHT)
-            for (path, _), png in zip(missing, drawn, strict=True):
-                write_keyframe(png, path)
-        finally:
-            images.unload()
+        drawn = images.draw([request for _, request in missing], WIDTH, HEIGHT)
+        for (path, _), png in zip(missing, drawn, strict=True):
+            write_keyframe(png, path)
     return paths
