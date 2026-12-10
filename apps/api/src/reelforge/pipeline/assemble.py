@@ -7,7 +7,6 @@ and laid over the video while their words are spoken: Homebrew's ffmpeg has neit
 """
 
 import math
-import os
 import subprocess
 import tempfile
 import wave
@@ -17,6 +16,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from reelforge.pipeline.files import atomic_path
 from reelforge.pipeline.script import Script
 from reelforge.pipeline.subtitles import Subtitles
 from reelforge.providers.transcribe import Word
@@ -223,9 +223,8 @@ def run(job_dir: Path, ffmpeg: str = "ffmpeg", ffprobe: str = "ffprobe") -> Path
         offset += length
 
     output = final_path(job_dir)
-    output.parent.mkdir(parents=True, exist_ok=True)
     font = load_font(FONT_SIZE)
-    with tempfile.TemporaryDirectory(dir=output.parent) as folder:
+    with atomic_path(output) as temporary, tempfile.TemporaryDirectory(dir=output.parent) as folder:
         overlays = []
         for n, caption in enumerate(captions, start=1):
             png = Path(folder) / f"caption-{n:03d}.png"
@@ -233,11 +232,7 @@ def run(job_dir: Path, ffmpeg: str = "ffmpeg", ffprobe: str = "ffprobe") -> Path
             overlays.append(
                 (png, (WIDTH - width) // 2, round(HEIGHT * CAPTION_Y - height / 2), caption)
             )
-        # Rendered under a temporary name, then renamed, so a crash never leaves a video that
-        # looks finished.
-        temporary = output.with_suffix(".tmp.mp4")
         clips = [clip for clip, _, _ in files]
         wavs = [wav for _, wav, _ in files]
         run_tool(build_command(clips, wavs, overlays, temporary, ffmpeg), ffmpeg)
-    os.replace(temporary, output)
     return output

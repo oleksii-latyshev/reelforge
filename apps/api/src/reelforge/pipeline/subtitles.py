@@ -1,10 +1,10 @@
 """Step 5, `subtitles`: each `voice/scene-NN.wav` becomes `subtitles/scene-NN.json`."""
 
-import os
 from pathlib import Path
 
 from pydantic import BaseModel
 
+from reelforge.pipeline.files import write_atomic
 from reelforge.pipeline.script import Script
 from reelforge.pipeline.voice import wav_path
 from reelforge.providers.transcribe import TranscribeProvider, Word
@@ -23,18 +23,19 @@ class Subtitles(BaseModel):
 def transcribe_scenes(
     wavs: list[Path], job_dir: Path, transcriber: TranscribeProvider
 ) -> list[Path]:
-    """Time the words of every WAV."""
+    """Time the words of every WAV that has no subtitles yet."""
     missing = [wav.name for wav in wavs if not wav.exists()]
     if missing:
         raise SubtitlesError(
             f"Missing voice files: {', '.join(missing)}. Run the voice step first."
         )
-    return [
-        write_subtitles(
-            Subtitles(words=transcriber.transcribe(wav)), subtitles_path(job_dir, number)
-        )
-        for number, wav in enumerate(wavs, start=1)
-    ]
+    paths = []
+    for number, wav in enumerate(wavs, start=1):
+        path = subtitles_path(job_dir, number)
+        if not path.exists():
+            write_subtitles(Subtitles(words=transcriber.transcribe(wav)), path)
+        paths.append(path)
+    return paths
 
 
 def subtitles_path(job_dir: Path, scene: int) -> Path:
@@ -42,12 +43,8 @@ def subtitles_path(job_dir: Path, scene: int) -> Path:
 
 
 def write_subtitles(subtitles: Subtitles, path: Path) -> Path:
-    """Write the JSON atomically: a temporary file, then a rename."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".json.tmp")
-    temporary.write_text(subtitles.model_dump_json(indent=2) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
-    return path
+    """Write the JSON atomically."""
+    return write_atomic(path, subtitles.model_dump_json(indent=2) + "\n")
 
 
 def run(job_dir: Path, transcriber: TranscribeProvider) -> list[Path]:

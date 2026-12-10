@@ -20,6 +20,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
+from reelforge.pipeline.files import write_atomic
+
 GB = 1024**3
 # docs/decisions.md, Peak-memory limit.
 PEAK_LIMIT = 11 * GB
@@ -72,18 +74,32 @@ def run_step(step: Step[Any], job_dir: Path) -> StepMetrics:
 
 
 def record(job_dir: Path, name: str, metrics: StepMetrics) -> None:
-    """Add a step to `metrics.json` atomically: a temporary file, then a rename."""
-    path = job_dir / "metrics.json"
-    data: dict[str, Any] = (
-        json.loads(path.read_text(encoding="utf-8"))
-        if path.exists()
-        else {"peak_limit_bytes": PEAK_LIMIT, "steps": {}}
-    )
+    """Add a step to `metrics.json` atomically."""
+    data = read_metrics(job_dir)
     data["steps"][name] = asdict(metrics)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
+    write_atomic(job_dir / "metrics.json", json.dumps(data, indent=2) + "\n")
+
+
+def forget(job_dir: Path, names: list[str]) -> None:
+    """Drop steps from `metrics.json`, so they count as pending again."""
+    data = read_metrics(job_dir)
+    for name in names:
+        data["steps"].pop(name, None)
+    write_atomic(job_dir / "metrics.json", json.dumps(data, indent=2) + "\n")
+
+
+def status(job_dir: Path, name: str) -> str:
+    """The step's recorded status: `done`, `failed`, or `pending` when it has no record."""
+    step: dict[str, Any] = read_metrics(job_dir)["steps"].get(name, {})
+    return str(step.get("status", "pending"))
+
+
+def read_metrics(job_dir: Path) -> dict[str, Any]:
+    path = job_dir / "metrics.json"
+    if not path.exists():
+        return {"peak_limit_bytes": PEAK_LIMIT, "steps": {}}
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return data
 
 
 def reset_peak() -> None:
@@ -101,7 +117,13 @@ def peak() -> int:
     own = rusage(os.getpid())[33]  # ri_interval_max_phys_footprint
     # Like the benchmark: Ollama's model weights are file-mapped, so they show in the resident size
     # but not in the footprint.
-    served = sum(max(rusage(pid)[28], rusage(pid)[6]) for pid in ollama_runner_pids())
+    served = 0
+    for pid in ollama_runner_pids():
+        try:
+            fields = rusage(pid)
+        except OSError:
+            continue  # the runner exited after `pgrep` listed it: it holds no memory any more
+        served += max(fields[28], fields[6])
     return int(own + served)
 
 

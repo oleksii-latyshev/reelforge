@@ -1,11 +1,11 @@
 """Step 1, `script`: a topic becomes `script/script.json`."""
 
-import os
 from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
+from reelforge.pipeline.files import write_atomic
 from reelforge.providers.llm import LLMProvider
 
 MIN_SCENES = 6
@@ -113,13 +113,16 @@ def generate_script(topic: str, llm: LLMProvider, max_attempts: int = MAX_ATTEMP
 
 
 def write_script(script: Script, job_dir: Path) -> Path:
-    """Write `script/script.json` atomically: a temporary file, then a rename."""
-    path = job_dir / "script" / "script.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".json.tmp")
-    temporary.write_text(script.model_dump_json(indent=2) + "\n", encoding="utf-8")
-    os.replace(temporary, path)
-    return path
+    """Write `script/script.json` atomically."""
+    return write_atomic(script_path(job_dir), script.model_dump_json(indent=2) + "\n")
+
+
+def script_path(job_dir: Path) -> Path:
+    return job_dir / "script" / "script.json"
+
+
+def read_script(job_dir: Path) -> Script:
+    return Script.model_validate_json(script_path(job_dir).read_text(encoding="utf-8"))
 
 
 def run(topic: str, job_dir: Path, llm: LLMProvider) -> Path:
