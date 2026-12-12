@@ -8,7 +8,10 @@ import {
   getJob,
   type Job,
   type JobEvent,
+  keyframeUrl,
+  regenerateScene,
   retryJob,
+  type Scene,
   type Step,
 } from './api.js';
 
@@ -21,7 +24,21 @@ const step: Step = {
   peak_memory_mb: null,
   error: null,
 };
-const job: Job = { id: 'abc', topic: 'Tides', status: 'queued', steps: [step], video: null };
+const scene: Scene = {
+  number: 2,
+  narration: 'The moon pulls the sea.',
+  image_prompt: 'a moon over the sea',
+  keyframe: 'keyframes/scene-02.png',
+  keyframe_version: 1735000000123,
+};
+const job: Job = {
+  id: 'abc',
+  topic: 'Tides',
+  status: 'queued',
+  steps: [step],
+  scenes: [],
+  video: null,
+};
 
 class FakeEventSource extends EventTarget {
   static readonly CLOSED = 2;
@@ -64,6 +81,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('keyframeUrl', () => {
+  it('appends the version so a redrawn keyframe is fetched again', () => {
+    expect(keyframeUrl('abc', scene)).toBe(
+      '/api/jobs/abc/files/keyframes/scene-02.png?v=1735000000123',
+    );
+  });
+
+  it('is null until the keyframe is drawn', () => {
+    expect(keyframeUrl('abc', { ...scene, keyframe: null, keyframe_version: null })).toBeNull();
+  });
+});
+
 describe('requests', () => {
   it('creates a job by posting the topic as JSON', async () => {
     const fetch = stubFetch(Response.json(job, { status: 201 }));
@@ -82,6 +111,22 @@ describe('requests', () => {
     stubFetch(Response.json(job, { status: 202 }));
     await retryJob('abc');
     expect(vi.mocked(globalThis.fetch)).toHaveBeenLastCalledWith('/api/jobs/abc/retry', {
+      method: 'POST',
+    });
+  });
+
+  it('regenerates a scene with an edited prompt, or with no body for a new variant', async () => {
+    const fetch = stubFetch(Response.json(job, { status: 202 }));
+    await regenerateScene('abc', 2, 'a lit reef');
+    expect(fetch).toHaveBeenLastCalledWith('/api/jobs/abc/scenes/2/regenerate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_prompt: 'a lit reef' }),
+    });
+    stubFetch(Response.json(job, { status: 202 }));
+    await regenerateScene('abc', 3);
+    const fetch2 = vi.mocked(globalThis.fetch);
+    expect(fetch2).toHaveBeenLastCalledWith('/api/jobs/abc/scenes/3/regenerate', {
       method: 'POST',
     });
   });
@@ -116,13 +161,15 @@ describe('requests', () => {
 });
 
 describe('followJob', () => {
-  it('opens the job event stream and passes on step and job events', () => {
+  it('opens the job event stream and passes on step, scene and job events', () => {
     const { events, source } = follow();
     expect(source.url).toBe('/api/jobs/abc/events');
     source.emit('step', step);
+    source.emit('scene', scene);
     source.emit('job', { status: 'running', video: null });
     expect(events).toEqual([
       { type: 'step', step },
+      { type: 'scene', scene },
       { type: 'job', status: 'running', video: null },
     ]);
     expect(source.readyState).not.toBe(FakeEventSource.CLOSED);

@@ -1,20 +1,19 @@
 // Dev-only stand-in for the job endpoints (`bun run dev:mock`), following the contract in
 // docs/architecture/overview.md › HTTP and SSE API. A topic containing "fail" makes the voice step
 // fail once, so the error and Retry can be clicked through. The finished video is a 4-second test
-// pattern rendered with ffmpeg.
+// pattern rendered with ffmpeg. Keyframes are generated SVG pictures that appear one by one while
+// the keyframes step runs; regenerating a scene redraws only that scene, in a new colour.
 
-import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { promisify } from 'node:util';
 import type { Plugin } from 'vite';
 import { type Job, type JobStatus, STEP_NAMES, type Step } from '../src/api.js';
+import { keyframeSvg, renderTestVideo } from './mock-media.js';
+import { refusal } from './mock-regenerate.js';
 
 const TICK_MS = 300;
 const SCENES = 6;
 const SCENE_STEPS = new Set(['keyframes', 'depth', 'voice', 'subtitles', 'motion']);
+const KEYFRAME_FILE = /^keyframes\/scene-(\d\d)\.png$/;
 const VOICE_ERROR =
   'Kokoro could not load its voice model. Run uv sync --extra local and press Retry.';
 
@@ -24,6 +23,7 @@ type MockJob = {
   streams: Set<ServerResponse>;
   timer: NodeJS.Timeout | null;
   ticks: number;
+  versions: number;
 };
 
 export function mockApi(): Plugin {
@@ -64,7 +64,15 @@ export function mockApi(): Plugin {
     if (!action && req.method === 'GET') send(res, 200, mock.job);
     else if (action === 'events') openStream(mock, res);
     else if (action === 'retry' && req.method === 'POST') retry(mock, res);
-    else if (action === 'files' && file.join('/') === mock.job.video) await sendVideo(res);
+    else if (action === 'scenes' && file[1] === 'regenerate' && req.method === 'POST') {
+      await regenerate(mock, Number(file[0]), req, res);
+    } else if (action === 'files') await sendFile(mock, file.join('/'), res);
+    else send(res, 404, { detail: 'Not found.' });
+  }
+
+  async function sendFile(mock: MockJob, file: string, res: ServerResponse): Promise<void> {
+    if (file === mock.job.video) await sendVideo(res);
+    else if (KEYFRAME_FILE.test(file)) sendKeyframe(mock, file, res);
     else send(res, 404, { detail: 'Not found.' });
   }
 
@@ -95,6 +103,36 @@ export function mockApi(): Plugin {
     send(res, 202, mock.job);
   }
 
+  async function regenerate(
+    mock: MockJob,
+    number: number,
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> {
+    const { job } = mock;
+    const body = JSON.parse(await readBody(req)) as { image_prompt?: unknown };
+    const prompt = typeof body.image_prompt === 'string' ? body.image_prompt.trim() : null;
+    const refused = refusal(job, number, body.image_prompt, prompt);
+    if (refused) return send(res, refused.status, { detail: refused.detail });
+    const scene = job.scenes[number - 1];
+    if (!scene) return;
+    if (prompt) scene.image_prompt = prompt;
+    Object.assign(scene, { keyframe: null, keyframe_version: null });
+    job.status = 'queued';
+    job.video = null;
+    for (const step of job.steps.filter((candidate) => candidate.name !== 'script')) {
+      Object.assign(step, {
+        status: 'pending',
+        scenes_done: 0,
+        seconds: null,
+        peak_memory_mb: null,
+        error: null,
+      });
+    }
+    run(mock);
+    send(res, 202, job);
+  }
+
   function newJob(topic: string): MockJob {
     const steps: Step[] = STEP_NAMES.map((name) => ({
       name,
@@ -110,6 +148,7 @@ export function mockApi(): Plugin {
       topic,
       status: 'queued',
       steps,
+      scenes: [],
       video: null,
     };
     return {
@@ -118,6 +157,7 @@ export function mockApi(): Plugin {
       streams: new Set(),
       timer: null,
       ticks: 0,
+      versions: 0,
     };
   }
 
@@ -145,7 +185,41 @@ export function mockApi(): Plugin {
     }
     advance(mock, step);
     push(mock, 'step', step);
+    if (step.name === 'script' && step.status === 'done') writeScript(mock);
+    if (step.name === 'keyframes') drawKeyframe(mock, step.scenes_done);
     if (step.status === 'failed') setJob(mock, 'failed');
+  }
+
+  function writeScript(mock: MockJob): void {
+    mock.job.scenes = Array.from({ length: SCENES }, (_, index) => ({
+      number: index + 1,
+      narration: `Narration of scene ${index + 1}, about ${mock.job.topic}.`,
+      image_prompt: `A small orange octopus, scene ${index + 1} of ${mock.job.topic}`,
+      keyframe: null,
+      keyframe_version: null,
+    }));
+    for (const scene of mock.job.scenes) push(mock, 'scene', scene);
+  }
+
+  /** Draws scene `number` if it has no keyframe, like the pipeline skipping the ones it has. */
+  function drawKeyframe(mock: MockJob, number: number): void {
+    const scene = mock.job.scenes[number - 1];
+    if (!scene || scene.keyframe !== null) return;
+    mock.versions += 1;
+    scene.keyframe = `keyframes/scene-${String(number).padStart(2, '0')}.png`;
+    scene.keyframe_version = Date.now() + mock.versions;
+    push(mock, 'scene', scene);
+  }
+
+  function sendKeyframe(mock: MockJob, file: string, res: ServerResponse): void {
+    const number = Number(KEYFRAME_FILE.exec(file)?.[1]);
+    const scene = mock.job.scenes[number - 1];
+    if (!scene || scene.keyframe === null) {
+      send(res, 404, { detail: 'Not found.' });
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=3600' });
+    res.end(keyframeSvg(scene));
   }
 
   function advance(mock: MockJob, step: Step): void {
@@ -183,6 +257,7 @@ export function mockApi(): Plugin {
       Connection: 'keep-alive',
     });
     for (const step of mock.job.steps) write(res, 'step', step);
+    for (const scene of mock.job.scenes) write(res, 'scene', scene);
     write(res, 'job', { status: mock.job.status, video: mock.job.video });
     if (mock.job.status === 'done' || mock.job.status === 'failed') {
       res.end();
@@ -202,23 +277,6 @@ export function mockApi(): Plugin {
     res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': bytes.length });
     res.end(bytes);
   }
-}
-
-async function renderTestVideo(): Promise<Buffer> {
-  const output = join(tmpdir(), 'reelforge-mock-final.mp4');
-  await promisify(execFile)('ffmpeg', [
-    '-y',
-    '-loglevel',
-    'error',
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc2=size=540x960:rate=30:duration=4',
-    '-pix_fmt',
-    'yuv420p',
-    output,
-  ]);
-  return readFile(output);
 }
 
 function write(res: ServerResponse, event: string, data: unknown): void {

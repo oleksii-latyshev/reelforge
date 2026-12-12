@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from reelforge.pipeline.script import Script, ScriptError, generate_script, run
+from reelforge.pipeline.script import Draft, Script, ScriptError, generate_script, run
 from reelforge.providers.llm import LLMError
 
 
@@ -47,6 +47,24 @@ def test_valid_answer_becomes_a_script() -> None:
     assert script.topic == "Why octopuses have three hearts"
     assert len(script.scenes) == 6
     assert all(scene.motion == "parallax" for scene in script.scenes)
+
+
+def test_the_model_does_not_write_the_seed() -> None:
+    schema = Draft.model_json_schema()
+    assert "seed" not in schema["properties"]
+    assert "seed" not in schema["$defs"]["DraftScene"]["properties"]
+
+    script = generate_script("topic", FakeLLM(draft()))
+
+    assert [scene.seed for scene in script.scenes] == [42] * 6
+
+
+def test_a_script_without_seeds_still_loads() -> None:
+    old = generate_script("topic", FakeLLM(draft())).model_dump()
+    for scene in old["scenes"]:
+        del scene["seed"]
+
+    assert all(scene.seed == 42 for scene in Script.model_validate(old).scenes)
 
 
 def test_invalid_json_is_retried_with_the_reason() -> None:

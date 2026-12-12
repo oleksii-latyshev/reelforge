@@ -6,6 +6,7 @@ import {
   getJob,
   isFinal,
   type Job,
+  regenerateScene,
   retryJob,
   STREAM_LOST,
 } from './api.js';
@@ -92,6 +93,18 @@ export function App() {
     }
   }
 
+  async function regenerate(job: Job, number: number, imagePrompt: string): Promise<void> {
+    try {
+      setView({
+        kind: 'job',
+        job: await regenerateScene(job.id, number, imagePrompt),
+        notice: null,
+      });
+    } catch (error) {
+      setView({ kind: 'job', job, notice: messageOf(error) });
+    }
+  }
+
   function startOver(): void {
     showJobInUrl(null);
     setView({ kind: 'form', error: null });
@@ -111,6 +124,7 @@ export function App() {
           job={view.job}
           notice={view.notice}
           onRetry={() => void retry(view.job)}
+          onRegenerate={(number, prompt) => regenerate(view.job, number, prompt)}
           onNewVideo={startOver}
         />
       )}

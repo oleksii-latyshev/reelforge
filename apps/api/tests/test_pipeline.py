@@ -15,6 +15,7 @@ from PIL import Image
 from reelforge.cli import Providers, main, motion_step, run_pipeline
 from reelforge.pipeline.job import JobError, regenerate_scene
 from reelforge.pipeline.manager import NoModel
+from reelforge.pipeline.script import read_script, write_script
 from reelforge.providers.image import ImageRequest
 from reelforge.providers.motion import CameraMove
 from reelforge.providers.transcribe import Word
@@ -255,8 +256,46 @@ def test_regenerating_a_scene_redoes_only_that_scene_and_the_video(tmp_path: Pat
     assert models.calls == Counter(image=1, images=1, depth=1, voice=1, transcriber=1, motion=1)
     after = outputs(tmp_path)
     assert after.keys() == before.keys()
-    untouched = [name for name in before if "scene-03" not in name and "final" not in name]
+    # script.json changes: the scene's seed went up by one.
+    untouched = [
+        name
+        for name in before
+        if "scene-03" not in name and "final" not in name and "script" not in name
+    ]
     assert all(after[name] == before[name] for name in untouched)
+    assert [scene.seed for scene in read_script(tmp_path).scenes] == [42, 42, 43, 42, 42, 42]
+
+
+def seeds_and_prompts(job_dir: Path) -> list[tuple[int, str]]:
+    return [(scene.seed, scene.image_prompt) for scene in read_script(job_dir).scenes]
+
+
+def test_regenerating_with_a_new_prompt_keeps_the_seed(tmp_path: Path) -> None:
+    run_pipeline(TOPIC, tmp_path, fakes(Models()))
+    before = seeds_and_prompts(tmp_path)
+
+    regenerate_scene(tmp_path, 2, "  a lit reef at night  ")
+
+    after = seeds_and_prompts(tmp_path)
+    assert after[1] == (before[1][0], "a lit reef at night")
+    assert after[:1] + after[2:] == before[:1] + before[2:]
+
+
+@pytest.mark.parametrize("prompt", [None, "", "  ", "same"])
+def test_regenerating_without_a_new_prompt_draws_a_new_variant(
+    tmp_path: Path, prompt: str | None
+) -> None:
+    run_pipeline(TOPIC, tmp_path, fakes(Models()))
+    script = read_script(tmp_path)
+    script.scenes[1].image_prompt = "same"
+    write_script(script, tmp_path)
+    before = seeds_and_prompts(tmp_path)
+
+    regenerate_scene(tmp_path, 2, prompt if prompt != "same" else " same ")
+
+    after = seeds_and_prompts(tmp_path)
+    assert after[1] == (before[1][0] + 1, "same")
+    assert after[:1] + after[2:] == before[:1] + before[2:]
 
 
 def test_regenerating_a_scene_that_does_not_exist_is_refused(tmp_path: Path) -> None:

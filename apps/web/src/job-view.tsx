@@ -1,14 +1,16 @@
 import { fileUrl, type Job } from './api.js';
 import { describeJob, failedStep, stepDetail, stepFill, stepTitle } from './job-state.js';
+import { SceneGrid } from './scene-grid.js';
 
 type Props = {
   job: Job;
   notice: string | null;
   onRetry: () => void;
+  onRegenerate: (number: number, imagePrompt: string) => Promise<void>;
   onNewVideo: () => void;
 };
 
-export function JobView({ job, notice, onRetry, onNewVideo }: Props) {
+export function JobView({ job, notice, onRetry, onRegenerate, onNewVideo }: Props) {
   const failed = failedStep(job);
 
   return (
@@ -63,6 +65,8 @@ export function JobView({ job, notice, onRetry, onNewVideo }: Props) {
           </div>
         )}
       </section>
+
+      {job.scenes.length > 0 && <SceneGrid job={job} onRegenerate={onRegenerate} />}
 
       {job.status === 'done' && job.video && (
         <section className="card result" aria-labelledby="result-title">

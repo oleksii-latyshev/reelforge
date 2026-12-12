@@ -1,8 +1,8 @@
 """The HTTP and SSE API: create a job, follow its progress, retry it, fetch its files.
 
-The contract is docs/architecture/overview.md › HTTP and SSE API. The API only reads and writes the
-SQLite queue (`reelforge.queue.store`); the worker process runs the pipeline. Scene events and
-scene regeneration arrive with the keyframe previews (#13).
+The contract is docs/architecture/overview.md › HTTP and SSE API. The API reads and writes the
+SQLite queue (`reelforge.queue.store`) and reads the job folder for scenes; the worker process runs
+the pipeline.
 """
 
 import asyncio
@@ -17,14 +17,18 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ValidationError, field_validator
 
 from reelforge.cli import JobProviders
+from reelforge.pipeline.job import JobError, regenerate_scene
+from reelforge.pipeline.keyframes import keyframe_path
+from reelforge.pipeline.script import Script, read_script, script_path
 from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
 from reelforge.queue import store
 
 POLL_SECONDS = 0.5
 MAX_TOPIC = 200
+MAX_IMAGE_PROMPT = 1000
 VIDEO = "assemble/final.mp4"
 
 JobStatus = Literal["queued", "running", "done", "failed"]
@@ -48,10 +52,21 @@ class JobState(BaseModel):
     video: str | None
 
 
+class SceneModel(BaseModel):
+    """A scene and its keyframe; `keyframe_version` changes whenever the keyframe is rewritten."""
+
+    number: int
+    narration: str
+    image_prompt: str
+    keyframe: str | None
+    keyframe_version: int | None
+
+
 class JobModel(JobState):
     id: str
     topic: str
     steps: list[StepModel]
+    scenes: list[SceneModel]
 
 
 class JobRequest(BaseModel):
@@ -71,17 +86,87 @@ class JobRequest(BaseModel):
         return value
 
 
+class RegenerateRequest(BaseModel):
+    image_prompt: str | None = None
+
+    @field_validator("image_prompt")
+    @classmethod
+    def trimmed(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError(
+                "The image prompt is empty. Enter a prompt, or leave it out to draw a new variant."
+            )
+        if len(value) > MAX_IMAGE_PROMPT:
+            raise ValueError(
+                f"The image prompt is longer than {MAX_IMAGE_PROMPT} characters. "
+                "Shorten it and try again."
+            )
+        return value
+
+
+class SceneReader:
+    """The scenes of one job folder: script.json plus which keyframes exist.
+
+    script.json is parsed again only when its modification time changes, so a stream that reads
+    every half second costs one `stat` per file.
+    """
+
+    def __init__(self, job_dir: Path) -> None:
+        self.job_dir = job_dir
+        self.stamp: int | None = None
+        self.script: Script | None = None
+
+    def read(self) -> list[SceneModel]:
+        try:
+            stamp = script_path(self.job_dir).stat().st_mtime_ns
+            if stamp != self.stamp:
+                self.script, self.stamp = read_script(self.job_dir), stamp
+        except (OSError, ValidationError):  # not written yet, or hand-edited into an invalid file
+            self.script, self.stamp = None, None
+        if self.script is None:
+            return []
+        return [
+            self.scene(number, scene.narration, scene.image_prompt)
+            for number, scene in enumerate(self.script.scenes, start=1)
+        ]
+
+    def scene(self, number: int, narration: str, image_prompt: str) -> SceneModel:
+        path = keyframe_path(self.job_dir, number)
+        try:
+            version: int | None = path.stat().st_mtime_ns // 1_000_000
+        except OSError:
+            version = None
+        keyframe = path.relative_to(self.job_dir).as_posix() if version is not None else None
+        return SceneModel(
+            number=number,
+            narration=narration,
+            image_prompt=image_prompt,
+            keyframe=keyframe,
+            keyframe_version=version,
+        )
+
+
 def state(job: sqlite3.Row) -> JobState:
     done = job["status"] == "done"
     return JobState(status=job["status"], video=VIDEO if done else None)
 
 
-def read_job(db: sqlite3.Connection, job_id: str) -> JobModel | None:
+def read_job(db: sqlite3.Connection, job_id: str, scenes: SceneReader) -> JobModel | None:
+    """The job as stored. The scenes are read last: a job seen `done` has all its keyframes."""
     job = store.get_job(db, job_id)
     if job is None:
         return None
     steps = [StepModel(**dict(row)) for row in store.get_steps(db, job_id)]
-    return JobModel(id=job["id"], topic=job["topic"], steps=steps, **state(job).model_dump())
+    return JobModel(
+        id=job["id"],
+        topic=job["topic"],
+        steps=steps,
+        scenes=scenes.read(),
+        **state(job).model_dump(),
+    )
 
 
 def create_app(jobs: Path) -> FastAPI:
@@ -126,14 +211,14 @@ def create_app(jobs: Path) -> FastAPI:
             )
         with closing(connect()) as db:
             job_id = store.create_job(db, request.topic, request.providers.model_dump_json())
-            job = read_job(db, job_id)
+            job = read_job(db, job_id, SceneReader(jobs / job_id))
         assert job is not None
         return job
 
     @app.get("/api/jobs/{job_id}")
     def get_job(job_id: Existing) -> JobModel:
         with closing(connect()) as db:
-            job = read_job(db, job_id)
+            job = read_job(db, job_id, SceneReader(jobs / job_id))
         assert job is not None
         return job
 
@@ -142,9 +227,42 @@ def create_app(jobs: Path) -> FastAPI:
         with closing(connect()) as db:
             if not store.retry_job(db, job_id):
                 raise HTTPException(409, "Only a failed job can be retried.")
-            job = read_job(db, job_id)
+            job = read_job(db, job_id, SceneReader(jobs / job_id))
         assert job is not None
         return job
+
+    @app.post("/api/jobs/{job_id}/scenes/{number}/regenerate", status_code=202)
+    def regenerate(
+        job_id: Existing, number: int, request: RegenerateRequest | None = None
+    ) -> JobModel:
+        """Redraw one scene, with an edited image prompt or, without one, a new variant."""
+        with closing(connect()) as db:
+            job = store.get_job(db, job_id)
+            assert job is not None
+            if job["status"] not in ("done", "failed"):
+                raise HTTPException(
+                    409, "The video is still being made. Wait until it finishes, then try again."
+                )
+            scenes = SceneReader(jobs / job_id).read()
+            if not scenes:
+                raise HTTPException(
+                    409,
+                    "This job has no script yet, so there is no scene to regenerate. Press Retry.",
+                )
+            if not 1 <= number <= len(scenes):
+                raise HTTPException(
+                    404, f"This scene does not exist; the job has scenes 1 to {len(scenes)}."
+                )
+            prompt = request.image_prompt if request else None
+            try:
+                regenerate_scene(jobs / job_id, number, prompt)
+            except JobError as error:  # the script went away since it was read
+                raise HTTPException(409, str(error)) from error
+            if not store.regenerate_job(db, job_id):
+                raise HTTPException(409, "The video is still being made. Wait until it finishes.")
+            result = read_job(db, job_id, SceneReader(jobs / job_id))
+        assert result is not None
+        return result
 
     @app.get("/api/jobs/{job_id}/files/{path:path}")
     def get_file(job_id: Existing, path: str) -> FileResponse:
@@ -155,26 +273,34 @@ def create_app(jobs: Path) -> FastAPI:
             file = root
         if not file.is_relative_to(root) or not file.is_file():
             raise HTTPException(404, "This file does not exist.")
-        return FileResponse(file)
+        # A regenerated scene rewrites files under the same name, such as `assemble/final.mp4`, so
+        # the browser must check for a newer copy instead of reusing the cached one.
+        return FileResponse(file, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/jobs/{job_id}/events", response_class=EventSourceResponse)
     async def events(job_id: Existing) -> AsyncIterator[ServerSentEvent]:
-        """Every step and the job's state, then each change until the job is done or failed.
+        """Every step, scene and the job's state, then each change until the job is done or failed.
 
         The worker is another process, so the stream polls the database. A client that goes away
         cancels the generator, which ends the polling.
         """
         sent: dict[str, StepModel] = {}
+        sent_scenes: dict[int, SceneModel] = {}
         last: JobState | None = None
+        scenes = SceneReader(jobs / job_id)
         with closing(connect()) as db:
             while True:
-                job = read_job(db, job_id)
+                job = read_job(db, job_id, scenes)
                 if job is None:  # the database was replaced under the stream
                     return
                 for step in job.steps:
                     if sent.get(step.name) != step:
                         sent[step.name] = step
                         yield ServerSentEvent(data=step, event="step")
+                for scene in job.scenes:
+                    if sent_scenes.get(scene.number) != scene:
+                        sent_scenes[scene.number] = scene
+                        yield ServerSentEvent(data=scene, event="scene")
                 current = JobState(status=job.status, video=job.video)
                 if current != last:
                     last = current

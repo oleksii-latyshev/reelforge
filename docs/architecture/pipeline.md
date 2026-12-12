@@ -29,32 +29,34 @@ per step are in [providers](providers.md).
   "character": "a small orange cartoon octopus with large round eyes",
   "style": "soft 3D illustration, warm light",
   "scenes": [
-    { "narration": "…", "image_prompt": "…", "motion": "parallax" }
+    { "narration": "…", "image_prompt": "…", "motion": "parallax", "seed": 42 }
   ]
 }
 ```
 
-`motion` is `parallax` (default) or `video` (stage 8). The exact schema is the `Script` model in
-`apps/api/src/reelforge/pipeline/script.py`.
+`motion` is `parallax` (default) or `video` (stage 8). `seed` is the keyframe's seed
+([Keyframes](#keyframes)); it is optional and defaults to 42, so a script without it still loads.
+The exact schema is the `Script` model in `apps/api/src/reelforge/pipeline/script.py`.
 
 The step asks the LLM for `character`, `style` and 6–8 scenes of `narration` and `image_prompt`,
-using Ollama structured output with the model's JSON schema; `topic` and `motion: parallax` are
-filled in by the step. The prompt asks for a `character` of 15–30 words that lists only what can be
-seen (kind, colours, clothing, one distinctive detail) and for each `image_prompt` to show the
-character, named only by its kind, so the keyframes repeat one exact description. Each narration is
-90–130 characters, a limit in the schema that Ollama enforces while the model writes; Qwen3 8B
-ignores word counts in the prompt. Thinking is off (`think: false`). An answer is rejected when it
-is not valid JSON, has fewer than 6 or more than 8 scenes, or its narration would not take 30–45 s
-to speak at Kokoro's measured 3.0 words a second (90–135 words in total;
-[benchmarks](../engineering/benchmarks.md)). A rejected answer is retried with the answer and the
-reason, up to 3 attempts; then the step fails with the last reason. The model is unloaded
+using Ollama structured output with the model's JSON schema; `topic`, `motion: parallax` and `seed:
+42` are filled in by the step, never written by the model. The prompt asks for a `character` of
+15–30 words that lists only what can be seen (kind, colours, clothing, one distinctive detail) and
+for each `image_prompt` to show the character, named only by its kind, so the keyframes repeat one
+exact description. Each narration is 90–130 characters, a limit in the schema that Ollama enforces
+while the model writes; Qwen3 8B ignores word counts in the prompt. Thinking is off (`think:
+false`). An answer is rejected when it is not valid JSON, has fewer than 6 or more than 8 scenes, or
+its narration would not take 30–45 s to speak at Kokoro's measured 3.0 words a second (90–135 words
+in total; [benchmarks](../engineering/benchmarks.md)). A rejected answer is retried with the answer
+and the reason, up to 3 attempts; then the step fails with the last reason. The model is unloaded
 (`keep_alive: 0`) when the step ends, also on failure.
 
 ### Keyframes
 
 The `keyframes` step draws one 576×1024 PNG per scene into `keyframes/scene-NN.png`. The prompt is
 `<character>. <image_prompt>. <style>, vertical composition.`, so every keyframe repeats the same
-character and style; every scene uses seed 42, which keeps the character's look closer across scenes
+character and style; every scene uses its own `seed`, 42 unless it was regenerated without a new
+prompt ([Resume](#resume)); the same starting noise keeps the character's look closer across scenes
 and makes the same script draw the same pictures. A keyframe that already exists is kept, so a rerun
 after a crash draws only the missing ones, and when none is missing the model is not loaded. The
 mflux provider loads FLUX.1 schnell once, encodes every prompt first, then lets mflux's low-RAM
@@ -205,8 +207,9 @@ calls the same functions.
 - A step that runs again processes only the scenes whose output is missing; scenes written before
   a crash are kept. `assemble` always renders the whole video.
   A resumed `motion` step starts ComfyUI only if a `video` scene's clip is missing.
-- `regenerate_scene(job_dir, n)` deletes scene *n*'s outputs from `keyframes` onwards (`keyframes`,
-  `depth`, `voice`, `subtitles`, `motion`) and the final video, and removes those steps from
-  `metrics.json`, so they count as `pending`. The next run redraws only scene *n*, then assembles;
-  other scenes are untouched. The keyframe is redrawn with the same prompt and seed
-  ([Keyframes](#keyframes)), so it changes only when its `image_prompt` was edited first.
+- `regenerate_scene(job_dir, n, image_prompt=None)` first updates `script.json` atomically: a new
+  `image_prompt` replaces the scene's prompt and keeps its `seed`; no prompt, or the same prompt
+  after trimming, raises the scene's `seed` by 1 so the next draw is a new variant. It then deletes
+  scene *n*'s outputs from `keyframes` onwards (`keyframes`, `depth`, `voice`, `subtitles`,
+  `motion`) and the final video, and removes those steps from `metrics.json`, so they count as
+  `pending`. The next run redraws only scene *n*, then assembles; other scenes are untouched.

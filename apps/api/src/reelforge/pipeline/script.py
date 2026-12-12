@@ -23,6 +23,8 @@ TARGET_WORDS = (MIN_WORDS + MAX_WORDS) // 2
 NARRATION_MIN_CHARS = 90
 NARRATION_MAX_CHARS = 130
 MAX_ATTEMPTS = 3
+# The seed of every scene until it is regenerated without a new prompt (docs/decisions.md).
+DEFAULT_SEED = 42
 
 
 class ScriptError(Exception):
@@ -33,6 +35,7 @@ class Scene(BaseModel):
     narration: str = Field(min_length=1)
     image_prompt: str = Field(min_length=1)
     motion: Literal["parallax", "video"] = "parallax"
+    seed: int = DEFAULT_SEED
 
 
 class Script(BaseModel):
@@ -52,7 +55,7 @@ class DraftScene(BaseModel):
 
 
 class Draft(BaseModel):
-    """What the model writes. Topic and motion are set by the step, not the model."""
+    """What the model writes. Topic, motion and seed are set by the step, not the model."""
 
     character: str = Field(min_length=1)
     style: str = Field(min_length=1)

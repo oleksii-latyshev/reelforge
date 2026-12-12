@@ -66,7 +66,8 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
 
 | Shape | Fields |
 | --- | --- |
-| Job | `id`, `topic`, `status` (job status), `steps` (all seven, in [pipeline order](pipeline.md#steps)), `video` (path under `files/`, e.g. `assemble/final.mp4`, or `null` until `done`) |
+| Job | `id`, `topic`, `status` (job status), `steps` (all seven, in [pipeline order](pipeline.md#steps)), `scenes`, `video` (path under `files/`, e.g. `assemble/final.mp4`, or `null` until `done`) |
+| Scene | `number` (from 1), `narration`, `image_prompt`, `keyframe` (path under `files/`, e.g. `keyframes/scene-01.png`, or `null` until drawn), `keyframe_version` (an integer that changes whenever the keyframe file is rewritten, `null` without a keyframe) |
 | Step | `name`, `status` (step status), `scenes_done`, `scenes_total` (`null` for `script` and `assemble`), `seconds` and `peak_memory_mb` (`null` until measured), `error` (`null` unless `failed`) |
 
 - `POST /api/jobs` takes `{ "topic": "…", "providers": { "voice": "kokoro" } }` and answers `201`
@@ -77,15 +78,24 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
 - `POST /api/jobs/{id}/retry` answers `202` with the job, now `queued`, or `409` if the job is not
   `failed`.
 - `GET /api/jobs/{id}/files/{path}` serves a file inside the job's folder; a missing file or a path
-  that leads outside the folder answers `404`.
+  that leads outside the folder answers `404`. Files are sent with `Cache-Control: no-cache`,
+  because regenerating a scene rewrites files under the same name, such as `assemble/final.mp4`.
 - A step's `error` is one line for people: what happened and one way forward ("Ollama is not
   running. Start it and press Retry."). Unexpected failures get a generic line; tracebacks go to
   the API log, never to the client.
 - An error response has the status code and `{ "detail": "…" }` worded the same way; a rejected
   request (`422`) also gets one line, not a list.
-- The event stream sends `event: step` with a Step and `event: job` with `{ status, video }`. On
-  connect it first sends every step and the job's current state, so a client that reloads or
-  reconnects catches up. After a `job` event with `done` or `failed` the server ends the stream
+- `scenes` is empty until `script.json` exists. It is read from the job folder, not the database. The
+  client appends `?v=<keyframe_version>` to the keyframe URL, so a redrawn keyframe is not shown from
+  the browser cache.
+- `POST /api/jobs/{id}/scenes/{n}/regenerate` takes an optional `{ "image_prompt": "…" }` (1–1000
+  characters after trimming) and answers `202` with the job, now `queued`, with its steps from
+  `keyframes` on `pending`. With a prompt the scene is redrawn from it; without one, or with the
+  same prompt, it is drawn again with a new seed ([resume](pipeline.md#resume)). The worker then
+  redoes only that scene and the final video. `409` if the job is not `done` or `failed`, or has no
+  script yet; `404` if the scene number is out of range; `422` for an empty or too long prompt.
+- The event stream sends `event: step` with a Step, `event: scene` with a Scene and `event: job`
+  with `{ status, video }`. A `scene` event follows each keyframe being written, rewritten or
+  deleted and each prompt change. On connect it first sends every step, every scene and the job's
+  current state, so a client that reloads or reconnects catches up. After a `job` event with `done` or `failed` the server ends the stream
   and the client closes it, so the browser does not reconnect.
-- Scene data (`scenes` in the job, the `scene` event) and `POST /api/jobs/{id}/scenes/{n}/regenerate`
-  are specified with keyframe previews (#13) and are not built yet.
