@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from test_pipeline import SCENES, Models, fakes
 
-from reelforge.cli import Providers, steps
+from reelforge.cli import JobProviders, Providers, steps
 from reelforge.providers.image import ImageRequest
 from reelforge.providers.llm import LLMError
 from reelforge.queue import store
@@ -61,7 +61,7 @@ def test_worker_runs_the_oldest_queued_job_then_the_next(
     first = store.create_job(db, TOPIC)
     second = store.create_job(db, "Why the sky is blue")
 
-    assert run_next(db, tmp_path, fakes(models))
+    assert run_next(db, tmp_path, lambda _: fakes(models))
 
     assert (job_status(db, first), job_status(db, second)) == ("done", "queued")
     assert (tmp_path / first / "assemble" / "final.mp4").exists()
@@ -76,9 +76,9 @@ def test_worker_runs_the_oldest_queued_job_then_the_next(
         else:
             assert (row["scenes_done"], row["scenes_total"]) == (0, None)
 
-    assert run_next(db, tmp_path, fakes(models))
+    assert run_next(db, tmp_path, lambda _: fakes(models))
     assert job_status(db, second) == "done"
-    assert not run_next(db, tmp_path, fakes(models))
+    assert not run_next(db, tmp_path, lambda _: fakes(models))
 
 
 @needs_ffmpeg
@@ -89,7 +89,7 @@ def test_a_restarted_worker_resumes_the_running_job_without_redoing_finished_ste
     queued = store.create_job(db, "Why the sky is blue")
     # The worker is killed while the voice step speaks scene 3.
     with pytest.raises(KeyboardInterrupt):
-        run_next(db, tmp_path, fakes(Models(), kill_voice_at=3))
+        run_next(db, tmp_path, lambda _: fakes(Models(), kill_voice_at=3))
     statuses = {row["name"]: row["status"] for row in job_steps(db, interrupted)}
     assert job_status(db, interrupted) == "running"
     assert [statuses[name] for name in ("depth", "voice", "subtitles")] == [
@@ -98,7 +98,7 @@ def test_a_restarted_worker_resumes_the_running_job_without_redoing_finished_ste
     script_seconds = job_steps(db, interrupted)[0]["seconds"]
 
     resumed = Models()
-    assert run_next(db, tmp_path, fakes(resumed))
+    assert run_next(db, tmp_path, lambda _: fakes(resumed))
 
     assert (job_status(db, interrupted), job_status(db, queued)) == ("done", "queued")
     assert all(row["status"] == "done" for row in job_steps(db, interrupted))
@@ -145,7 +145,7 @@ def test_a_failed_step_keeps_its_error_and_fails_the_job(
     providers = break_step(fakes(Models()))
     job_id = store.create_job(db, TOPIC)
 
-    assert run_next(db, tmp_path, providers)
+    assert run_next(db, tmp_path, lambda _: providers)
 
     assert job_status(db, job_id) == "failed"
     rows = {row["name"]: row for row in job_steps(db, job_id)}
@@ -153,3 +153,39 @@ def test_a_failed_step_keeps_its_error_and_fails_the_job(
     assert rows[failed]["error"] == error
     assert rows[failed]["seconds"] is not None
     assert rows["assemble"]["status"] == "pending"
+
+
+def test_the_worker_builds_providers_from_the_job_choice(
+    db: sqlite3.Connection, tmp_path: Path
+) -> None:
+    chosen: list[JobProviders] = []
+
+    def providers(choice: JobProviders) -> Providers:
+        chosen.append(choice)
+        return replace(fakes(Models()), llm=OllamaDown)  # fails fast; only the choice matters
+
+    default = store.create_job(db, TOPIC)
+    eleven = store.create_job(db, TOPIC, JobProviders(voice="elevenlabs").model_dump_json())
+
+    assert run_next(db, tmp_path, providers)
+    assert run_next(db, tmp_path, providers)
+
+    assert [choice.voice for choice in chosen] == ["kokoro", "elevenlabs"]
+    assert job_status(db, default) == job_status(db, eleven) == "failed"
+
+
+def test_a_database_made_before_the_providers_column_gets_it(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.executescript(
+        "CREATE TABLE jobs (id TEXT PRIMARY KEY, topic TEXT NOT NULL,"
+        " status TEXT NOT NULL DEFAULT 'queued',"
+        " created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')));"
+        "INSERT INTO jobs (id, topic) VALUES ('a', 'old topic');"
+    )
+    old.commit()
+    old.close()
+
+    db = store.connect(path)
+
+    assert store.claim(db) == ("a", "old topic", "{}")

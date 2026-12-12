@@ -85,4 +85,6 @@ Text to speech is one synchronous request that returns the audio, so it uses onl
 
 Cloud keys come from environment variables (`ELEVENLABS_API_KEY`, `FAL_KEY`,
 `REPLICATE_API_TOKEN`) loaded from a git-ignored `.env`; `.env.example` lists the names with empty
-values. A job that selects a cloud provider without its key fails at creation, not mid-run.
+values. A job that selects a cloud provider without its key fails at creation, not mid-run: the API
+answers `422` when `ELEVENLABS_API_KEY` is not in its environment. The worker is a separate process
+and calls the provider, so it needs the key in its environment too.

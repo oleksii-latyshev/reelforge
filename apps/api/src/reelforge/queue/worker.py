@@ -10,9 +10,10 @@ import argparse
 import logging
 import sqlite3
 import time
+from collections.abc import Callable
 from pathlib import Path
 
-from reelforge.cli import STEP_ERRORS, Providers, local_providers, run_pipeline
+from reelforge.cli import STEP_ERRORS, JobProviders, Providers, job_providers, run_pipeline
 from reelforge.pipeline.job import finished
 from reelforge.pipeline.manager import StepMetrics, read_metrics
 from reelforge.pipeline.script import read_script
@@ -26,12 +27,14 @@ UNEXPECTED = "The step failed unexpectedly. Check the worker's terminal output, 
 log = logging.getLogger(__name__)
 
 
-def run_next(db: sqlite3.Connection, jobs: Path, providers: Providers) -> bool:
-    """Claim and run one job; False when no job waits."""
+def run_next(
+    db: sqlite3.Connection, jobs: Path, providers: Callable[[JobProviders], Providers]
+) -> bool:
+    """Claim and run one job with the providers it chose; False when no job waits."""
     claimed = store.claim(db)
     if claimed is None:
         return False
-    job_id, topic = claimed
+    job_id, topic, chosen = claimed
     job_dir = jobs / job_id
     sync_steps(db, job_id, job_dir)
     running = ""  # the step that has started last
@@ -47,7 +50,9 @@ def run_next(db: sqlite3.Connection, jobs: Path, providers: Providers) -> bool:
     log.info("Job %s started: %s", job_id, topic)
     try:
         # The runner skips the steps the job folder shows finished (a restart or a retry).
-        run_pipeline(topic, job_dir, providers, log.info, on_step)
+        run_pipeline(
+            topic, job_dir, providers(JobProviders.model_validate_json(chosen)), log.info, on_step
+        )
     except Exception as error:
         if not isinstance(error, STEP_ERRORS):
             log.exception("Job %s failed unexpectedly", job_id)
@@ -123,10 +128,9 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 
     db = store.connect(args.jobs / "reelforge.db")
-    providers = local_providers()
     log.info("Worker waiting for jobs in %s", args.jobs / "reelforge.db")
     while True:
-        if not run_next(db, args.jobs, providers):
+        if not run_next(db, args.jobs, job_providers):
             time.sleep(POLL_SECONDS)
 
 

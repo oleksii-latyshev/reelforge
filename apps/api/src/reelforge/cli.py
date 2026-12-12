@@ -11,10 +11,12 @@ are imported only when their step starts, so this module imports on any platform
 import argparse
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict
 
 from reelforge.pipeline import assemble, depth, keyframes, motion, script, subtitles, voice
 from reelforge.pipeline.assemble import AssembleError
@@ -23,6 +25,7 @@ from reelforge.pipeline.job import topic as job_topic
 from reelforge.pipeline.manager import GB, PEAK_LIMIT, NoModel, Step, StepMetrics, run_step
 from reelforge.pipeline.script import ScriptError
 from reelforge.pipeline.subtitles import SubtitlesError
+from reelforge.providers.cloud.jobs import CloudError
 from reelforge.providers.depth import DepthProvider
 from reelforge.providers.image import ImageError, ImageProvider
 from reelforge.providers.llm import LLMError, LLMProvider
@@ -32,7 +35,8 @@ from reelforge.providers.voice import VoiceProvider
 
 # Errors whose message says what to do; anything else is a bug and shows its traceback.
 STEP_ERRORS = (
-    AssembleError, ImageError, JobError, LLMError, MotionError, ScriptError, SubtitlesError,
+    AssembleError, CloudError, ImageError, JobError, LLMError, MotionError, ScriptError,
+    SubtitlesError,
 )  # fmt: skip
 
 
@@ -95,6 +99,28 @@ def local_providers(video: bool = False) -> Providers:
         motion_renderer,
         video_renderer if video else None,
     )
+
+
+class JobProviders(BaseModel):
+    """What a client may choose per job. Only the voice: fal and Replicate stay fixture-only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    voice: Literal["kokoro", "elevenlabs"] = "kokoro"
+
+
+def job_providers(choice: JobProviders) -> Providers:
+    """The providers for one job: the local ones, with the voice the job chose."""
+    providers = local_providers()
+    if choice.voice == "kokoro":
+        return providers
+
+    def elevenlabs() -> VoiceProvider:
+        from reelforge.providers.cloud.elevenlabs import ElevenLabsProvider
+
+        return ElevenLabsProvider()
+
+    return replace(providers, voice=elevenlabs)
 
 
 def steps(topic: str, providers: Providers) -> list[Step[Any]]:

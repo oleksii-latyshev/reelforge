@@ -18,6 +18,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
     topic TEXT NOT NULL,
+    providers TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL DEFAULT 'queued'
         CHECK (status IN ('queued', 'running', 'done', 'failed')),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -45,14 +46,21 @@ def connect(path: Path) -> sqlite3.Connection:
     db.execute("PRAGMA journal_mode = WAL")
     db.execute("PRAGMA foreign_keys = ON")
     db.executescript(SCHEMA)
+    if "providers" not in [row["name"] for row in db.execute("PRAGMA table_info(jobs)")]:
+        db.execute("ALTER TABLE jobs ADD COLUMN providers TEXT NOT NULL DEFAULT '{}'")
     return db
 
 
-def create_job(db: sqlite3.Connection, topic: str) -> str:
-    """Queue a job with all its steps `pending`; return its id."""
+def create_job(db: sqlite3.Connection, topic: str, providers: str = "{}") -> str:
+    """Queue a job with all its steps `pending`; return its id.
+
+    `providers` is the JSON of the job's `reelforge.cli.JobProviders`; `{}` means the defaults.
+    """
     job_id = uuid.uuid4().hex[:12]
     with db:
-        db.execute("INSERT INTO jobs (id, topic) VALUES (?, ?)", (job_id, topic))
+        db.execute(
+            "INSERT INTO jobs (id, topic, providers) VALUES (?, ?, ?)", (job_id, topic, providers)
+        )
         db.executemany(
             "INSERT INTO steps (job_id, position, name) VALUES (?, ?, ?)",
             [(job_id, position, name) for position, name in enumerate(STEPS)],
@@ -60,8 +68,8 @@ def create_job(db: sqlite3.Connection, topic: str) -> str:
     return job_id
 
 
-def claim(db: sqlite3.Connection) -> tuple[str, str] | None:
-    """Set the next job `running` and return its id and topic, or None when nothing waits.
+def claim(db: sqlite3.Connection) -> tuple[str, str, str] | None:
+    """Set the next job `running`; return its id, topic and providers JSON, or None if none waits.
 
     A job still `running` comes first: with one worker it is the job a stopped worker left
     unfinished. Otherwise the oldest `queued` job.
@@ -73,10 +81,10 @@ def claim(db: sqlite3.Connection) -> tuple[str, str] | None:
                 SELECT id FROM jobs WHERE status IN ('running', 'queued')
                 ORDER BY status = 'queued', created_at, rowid LIMIT 1
             )
-            RETURNING id, topic
+            RETURNING id, topic, providers
             """
         ).fetchone()
-    return None if row is None else (row["id"], row["topic"])
+    return None if row is None else (row["id"], row["topic"], row["providers"])
 
 
 def update_step(
@@ -102,3 +110,32 @@ def set_scenes_total(db: sqlite3.Connection, job_id: str, total: int) -> None:
 def finish_job(db: sqlite3.Connection, job_id: str, status: Literal["done", "failed"]) -> None:
     with db:
         db.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job_id))
+
+
+def get_job(db: sqlite3.Connection, job_id: str) -> sqlite3.Row | None:
+    row: sqlite3.Row | None = db.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    return row
+
+
+def get_steps(db: sqlite3.Connection, job_id: str) -> list[sqlite3.Row]:
+    return db.execute(
+        "SELECT * FROM steps WHERE job_id = ? ORDER BY position", (job_id,)
+    ).fetchall()
+
+
+def retry_job(db: sqlite3.Connection, job_id: str) -> bool:
+    """Queue a `failed` job again with its failed step `pending`; False if it is not failed."""
+    with db:
+        changed = db.execute(
+            "UPDATE jobs SET status = 'queued' WHERE id = ? AND status = 'failed'", (job_id,)
+        ).rowcount
+        if changed:
+            db.execute(
+                """
+                UPDATE steps SET status = 'pending', scenes_done = 0, seconds = NULL,
+                    peak_memory_mb = NULL, error = NULL
+                WHERE job_id = ? AND status = 'failed'
+                """,
+                (job_id,),
+            )
+    return changed == 1
