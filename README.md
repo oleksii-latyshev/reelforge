@@ -3,10 +3,38 @@
 Turn a topic into a 30–45 second vertical video — script, keyframes, motion, English voice-over and
 subtitles — generated locally on a 16 GB Apple Silicon Mac, for $0.
 
-> **Status:** early development. The foundations are in place; the pipeline is being built stage by
-> stage ([roadmap](docs/product/roadmap.md)).
+> **Status:** the pipeline, the job queue and the web app work end to end; portfolio packaging is in
+> progress ([roadmap](docs/product/roadmap.md)).
+
+## Gallery
+
+Four videos from `reelforge run "<topic>"` with the default local providers, no manual step. Click a
+frame to watch; the copies here are compressed to 540×960.
+
+| [![Octopus](docs/media/gallery/octopus.jpg)](docs/media/gallery/octopus.mp4) | [![Honey](docs/media/gallery/honey.jpg)](docs/media/gallery/honey.mp4) | [![Lightning](docs/media/gallery/lightning.jpg)](docs/media/gallery/lightning.mp4) | [![Tardigrades](docs/media/gallery/tardigrade.jpg)](docs/media/gallery/tardigrade.mp4) |
+| --- | --- | --- | --- |
+| Why octopuses have three hearts | Why honey never spoils | How lightning forms inside a storm cloud | How tardigrades survive in space |
+| 39.6 s · 6 scenes · 10.3 min | 42.0 s · 6 scenes · 10.7 min | 37.9 s · 6 scenes · 10.2 min | 46.7 s · 7 scenes · 9.2 min |
+
+Generation time and a peak of 10.6–10.7 GB were measured on a MacBook Pro, M1 Pro, 16 GB. The
+character stays recognisable across scenes; in two honey scenes the bee turns blue, the kind of
+drift that [character consistency](docs/decisions.md) leaves.
 
 ## How it works
+
+```mermaid
+flowchart LR
+  web["Web app<br/>React + Vite"] -- "HTTP: create job,<br/>regenerate scene" --> api["API<br/>FastAPI"]
+  api -- "SSE: step events" --> web
+  api -- "queue job" --> db[("SQLite<br/>jobs, steps")]
+  worker["Worker process"] -- "claim next job" --> db
+  worker --> steps["Pipeline steps<br/>one model at a time"]
+  steps --> local["Local providers<br/>Ollama · mflux · Kokoro · mlx-whisper · ffmpeg"]
+  steps -. "opt-in" .-> cloud["Cloud providers<br/>ElevenLabs · fal · Replicate"]
+  steps --> files[("jobs/&lt;id&gt;/&lt;step&gt;/")]
+```
+
+Each job runs these steps in order:
 
 ```text
 topic ─► script (LLM) ─► keyframes (Flux) ─► depth maps ─► motion (parallax / LTX-Video)
@@ -27,9 +55,11 @@ Details: [architecture overview](docs/architecture/overview.md) ·
 
 ## Providers
 
-Planned providers; the table gains a status column as each one is built.
+Every local provider has run for real on the target Mac. A cloud provider is *Verified live* only
+if it was called for real; *Ready to connect* means it is tested on recorded API responses and has
+never been called with a key ([provider status](docs/architecture/providers.md#provider-status)).
 
-| Step | Local (default) | Cloud (stage 7) |
+| Step | Local (default) | Cloud (opt-in) |
 | --- | --- | --- |
 | Script | Ollama | — |
 | Keyframes | mflux (FLUX.1 schnell) | fal, Replicate (FLUX.1 schnell) — Ready to connect |
@@ -37,18 +67,36 @@ Planned providers; the table gains a status column as each one is built.
 | Voice | Kokoro | ElevenLabs (Flash v2.5, free tier) — Verified live |
 | Subtitles | mlx-whisper | — |
 
+## Measured on a 16 GB Mac
+
+One full run of `reelforge run "Why octopuses have three hearts"` on a MacBook Pro, M1 Pro, 16 GB:
+6 scenes, 38.7 s of video, 11.8 min in all. Every step stayed under the 11 GB limit.
+
+| Step | Wall (s) | Peak memory (GB) |
+| --- | --- | --- |
+| script (Qwen3 8B) | 33.7 | 6.1 |
+| keyframes (FLUX.1 schnell, 4-bit) | 565.3 | 10.6 |
+| depth | 20.2 | 1.6 |
+| voice (Kokoro) | 12.0 | 3.8 |
+| subtitles (Whisper) | 22.5 | 3.2 |
+| motion (parallax) | 40.0 | 1.4 |
+| assemble | 14.1 | 0.6 |
+
+Keyframes take most of the time: about 90 s per scene. Method, per-model numbers and LTX-Video:
+[benchmarks](docs/engineering/benchmarks.md).
+
 ## Quick start
 
-Requirements: macOS on Apple Silicon, [Bun](https://bun.sh) 1.4, [uv](https://docs.astral.sh/uv/),
-[ffmpeg](https://ffmpeg.org), [Ollama](https://ollama.com).
+Requirements: macOS on Apple Silicon with 16 GB, [Bun](https://bun.sh) 1.4,
+[uv](https://docs.astral.sh/uv/), [ffmpeg](https://ffmpeg.org), [Ollama](https://ollama.com) running
+with the script model pulled (`ollama pull qwen3:8b`).
 
 ```bash
-bun install
-uv sync --all-packages --extra local
-bun run dev
+bun install && uv sync --all-packages --extra local && bun run start
 ```
 
-The web app opens on Vite's port and proxies `/api` to the FastAPI server on port 8000.
+`bun run start` starts the web app, the API on port 8000 and the worker. Open the URL Vite prints,
+enter a topic and follow the steps; the first run downloads the model weights.
 
 To make a video from the command line, with Ollama running (`ollama serve`, `ollama pull qwen3:8b`):
 
@@ -67,7 +115,8 @@ can melt in the first half second ([benchmarks](docs/engineering/benchmarks.md#l
 
 | Command | What it does |
 | --- | --- |
-| `bun run dev` | Web app and API with reload |
+| `bun run start` | Web app, API and worker |
+| `bun run dev` | Web app and API with reload, no worker |
 | `bun run check` | Biome format and lint |
 | `bun run verify` | Everything CI runs: Biome, Ruff, mypy, pytest, type checks, build |
 

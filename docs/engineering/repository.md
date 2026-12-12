@@ -66,10 +66,13 @@ Requirements: macOS on Apple Silicon, [Bun](https://bun.sh) 1.4, [uv](https://do
 ```bash
 bun install
 uv sync --all-packages --extra local
-bun run dev
+bun run start
 ```
 
-`bun install` also installs the Lefthook pre-commit hook. `bun run verify` runs every check CI runs.
+`bun run start` runs `dev` and `worker` together; `bun run dev` alone serves the web app and the API
+without running jobs. A plain `uv sync` removes the `local` extra; run it with `--extra local` on
+the Mac. `bun install` also installs the Lefthook pre-commit hook. `bun run verify` runs every
+check CI runs.
 
 ### ComfyUI for video scenes (optional)
 

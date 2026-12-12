@@ -6,6 +6,7 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
+    "start": "turbo run dev worker",
     "check": "biome check .",
     "check:fix": "biome check --write .",
     "check-types": "turbo run check-types",
