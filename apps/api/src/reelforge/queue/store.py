@@ -139,3 +139,27 @@ def retry_job(db: sqlite3.Connection, job_id: str) -> bool:
                 (job_id,),
             )
     return changed == 1
+
+
+def regenerate_job(db: sqlite3.Connection, job_id: str) -> bool:
+    """Queue a `done` or `failed` job to redraw a scene; False if it is neither.
+
+    The steps from `keyframes` on become `pending`, as `retry_job` does for a failed step; the
+    worker marks the ones the folder still shows finished.
+    """
+    with db:
+        changed = db.execute(
+            "UPDATE jobs SET status = 'queued' WHERE id = ? AND status IN ('done', 'failed')",
+            (job_id,),
+        ).rowcount
+        if changed:
+            redone = STEPS[STEPS.index("keyframes") :]
+            db.execute(
+                f"""
+                UPDATE steps SET status = 'pending', scenes_done = 0, seconds = NULL,
+                    peak_memory_mb = NULL, error = NULL
+                WHERE job_id = ? AND name IN ({", ".join("?" * len(redone))})
+                """,
+                (job_id, *redone),
+            )
+    return changed == 1

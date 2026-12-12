@@ -25,6 +25,13 @@ export function applyEvent(job: Job, event: JobEvent): Job {
       const status = event.step.status === 'running' ? 'running' : job.status;
       return { ...job, steps, status };
     }
+    case 'scene': {
+      const known = job.scenes.some((scene) => scene.number === event.scene.number);
+      const scenes = known
+        ? job.scenes.map((scene) => (scene.number === event.scene.number ? event.scene : scene))
+        : [...job.scenes, event.scene].sort((a, b) => a.number - b.number);
+      return { ...job, scenes };
+    }
     case 'job':
       return { ...job, status: event.status, video: event.video };
   }

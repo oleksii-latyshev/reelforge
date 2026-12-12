@@ -1,6 +1,7 @@
 """The HTTP and SSE API on a temporary queue; no worker runs, so tests change the database."""
 
 import json
+import os
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
@@ -10,6 +11,8 @@ from fastapi.testclient import TestClient
 
 from reelforge import app as app_module
 from reelforge.app import create_app
+from reelforge.pipeline.keyframes import keyframe_path
+from reelforge.pipeline.script import Scene, Script, read_script, write_script
 from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
 from reelforge.queue import store
 
@@ -193,6 +196,213 @@ def test_retrying_an_unknown_job_is_404(client: TestClient) -> None:
     assert client.post("/api/jobs/nope/retry").status_code == 404
 
 
+def write_job_script(jobs: Path, job_id: str, scenes: int = 6) -> None:
+    script = Script(
+        topic=TOPIC,
+        character="a small orange cartoon octopus",
+        style="soft 3D illustration",
+        scenes=[
+            Scene(narration=f"Narration {n}.", image_prompt=f"scene {n}")
+            for n in range(1, scenes + 1)
+        ],
+    )
+    write_script(script, jobs / job_id)
+
+
+def draw_keyframe(jobs: Path, job_id: str, number: int, content: bytes = b"png") -> None:
+    path = keyframe_path(jobs / job_id, number)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+
+
+def test_a_job_has_no_scenes_before_its_script(client: TestClient) -> None:
+    job_id = create(client)
+
+    assert client.get(f"/api/jobs/{job_id}").json()["scenes"] == []
+
+
+def test_scenes_come_from_the_script_and_the_keyframes_on_disk(
+    client: TestClient, jobs: Path
+) -> None:
+    job_id = create(client)
+    write_job_script(jobs, job_id)
+    draw_keyframe(jobs, job_id, 1)
+
+    scenes = client.get(f"/api/jobs/{job_id}").json()["scenes"]
+
+    assert len(scenes) == 6
+    first, second = scenes[:2]
+    assert first["keyframe"] == "keyframes/scene-01.png"
+    assert isinstance(first["keyframe_version"], int)
+    assert {k: first[k] for k in ("number", "narration", "image_prompt")} == {
+        "number": 1,
+        "narration": "Narration 1.",
+        "image_prompt": "scene 1",
+    }
+    assert second | {"keyframe_version": None} == {
+        "number": 2,
+        "narration": "Narration 2.",
+        "image_prompt": "scene 2",
+        "keyframe": None,
+        "keyframe_version": None,
+    }
+    path = f"/api/jobs/{job_id}/files/{first['keyframe']}"
+    assert client.get(path).content == b"png"
+
+
+def test_the_keyframe_version_changes_when_the_file_is_rewritten(
+    client: TestClient, jobs: Path
+) -> None:
+    job_id = create(client)
+    write_job_script(jobs, job_id)
+    draw_keyframe(jobs, job_id, 1)
+    before = client.get(f"/api/jobs/{job_id}").json()["scenes"][0]["keyframe_version"]
+    path = keyframe_path(jobs / job_id, 1)
+    os.utime(path, ns=(10**18, 10**18 + 5 * 10**6))
+
+    after = client.get(f"/api/jobs/{job_id}").json()["scenes"][0]["keyframe_version"]
+
+    assert after == 10**18 // 10**6 + 5 != before
+
+
+def finish(db: sqlite3.Connection, job_id: str, status: str = "done") -> None:
+    for name in store.STEPS:
+        store.update_step(db, job_id, name, status="done", scenes_done=6, seconds=2.0)
+    db.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job_id))
+    db.commit()
+
+
+def test_regenerating_a_scene_queues_the_job_and_resets_the_steps_after_the_script(
+    client: TestClient, db: sqlite3.Connection, jobs: Path
+) -> None:
+    job_id = create(client)
+    write_job_script(jobs, job_id)
+    finish(db, job_id)
+
+    response = client.post(
+        f"/api/jobs/{job_id}/scenes/3/regenerate", json={"image_prompt": "  a lit reef "}
+    )
+
+    assert response.status_code == 202
+    job = response.json()
+    assert (job["status"], job["video"]) == ("queued", None)
+    assert [(step["name"], step["status"]) for step in job["steps"]] == [
+        ("script", "done"),
+        *[(name, "pending") for name in store.STEPS[1:]],
+    ]
+    assert job["steps"][1] | {"scenes_total": None} == {
+        "name": "keyframes",
+        "status": "pending",
+        "scenes_done": 0,
+        "scenes_total": None,
+        "seconds": None,
+        "peak_memory_mb": None,
+        "error": None,
+    }
+    assert job["scenes"][2]["image_prompt"] == "a lit reef"
+    scene = read_script(jobs / job_id).scenes[2]
+    assert (scene.image_prompt, scene.seed) == ("a lit reef", 42)
+
+
+def test_regenerating_without_a_body_draws_a_new_variant_of_a_failed_job(
+    client: TestClient, db: sqlite3.Connection, jobs: Path
+) -> None:
+    job_id = create(client)
+    write_job_script(jobs, job_id)
+    draw_keyframe(jobs, job_id, 1)
+    draw_keyframe(jobs, job_id, 2)
+    finish(db, job_id, "failed")
+
+    response = client.post(f"/api/jobs/{job_id}/scenes/2/regenerate")
+
+    assert response.status_code == 202
+    assert [scene.seed for scene in read_script(jobs / job_id).scenes] == [42, 43, 42, 42, 42, 42]
+    assert keyframe_path(jobs / job_id, 1).exists()
+    assert not keyframe_path(jobs / job_id, 2).exists()
+    assert [s["keyframe"] for s in response.json()["scenes"][:2]] == [
+        "keyframes/scene-01.png",
+        None,
+    ]
+
+
+@pytest.mark.parametrize("status", ["queued", "running"])
+def test_a_job_that_is_not_finished_cannot_regenerate_a_scene(
+    client: TestClient, db: sqlite3.Connection, jobs: Path, status: str
+) -> None:
+    job_id = create(client)
+    write_job_script(jobs, job_id)
+    db.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job_id))
+    db.commit()
+
+    response = client.post(f"/api/jobs/{job_id}/scenes/1/regenerate")
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "The video is still being made. Wait until it finishes, then try again."
+    }
+    assert [scene.seed for scene in read_script(jobs / job_id).scenes] == [42] * 6
+
+
+def test_a_job_without_a_script_cannot_regenerate_a_scene(
+    client: TestClient, db: sqlite3.Connection
+) -> None:
+    job_id = create(client)
+    store.finish_job(db, job_id, "failed")
+
+    response = client.post(f"/api/jobs/{job_id}/scenes/1/regenerate")
+
+    assert response.status_code == 409
+    assert "Press Retry" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("number", [0, 7])
+def test_a_scene_out_of_range_is_404(
+    client: TestClient, db: sqlite3.Connection, jobs: Path, number: int
+) -> None:
+    job_id = create(client)
+    write_job_script(jobs, job_id)
+    finish(db, job_id)
+
+    response = client.post(f"/api/jobs/{job_id}/scenes/{number}/regenerate")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "This scene does not exist; the job has scenes 1 to 6."}
+
+
+def test_regenerating_in_an_unknown_job_is_404(client: TestClient) -> None:
+    assert client.post("/api/jobs/nope/scenes/1/regenerate").status_code == 404
+
+
+@pytest.mark.parametrize("prompt", ["", "   ", "x" * 1001, 5])
+def test_a_bad_image_prompt_is_422_with_one_line(
+    client: TestClient, db: sqlite3.Connection, jobs: Path, prompt: object
+) -> None:
+    job_id = create(client)
+    write_job_script(jobs, job_id)
+    finish(db, job_id)
+
+    response = client.post(f"/api/jobs/{job_id}/scenes/1/regenerate", json={"image_prompt": prompt})
+
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], str)
+    assert "\n" not in response.json()["detail"]
+    assert [scene.seed for scene in read_script(jobs / job_id).scenes] == [42] * 6
+
+
+def test_a_prompt_of_1000_characters_is_accepted(
+    client: TestClient, db: sqlite3.Connection, jobs: Path
+) -> None:
+    job_id = create(client)
+    write_job_script(jobs, job_id)
+    finish(db, job_id)
+
+    response = client.post(
+        f"/api/jobs/{job_id}/scenes/1/regenerate", json={"image_prompt": "x" * 1000}
+    )
+
+    assert response.status_code == 202
+
+
 def test_files_are_served_from_the_job_folder(client: TestClient, jobs: Path) -> None:
     job_id = create(client)
     (jobs / job_id / "assemble").mkdir(parents=True)
@@ -201,6 +411,7 @@ def test_files_are_served_from_the_job_folder(client: TestClient, jobs: Path) ->
     response = client.get(f"/api/jobs/{job_id}/files/assemble/final.mp4")
 
     assert (response.status_code, response.content) == (200, b"video")
+    assert response.headers["cache-control"] == "no-cache"
 
 
 @pytest.mark.parametrize(
@@ -316,3 +527,71 @@ def test_the_stream_of_an_unknown_job_is_404(client: TestClient) -> None:
     assert response.json() == {
         "detail": "This job does not exist. Check the link or start a new video."
     }
+
+
+def test_the_stream_sends_every_scene_before_the_job(
+    client: TestClient, db: sqlite3.Connection, jobs: Path
+) -> None:
+    job_id = create(client)
+    write_job_script(jobs, job_id)
+    draw_keyframe(jobs, job_id, 1)
+    finish(db, job_id)
+
+    received = list(read_events(client, job_id))
+
+    assert [name for name, _ in received] == ["step"] * 7 + ["scene"] * 6 + ["job"]
+    scenes = [data for name, data in received if name == "scene"]
+    assert [scene["number"] for scene in scenes] == [1, 2, 3, 4, 5, 6]
+    assert scenes[0]["keyframe"] == "keyframes/scene-01.png"
+    assert scenes[1]["keyframe"] is None
+
+
+def test_the_stream_sends_a_scene_when_its_keyframe_appears(
+    client: TestClient, db: sqlite3.Connection, jobs: Path
+) -> None:
+    job_id = create(client)
+    write_job_script(jobs, job_id)
+    received: list[tuple[str, dict[str, object]]] = []
+
+    for name, data in read_events(client, job_id):
+        received.append((name, data))
+        if len(received) == 14:  # 7 steps, 6 scenes and the job, as the stream starts
+            draw_keyframe(jobs, job_id, 4)
+        elif len(received) == 15:  # the scene with its keyframe
+            keyframe_path(jobs / job_id, 4).write_bytes(b"new")
+            os.utime(keyframe_path(jobs / job_id, 4), ns=(10**18, 10**18))
+        elif len(received) == 16:  # the same scene rewritten
+            draw_keyframe(jobs, job_id, 5)
+            finish(db, job_id)
+
+    later = received[13:]
+    assert [(n, d.get("number") or d.get("status")) for n, d in later[:3]] == [
+        ("job", "queued"),
+        ("scene", 4),
+        ("scene", 4),
+    ]
+    assert later[1][1]["keyframe"] == "keyframes/scene-04.png"
+    assert later[1][1]["keyframe_version"] != later[2][1]["keyframe_version"]
+    assert received[-1][0] == "job"
+    assert ("scene", 5) in [(n, d.get("number")) for n, d in later]
+    assert [n for n, _ in later].index("job", 1) == len(later) - 1  # the job is last
+
+
+def test_the_stream_sends_a_scene_when_its_prompt_changes(
+    client: TestClient, db: sqlite3.Connection, jobs: Path
+) -> None:
+    job_id = create(client)
+    write_job_script(jobs, job_id)
+    received: list[tuple[str, dict[str, object]]] = []
+
+    for name, data in read_events(client, job_id):
+        received.append((name, data))
+        if len(received) == 14:
+            script = read_script(jobs / job_id)
+            script.scenes[0].image_prompt = "edited"
+            write_script(script, jobs / job_id)
+            os.utime(jobs / job_id / "script" / "script.json", ns=(10**18, 10**18))
+            finish(db, job_id)
+
+    scenes = [d for n, d in received[14:] if n == "scene"]
+    assert [(s["number"], s["image_prompt"]) for s in scenes] == [(1, "edited")]

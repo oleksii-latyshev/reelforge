@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Job, STEP_NAMES, type Step } from './api.js';
+import { type Job, type Scene, STEP_NAMES, type Step } from './api.js';
 import {
   applyEvent,
   describeJob,
@@ -27,12 +27,38 @@ function job(overrides: Partial<Job> = {}): Job {
     topic: 'Tides',
     status: 'queued',
     steps: STEP_NAMES.map((name) => step({ name })),
+    scenes: [],
     video: null,
     ...overrides,
   };
 }
 
+function scene(number: number, overrides: Partial<Scene> = {}): Scene {
+  return {
+    number,
+    narration: `Narration ${number}`,
+    image_prompt: `Prompt ${number}`,
+    keyframe: null,
+    keyframe_version: null,
+    ...overrides,
+  };
+}
+
 describe('applyEvent', () => {
+  it('adds a scene in order and replaces a known scene by its number', () => {
+    const added = applyEvent(job({ scenes: [scene(1), scene(3)] }), {
+      type: 'scene',
+      scene: scene(2),
+    });
+    expect(added.scenes.map((s) => s.number)).toEqual([1, 2, 3]);
+
+    const drawn = scene(2, { keyframe: 'keyframes/scene-02.png', keyframe_version: 5 });
+    const replaced = applyEvent(added, { type: 'scene', scene: drawn });
+    expect(replaced.scenes).toHaveLength(3);
+    expect(replaced.scenes[1]).toEqual(drawn);
+    expect(replaced.status).toBe('queued');
+  });
+
   it('replaces the step with the same name and marks the job running', () => {
     const running = step({ name: 'script', status: 'running' });
     const next = applyEvent(job(), { type: 'step', step: running });

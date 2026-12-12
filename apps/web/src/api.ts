@@ -24,16 +24,28 @@ export type Step = {
   error: string | null;
 };
 
+export type Scene = {
+  number: number;
+  narration: string;
+  image_prompt: string;
+  /** Path under `files/`, or null while the keyframe is not drawn. */
+  keyframe: string | null;
+  /** Changes whenever the keyframe is rewritten; null with no keyframe. */
+  keyframe_version: number | null;
+};
+
 export type Job = {
   id: string;
   topic: string;
   status: JobStatus;
   steps: Step[];
+  scenes: Scene[];
   video: string | null;
 };
 
 export type JobEvent =
   | { type: 'step'; step: Step }
+  | { type: 'scene'; scene: Scene }
   | { type: 'job'; status: JobStatus; video: string | null };
 
 export const API_UNREACHABLE =
@@ -66,9 +78,27 @@ export function retryJob(id: string): Promise<Job> {
   return request(`/api/jobs/${encodeURIComponent(id)}/retry`, { method: 'POST' });
 }
 
+/** Regenerates one scene, with an edited image prompt or, without one, as a new variant. */
+export function regenerateScene(id: string, number: number, imagePrompt?: string): Promise<Job> {
+  const path = `/api/jobs/${encodeURIComponent(id)}/scenes/${number}/regenerate`;
+  if (imagePrompt === undefined) return request(path, { method: 'POST' });
+  return request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ image_prompt: imagePrompt }),
+  });
+}
+
 export function fileUrl(id: string, path: string): string {
   const parts = path.split('/').map(encodeURIComponent).join('/');
   return `/api/jobs/${encodeURIComponent(id)}/files/${parts}`;
+}
+
+/** The keyframe's URL with its version, so a redrawn keyframe is not served from the cache. */
+export function keyframeUrl(id: string, scene: Scene): string | null {
+  if (scene.keyframe === null) return null;
+  const version = scene.keyframe_version === null ? '' : `?v=${scene.keyframe_version}`;
+  return `${fileUrl(id, scene.keyframe)}${version}`;
 }
 
 /**
@@ -84,6 +114,10 @@ export function followJob(
   source.addEventListener('step', (message) => {
     const step = readData<Step>(message);
     if (step) onEvent({ type: 'step', step });
+  });
+  source.addEventListener('scene', (message) => {
+    const scene = readData<Scene>(message);
+    if (scene) onEvent({ type: 'scene', scene });
   });
   source.addEventListener('job', (message) => {
     const data = readData<{ status: JobStatus; video: string | null }>(message);

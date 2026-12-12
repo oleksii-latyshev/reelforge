@@ -196,6 +196,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     regenerate.add_argument("job_dir", type=Path, help="the job's folder")
     regenerate.add_argument("--scene", type=int, required=True, help="scene number, from 1")
+    regenerate.add_argument(
+        "--prompt",
+        help="a new image prompt for the scene (default: keep it and draw a new variant)",
+    )
     for command in (run, regenerate):
         command.add_argument(
             "--video",
@@ -210,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Job folder: {job_dir}")
     try:
         if args.command == "regenerate":
-            deleted = regenerate_scene(job_dir, args.scene)
+            deleted = regenerate_scene(job_dir, args.scene, args.prompt)
             print(f"Scene {args.scene}: deleted {len(deleted)} files")
         topic = args.topic if args.command == "run" and args.topic else job_topic(job_dir)
         final = run_pipeline(topic, job_dir, local_providers(video=args.video))

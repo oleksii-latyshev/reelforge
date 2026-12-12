@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from reelforge.pipeline.keyframes import HEIGHT, WIDTH, keyframe_path, run
-from reelforge.pipeline.script import Scene, Script, write_script
+from reelforge.pipeline.script import Scene, Script, read_script, write_script
 from reelforge.providers.image import ImageError, ImageRequest
 
 
@@ -54,6 +54,19 @@ def test_every_scene_gets_a_keyframe(tmp_path: Path) -> None:
     [(requests, width, height)] = images.calls
     assert (width, height) == (WIDTH, HEIGHT) == (576, 1024)
     assert [request.seed for request in requests] == [42] * 7
+
+
+def test_a_scene_is_drawn_with_its_own_seed(tmp_path: Path) -> None:
+    write_job(tmp_path)
+    script = read_script(tmp_path)
+    script.scenes[2].seed = 44
+    write_script(script, tmp_path)
+    images = FakeImages()
+
+    run(tmp_path, images)
+
+    [(requests, _, _)] = images.calls
+    assert [request.seed for request in requests] == [42, 42, 44, 42, 42, 42]
 
 
 def test_existing_keyframes_are_kept(tmp_path: Path) -> None:
