@@ -60,23 +60,32 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 | `POST /api/jobs/{id}/retry` | Resume a failed job from the failed step |
 | `GET /api/jobs/{id}/files/{path}` | Artifacts: keyframes, audio, the final MP4 |
 
-Bodies are JSON with snake_case keys. The schemas move into code (Pydantic models) when stage 4 is
-built; until then this section is the contract, and the web client (`apps/web/src/api.ts`) and its
-dev mock (`apps/web/dev/mock-api.ts`) follow it.
+Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelforge/app.py` (and
+`JobProviders` in `reelforge/cli.py`); this section is the contract, and the web client
+(`apps/web/src/api.ts`) and its dev mock (`apps/web/dev/mock-api.ts`) follow it.
 
 | Shape | Fields |
 | --- | --- |
 | Job | `id`, `topic`, `status` (job status), `steps` (all seven, in [pipeline order](pipeline.md#steps)), `video` (path under `files/`, e.g. `assemble/final.mp4`, or `null` until `done`) |
 | Step | `name`, `status` (step status), `scenes_done`, `scenes_total` (`null` for `script` and `assemble`), `seconds` and `peak_memory_mb` (`null` until measured), `error` (`null` unless `failed`) |
 
-- `POST /api/jobs` takes `{ "topic": "…" }` (1–200 characters after trimming) and answers `201`
-  with the job; `POST /api/jobs/{id}/retry` answers `202` with the job, now `queued`.
+- `POST /api/jobs` takes `{ "topic": "…", "providers": { "voice": "kokoro" } }` and answers `201`
+  with the job. The topic is 1–200 characters after trimming. `providers` is optional and only
+  the voice is selectable: `kokoro` (default) or `elevenlabs`, which needs `ELEVENLABS_API_KEY`
+  ([keys](providers.md#keys)); fal and Replicate are not selectable. The choice is stored with the
+  job, so a retry uses the same voice.
+- `POST /api/jobs/{id}/retry` answers `202` with the job, now `queued`, or `409` if the job is not
+  `failed`.
+- `GET /api/jobs/{id}/files/{path}` serves a file inside the job's folder; a missing file or a path
+  that leads outside the folder answers `404`.
 - A step's `error` is one line for people: what happened and one way forward ("Ollama is not
   running. Start it and press Retry."). Unexpected failures get a generic line; tracebacks go to
   the API log, never to the client.
-- An error response has the status code and `{ "detail": "…" }` worded the same way.
+- An error response has the status code and `{ "detail": "…" }` worded the same way; a rejected
+  request (`422`) also gets one line, not a list.
 - The event stream sends `event: step` with a Step and `event: job` with `{ status, video }`. On
   connect it first sends every step and the job's current state, so a client that reloads or
   reconnects catches up. After a `job` event with `done` or `failed` the server ends the stream
   and the client closes it, so the browser does not reconnect.
-- Scene data (`scenes` in the job, the `scene` event) is specified with keyframe previews.
+- Scene data (`scenes` in the job, the `scene` event) and `POST /api/jobs/{id}/scenes/{n}/regenerate`
+  are specified with keyframe previews (#13) and are not built yet.
