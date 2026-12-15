@@ -12,6 +12,7 @@ reelforge/
 │       │   ├── app.py        # FastAPI app
 │       │   ├── queue/        # SQLite job queue and worker loop        (stage 4)
 │       │   ├── pipeline/     # steps: script … assemble; model manager and metrics
+│       │   ├── workflow/     # workflow.json model, node registry, scheduler, cache (stage 10)
 │       │   └── providers/
 │       │       ├── local/    # ollama, mflux, depth, kokoro, whisper, ltx
 │       │       └── cloud/    # elevenlabs, fal, replicate               (stage 7)
