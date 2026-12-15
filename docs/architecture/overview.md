@@ -18,7 +18,8 @@ apps/api — worker process ───────────────┘
    │  runs pipeline steps in order, one model loaded at a time
    ├─► local providers: Ollama, mflux, Depth Anything, Kokoro, mlx-whisper, ComfyUI, ffmpeg
    ├─► cloud providers (opt-in): ElevenLabs; fal and Replicate are fixture-tested only
-   └─► jobs/<job-id>/<step>/  artifacts on disk
+   ├─► jobs/<job-id>/<step>/  artifacts on disk
+   └─► notifications (opt-in): webhook, macOS
 ```
 
 The API and the worker are separate processes from the same Python package, so a model crash or a
@@ -33,7 +34,8 @@ there is nothing to gain from running jobs in parallel.
    loads the step's model, processes every scene, writes artifacts, unloads the model and records
    time and peak memory.
 4. The API streams step changes to the client over SSE.
-5. After assembly the job is `done` and the video is served from `jobs/<job-id>/assemble/`.
+5. After assembly the job is `done` and the video is served from `jobs/<job-id>/assemble/`. A job
+   that ends `done` or `failed` sends a [notification](#notifications) if one is configured.
 6. Regenerating a scene resets that scene's outputs in the affected steps and re-queues the job;
    resume skips everything else.
 
@@ -45,6 +47,65 @@ there is nothing to gain from running jobs in parallel.
 | Step | `pending` → `running` → `done` \| `failed` \| `skipped` |
 
 A failed step keeps its error message; restarting the job resumes from that step.
+
+## Notifications
+
+When a job ends, the worker sends one event through every channel the environment turns on
+(`reelforge/notify.py`). Like the [keys](providers.md#keys), the variables come from the worker's
+environment; `.env.example` lists them. Sending runs in the background: a slow, failing or
+unreachable channel is logged by the worker and never fails the job or holds up the next one.
+
+| Variable | Effect |
+| --- | --- |
+| `REELFORGE_WEBHOOK_URL` | POST each event as JSON to this URL |
+| `REELFORGE_WEBHOOK_SECRET` | Optional: sign the body (see below) |
+| `REELFORGE_MACOS_NOTIFY` | `1` shows a macOS notification (`osascript`); ignored on other systems |
+
+The events are `job.done` and `job.failed`. The webhook times out after 5 s and retries a
+connection error, `408`, `429` or `5xx` twice, 1 s and 2 s apart; after that the event is dropped.
+The body is one JSON object; a field is `null` when it is not known:
+
+```json
+{
+  "event": "job.done",
+  "job_id": "3f1c…",
+  "topic": "Why octopuses have three hearts",
+  "status": "done",
+  "failed_step": null,
+  "error": null,
+  "video_path": "/Users/me/reelforge/jobs/3f1c…/assemble/final.mp4",
+  "video_url": "/api/jobs/3f1c…/files/assemble/final.mp4",
+  "seconds": 312.4,
+  "peak_memory_mb": 9120
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `event`, `status` | `job.done` / `done` or `job.failed` / `failed` |
+| `failed_step`, `error` | The failed step and its one-line error; `null` for `done` |
+| `video_path` | Absolute path of the final MP4 on the worker's disk; `null` unless `done` |
+| `video_url` | The same file through the [API](#http-and-sse-api), relative to its origin |
+| `seconds` | Sum of the recorded step times, earlier runs of a retried job included |
+| `peak_memory_mb` | The highest peak of any step |
+
+With a secret, the request carries `X-Reelforge-Signature: sha256=<hex>`, the HMAC-SHA256 of the
+raw request body keyed with the secret. Verify it on the raw bytes before parsing, with a
+constant-time comparison:
+
+```python
+expected = "sha256=" + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+valid = hmac.compare_digest(expected, request.headers["X-Reelforge-Signature"])
+```
+
+**n8n.** Add a *Webhook* trigger node with method `POST`, a path such as `reelforge` and
+*Respond* set to *Immediately*, and set `REELFORGE_WEBHOOK_URL` to its production URL
+(`http://localhost:5678/webhook/reelforge` for a local n8n). The event arrives as
+`{{ $json.body }}`: an *If* node on `{{ $json.body.status }}` equals `done` routes finished videos
+to the next node (upload `video_path`, post to a chat) and failures to an alert with
+`{{ $json.body.error }}`. To check the signature in n8n, turn on the Webhook node's *Raw Body*
+option and compare the header with `crypto.createHmac('sha256', secret).update(raw).digest('hex')`
+in a *Code* node; re-serialising the parsed JSON does not reproduce the signed bytes.
 
 ## HTTP and SSE API
 

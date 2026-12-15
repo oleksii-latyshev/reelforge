@@ -14,6 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from reelforge.cli import STEP_ERRORS, JobProviders, Providers, job_providers, run_pipeline
+from reelforge.notify import notify_job
 from reelforge.pipeline.job import finished
 from reelforge.pipeline.manager import StepMetrics, read_metrics
 from reelforge.pipeline.script import read_script
@@ -74,6 +75,7 @@ def run_next(
     else:
         store.finish_job(db, job_id, "done")
         log.info("Job %s done", job_id)
+    notify_job(db, job_id, job_dir)
     return True
 
 
