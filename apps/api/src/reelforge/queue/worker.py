@@ -52,8 +52,9 @@ def run_next(db: sqlite3.Connection, jobs: Path, providers: Providers | None = N
         )
     except WorkflowError as error:
         # A cloud key was removed since the job was created, for example.
-        first = next(row for row in store.get_nodes(db, job_id) if row["type"] != "topic")
-        store.update_node(db, job_id, first["node_id"], status="failed", error=str(error))
+        rows = [row for row in store.get_nodes(db, job_id) if row["type"] != "topic"]
+        if rows:
+            store.update_node(db, job_id, rows[0]["node_id"], status="failed", error=str(error))
         store.finish_job(db, job_id, "failed")
         log.info("Job %s failed: %s", job_id, error)
         return True

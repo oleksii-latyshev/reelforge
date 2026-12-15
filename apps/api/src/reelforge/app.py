@@ -327,7 +327,11 @@ def create_app(jobs: Path) -> FastAPI:
             raise HTTPException(422, str(error)) from error
         with closing(connect()) as db:
             job_id = store.create_job(
-                db, request.topic, request.providers.model_dump_json(), request.workflow
+                # Only what the request chose: `{}` keeps the workflow's own voice.
+                db,
+                request.topic,
+                request.providers.model_dump_json(exclude_unset=True),
+                request.workflow,
             )
             job = read_job(db, job_id, reader(db, jobs, job_id))
         assert job is not None

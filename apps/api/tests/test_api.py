@@ -12,11 +12,12 @@ from fastapi.testclient import TestClient
 
 from reelforge import app as app_module
 from reelforge.app import create_app
+from reelforge.cli import JobProviders, job_workflow_for
 from reelforge.pipeline.keyframes import keyframe_path
 from reelforge.pipeline.script import Scene, Script, read_script, write_script
 from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
 from reelforge.queue import store
-from reelforge.workflow.model import template
+from reelforge.workflow.model import parse, template
 
 TOPIC = "Why octopuses have three hearts"
 # The steps of a job that runs the `explainer-reel` template.
@@ -69,9 +70,8 @@ def test_create_returns_a_queued_job_with_every_step_pending(client: TestClient)
 def test_the_default_voice_is_kokoro(client: TestClient, db: sqlite3.Connection) -> None:
     job_id = create(client)
 
-    assert db.execute("SELECT providers FROM jobs WHERE id = ?", (job_id,)).fetchone()[0] == (
-        '{"voice":"kokoro"}'
-    )
+    assert db.execute("SELECT providers FROM jobs WHERE id = ?", (job_id,)).fetchone()[0] == "{}"
+    assert template().node("voice").params["provider"] == "kokoro"
 
 
 @pytest.mark.parametrize(
@@ -703,3 +703,20 @@ def test_the_stream_sends_every_node_with_the_topic_input(
         "id": "script", "type": "script", "status": "done", "scenes_done": 0,
         "scenes_total": None, "seconds": 2.5, "peak_memory_mb": 900, "error": None,
     }  # fmt: skip
+
+
+def test_a_workflow_keeps_its_voice_when_the_request_names_none(
+    client: TestClient, db: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(KEY_VARIABLE, "test-key")
+    workflow = explainer()
+    workflow["nodes"][4]["params"] = {"provider": "elevenlabs"}
+
+    job_id = client.post("/api/jobs", json={"topic": TOPIC, "workflow": workflow}).json()["id"]
+
+    claimed = store.claim(db)
+    assert claimed is not None and claimed["id"] == job_id
+    chosen = job_workflow_for(
+        TOPIC, parse(claimed["definition"]), JobProviders.model_validate_json(claimed["providers"])
+    )
+    assert chosen.node("voice").params["provider"] == "elevenlabs"
