@@ -26,12 +26,12 @@ import httpx
 
 from reelforge.providers.cloud.jobs import Backoff, Sleep, request
 from reelforge.queue import store
+from reelforge.workflow.engine import job_workflow, video_file
 
 URL_VARIABLE = "REELFORGE_WEBHOOK_URL"
 SECRET_VARIABLE = "REELFORGE_WEBHOOK_SECRET"
 MACOS_VARIABLE = "REELFORGE_MACOS_NOTIFY"
 SIGNATURE_HEADER = "X-Reelforge-Signature"
-VIDEO = "assemble/final.mp4"
 TIMEOUT = httpx.Timeout(5.0)
 # Three tries within about ten seconds: a receiver that is down longer misses the event.
 BACKOFF = Backoff(initial=1.0, factor=2.0, maximum=4.0, attempts=3)
@@ -132,8 +132,8 @@ def job_event(db: sqlite3.Connection, job_id: str, job_dir: Path) -> JobEvent:
     failed = next((step for step in steps if step["status"] == "failed"), None)
     seconds = [step["seconds"] for step in steps if step["seconds"] is not None]
     peaks = [step["peak_memory_mb"] for step in steps if step["peak_memory_mb"] is not None]
-    video = job_dir / VIDEO
-    has_video = status == "done" and video.exists()
+    video = video_file(job_workflow(job_dir), job_dir)
+    has_video = status == "done" and video is not None and video.exists()
     return JobEvent(
         event="job.done" if status == "done" else "job.failed",
         job_id=job_id,
@@ -141,8 +141,12 @@ def job_event(db: sqlite3.Connection, job_id: str, job_dir: Path) -> JobEvent:
         status="done" if status == "done" else "failed",
         failed_step=failed["name"] if failed else None,
         error=failed["error"] if failed else None,
-        video_path=str(video.resolve()) if has_video else None,
-        video_url=f"/api/jobs/{job_id}/files/{VIDEO}" if has_video else None,
+        video_path=str(video.resolve()) if video and has_video else None,
+        video_url=(
+            f"/api/jobs/{job_id}/files/{video.relative_to(job_dir).as_posix()}"
+            if video and has_video
+            else None
+        ),
         seconds=round(sum(seconds), 1) if seconds else None,
         peak_memory_mb=max(peaks) if peaks else None,
     )

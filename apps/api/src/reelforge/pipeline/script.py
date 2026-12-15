@@ -1,4 +1,4 @@
-"""Step 1, `script`: a topic becomes `script/script.json`."""
+"""Step 1, `script`: a topic becomes `script.json` in the node's folder."""
 
 from pathlib import Path
 from typing import Literal, Self
@@ -119,21 +119,21 @@ def generate_script(topic: str, llm: LLMProvider, max_attempts: int = MAX_ATTEMP
     )
 
 
-def write_script(script: Script, job_dir: Path) -> Path:
-    """Write `script/script.json` atomically."""
-    return write_atomic(script_path(job_dir), script.model_dump_json(indent=2) + "\n")
+def write_script(script: Script, folder: Path) -> Path:
+    """Write `script.json` into the folder atomically."""
+    return write_atomic(script_path(folder), script.model_dump_json(indent=2) + "\n")
 
 
-def script_path(job_dir: Path) -> Path:
-    return job_dir / "script" / "script.json"
+def script_path(folder: Path) -> Path:
+    return folder / "script.json"
 
 
-def read_script(job_dir: Path) -> Script:
-    return Script.model_validate_json(script_path(job_dir).read_text(encoding="utf-8"))
+def read_script(folder: Path) -> Script:
+    return Script.model_validate_json(script_path(folder).read_text(encoding="utf-8"))
 
 
-def run(topic: str, job_dir: Path, llm: LLMProvider) -> Path:
-    return write_script(generate_script(topic, llm), job_dir)
+def run(topic: str, folder: Path, llm: LLMProvider) -> Path:
+    return write_script(generate_script(topic, llm), folder)
 
 
 def _summary(error: ValidationError) -> str:

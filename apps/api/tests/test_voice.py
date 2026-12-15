@@ -32,7 +32,7 @@ def test_run_writes_one_pcm_wav_per_scene(job_dir: Path) -> None:
     script = Script.model_validate_json((job_dir / "script" / "script.json").read_text())
     voice = FakeVoice()
 
-    paths = run(job_dir, voice)
+    paths = run(job_dir / "script", job_dir / "voice", voice)
 
     assert [path.name for path in paths] == [f"scene-{n:02d}.wav" for n in range(1, 7)]
     assert voice.texts == [scene.narration for scene in script.scenes]
@@ -46,7 +46,7 @@ def test_provider_error_leaves_no_partial_file(job_dir: Path) -> None:
     voice = FakeVoice(fail_on=3)
 
     with pytest.raises(RuntimeError, match="Kokoro failed"):
-        run(job_dir, voice)
+        run(job_dir / "script", job_dir / "voice", voice)
 
     assert sorted(path.name for path in (job_dir / "voice").iterdir()) == [
         "scene-01.wav",

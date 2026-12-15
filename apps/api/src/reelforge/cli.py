@@ -1,185 +1,63 @@
-"""`reelforge run "<topic>"`: every pipeline step in order, then the path of the final video.
+"""`reelforge run "<topic>"`: run a workflow (the `explainer-reel` template unless `--workflow`).
 
-`reelforge run --job-dir <dir>` resumes a job: finished steps are skipped without loading their
-model. `reelforge regenerate <dir> --scene N` redoes one scene and the final video.
+`reelforge run --job-dir <dir>` resumes a job with the workflow it ran: finished nodes are skipped
+without loading their model. `reelforge regenerate <dir> --scene N` redoes one scene and the final
+video.
 
-Each step declares its model; the model manager (`pipeline/manager.py`) loads it when the step
-starts and unloads it when the step ends, so only one model is in memory at a time. Local providers
-are imported only when their step starts, so this module imports on any platform.
+The engine (`reelforge.workflow.engine`) runs one node at a time; the model manager
+(`pipeline/manager.py`) keeps only one model in memory. Providers are imported only when their node
+runs, so this module imports on any platform.
 """
 
 import argparse
 import sys
-from collections.abc import Callable
-from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from reelforge.pipeline import assemble, depth, keyframes, motion, script, subtitles, voice
 from reelforge.pipeline.assemble import AssembleError
-from reelforge.pipeline.job import JobError, finished, regenerate_scene
+from reelforge.pipeline.job import JobError, regenerate_scene
 from reelforge.pipeline.job import topic as job_topic
-from reelforge.pipeline.manager import GB, PEAK_LIMIT, NoModel, Step, StepMetrics, run_step
 from reelforge.pipeline.script import ScriptError
 from reelforge.pipeline.subtitles import SubtitlesError
 from reelforge.providers.cloud.jobs import CloudError
-from reelforge.providers.depth import DepthProvider
-from reelforge.providers.image import ImageError, ImageProvider
-from reelforge.providers.llm import LLMError, LLMProvider
-from reelforge.providers.motion import MotionError, MotionProvider, VideoProvider
-from reelforge.providers.transcribe import TranscribeProvider
-from reelforge.providers.voice import VoiceProvider
+from reelforge.providers.image import ImageError
+from reelforge.providers.llm import LLMError
+from reelforge.providers.motion import MotionError
+from reelforge.workflow.engine import WORKFLOW_FILE, job_workflow, run_workflow
+from reelforge.workflow.model import Workflow, WorkflowError, parse, template, with_params
 
 # Errors whose message says what to do; anything else is a bug and shows its traceback.
 STEP_ERRORS = (
     AssembleError, CloudError, ImageError, JobError, LLMError, MotionError, ScriptError,
-    SubtitlesError,
+    SubtitlesError, WorkflowError,
 )  # fmt: skip
 
 
-@dataclass(frozen=True)
-class Providers:
-    """One factory per step, called when that step starts."""
-
-    llm: Callable[[], LLMProvider]
-    images: Callable[[], ImageProvider]
-    depth: Callable[[], DepthProvider]
-    voice: Callable[[], VoiceProvider]
-    transcriber: Callable[[], TranscribeProvider]
-    motion: Callable[[], MotionProvider]
-    # Opt-in, experimental: renders scenes marked `motion: video` (stage 8).
-    video: Callable[[], VideoProvider] | None = None
-
-
-def local_providers(video: bool = False) -> Providers:
-    def llm() -> LLMProvider:
-        from reelforge.providers.local.ollama import OllamaProvider
-
-        return OllamaProvider()
-
-    def images() -> ImageProvider:
-        from reelforge.providers.local.mflux import MfluxProvider
-
-        return MfluxProvider()
-
-    def depth_model() -> DepthProvider:
-        from reelforge.providers.local.depth_anything import DepthAnythingProvider
-
-        return DepthAnythingProvider()
-
-    def voice_model() -> VoiceProvider:
-        from reelforge.providers.local.kokoro import KokoroProvider
-
-        return KokoroProvider()
-
-    def transcriber() -> TranscribeProvider:
-        from reelforge.providers.local.whisper import WhisperProvider
-
-        return WhisperProvider()
-
-    def motion_renderer() -> MotionProvider:
-        from reelforge.providers.local.parallax import ParallaxProvider
-
-        return ParallaxProvider()
-
-    def video_renderer() -> VideoProvider:
-        from reelforge.providers.local.ltx_video import LtxVideoProvider
-
-        return LtxVideoProvider()
-
-    return Providers(
-        llm,
-        images,
-        depth_model,
-        voice_model,
-        transcriber,
-        motion_renderer,
-        video_renderer if video else None,
-    )
-
-
 class JobProviders(BaseModel):
-    """What a client may choose per job. Only the voice: fal and Replicate stay fixture-only."""
+    """The provider choice `POST /api/jobs` still takes: the voice, set on every voice node."""
 
     model_config = ConfigDict(extra="forbid")
 
     voice: Literal["kokoro", "elevenlabs"] = "kokoro"
 
 
-def job_providers(choice: JobProviders) -> Providers:
-    """The providers for one job: the local ones, with the voice the job chose."""
-    providers = local_providers()
-    if choice.voice == "kokoro":
-        return providers
-
-    def elevenlabs() -> VoiceProvider:
-        from reelforge.providers.cloud.elevenlabs import ElevenLabsProvider
-
-        return ElevenLabsProvider()
-
-    return replace(providers, voice=elevenlabs)
-
-
-def steps(topic: str, providers: Providers) -> list[Step[Any]]:
-    """The steps in the order of docs/architecture/pipeline.md: motion needs the voice WAVs."""
-    return [
-        Step("script", providers.llm, lambda job, llm: script.run(topic, job, llm)),
-        Step("keyframes", providers.images, keyframes.run),
-        Step("depth", providers.depth, depth.run),
-        Step("voice", providers.voice, voice.run),
-        Step("subtitles", providers.transcriber, subtitles.run),
-        motion_step(providers),
-        Step("assemble", NoModel, lambda job, _: assemble.run(job)),
-    ]
-
-
-def motion_step(providers: Providers) -> Step[Any]:
-    if providers.video is None:
-        # ffmpeg renders, no model.
-        return Step("motion", NoModel, lambda job, _: motion.run(job, providers.motion()))
-    # The video model (LTX-Video in ComfyUI) loads on the first `video` scene and unloads after.
-    return Step(
-        "motion",
-        providers.video,
-        lambda job, video: motion.run(job, providers.motion(), video=video),
-    )
-
-
-def run_pipeline(
-    topic: str,
-    job_dir: Path,
-    providers: Providers,
-    report: Callable[[str], None] = print,
-    on_step: Callable[[str, StepMetrics | None], None] = lambda name, metrics: None,
-) -> Path:
-    """Run every step that is not finished yet; a new or half-done job folder works the same.
-
-    `on_step` is called as a step that runs starts (no metrics) and finishes; finished steps are
-    skipped without a call.
-    """
-    plan = steps(topic, providers)
-    for number, step in enumerate(plan, start=1):
-        prefix = f"[{number}/{len(plan)}] {step.name}"
-        if finished(job_dir, step.name):
-            report(f"{prefix} already done")
-            continue
-        report(prefix)
-        on_step(step.name, None)
-        metrics = run_step(step, job_dir)
-        on_step(step.name, metrics)
-        report(f"{prefix} done in {metrics.seconds:.1f} s, peak {metrics.peak_bytes / GB:.1f} GB")
-        if metrics.peak_bytes > PEAK_LIMIT:
-            report(f"{prefix} went over the {PEAK_LIMIT / GB:.0f} GB peak-memory limit")
-    return assemble.final_path(job_dir)
+def job_workflow_for(
+    topic: str, workflow: Workflow | None = None, providers: JobProviders | None = None
+) -> Workflow:
+    """The workflow a job runs: the template unless given, with its topic and voice set."""
+    chosen = workflow or template()
+    if providers is not None and "voice" in providers.model_fields_set:
+        chosen = with_params(chosen, "voice", provider=providers.voice)
+    return with_params(chosen, "topic", text=topic)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="reelforge", description="Turn a topic into a video.")
     commands = parser.add_subparsers(dest="command", required=True)
-    run = commands.add_parser("run", help="run every unfinished step and write assemble/final.mp4")
+    run = commands.add_parser("run", help="run every unfinished node of a workflow")
     run.add_argument(
         "topic",
         nargs="?",
@@ -190,6 +68,11 @@ def main(argv: list[str] | None = None) -> int:
         "--job-dir",
         type=Path,
         help="folder for the job's files (default: jobs/<date-time>); an existing job resumes",
+    )
+    run.add_argument(
+        "--workflow",
+        type=Path,
+        help="a workflow.json to run (default: the job's own workflow, else explainer-reel)",
     )
     regenerate = commands.add_parser(
         "regenerate", help="redo one scene of a job from its keyframe on, then the final video"
@@ -216,10 +99,25 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "regenerate":
             deleted = regenerate_scene(job_dir, args.scene, args.prompt)
             print(f"Scene {args.scene}: deleted {len(deleted)} files")
-        topic = args.topic if args.command == "run" and args.topic else job_topic(job_dir)
-        final = run_pipeline(topic, job_dir, local_providers(video=args.video))
+        given = getattr(args, "workflow", None)
+        if given is not None:
+            workflow = parse(given.read_text(encoding="utf-8"))
+        elif (job_dir / WORKFLOW_FILE).exists():
+            workflow = job_workflow(job_dir)
+        else:
+            workflow = template()
+        topic = args.topic if args.command == "run" else None
+        has_topic = any(node.params["text"].strip() for node in workflow.of_type("topic"))
+        if topic is None and not has_topic:
+            topic = job_topic(job_dir)
+        if topic is not None:
+            workflow = with_params(workflow, "topic", text=topic)
+        # Without --video a job keeps the setting it ran with (its workflow.json).
+        if args.video:
+            workflow = with_params(workflow, "motion", video=True)
+        final = run_workflow(workflow, job_dir)
     except STEP_ERRORS as error:
         print(f"Failed: {error}", file=sys.stderr)
         return 1
-    print(f"Video: {final}")
+    print(f"Video: {final}" if final else "Done; this workflow makes no video.")
     return 0

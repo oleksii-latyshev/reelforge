@@ -17,8 +17,9 @@ section; never read the docs end to end "for context".
 
 ## Product invariants
 
-- **$0 to run.** Local providers are the default. Never add a paid API call or rely on trial
-  credits; the only live cloud provider is ElevenLabs on its free tier.
+- **$0 by default.** Every node has a local provider and it is the default; every template runs
+  for $0. A cloud provider runs only when the user picked it and set its key. Never make one a
+  default, never rely on trial credits, never call a cloud API from CI or tests.
 - **One heavy model in memory at a time.** Steps load their model, process every scene and unload;
   never load two models at once (`docs/architecture/pipeline.md`).
 - **Resumable.** A step writes outputs atomically and records time and peak memory; finished steps

@@ -1,7 +1,8 @@
 # Pipeline
 
-Seven steps turn a topic into a video. Each step runs over all scenes, then hands its outputs to the
-next through files in `jobs/<job-id>/`.
+Seven steps turn a topic into a video. Each step is a node of a [workflow](#workflows): it runs
+over all scenes, then hands its outputs to the next nodes through files in its own folder of
+`jobs/<job-id>/`. The built-in template `explainer-reel` is exactly the seven steps below.
 
 ## Steps
 
@@ -142,16 +143,93 @@ The code is `apps/api/src/reelforge/pipeline/assemble.py`.
 
 ### Running every step
 
-`reelforge run "<topic>"` (`apps/api/src/reelforge/cli.py`) runs the seven steps in the order of
-the table above in `jobs/<date-time>/` (or `--job-dir`), printing each step as it starts and its
-wall time and peak memory when it ends. The [model manager](#model-manager) loads and unloads each
-step's model; local providers are imported only by their step. A failed step prints its message
-and the command exits with status 1.
+`reelforge run "<topic>"` (`apps/api/src/reelforge/cli.py`) runs the `explainer-reel` template in
+`jobs/<date-time>/` (or `--job-dir`), printing each node as it starts and its wall time and peak
+memory when it ends. `--workflow <file>` runs another `workflow.json` instead. The
+[model manager](#model-manager) loads and unloads each node's model; providers are imported only
+when their node runs. A failed node prints its message and the command exits with status 1.
 
-`reelforge run --job-dir <dir>` without a topic resumes that job (the topic is read from
+`reelforge run --job-dir <dir>` without a topic resumes that job with the workflow it ran
+(`<dir>/workflow.json`; a folder from before workflows runs the template, its topic read from
 `script/script.json`); with a topic and an existing folder it resumes as well.
 `reelforge regenerate <dir> --scene N` redoes scene *N* and the final video. Both follow
-[Resume](#resume), and both take `--video` for scenes marked `video`.
+[Resume](#resume), and both take `--video` for scenes marked `video`; without it a job keeps the
+setting it ran with.
+
+## Workflows
+
+Code: `apps/api/src/reelforge/workflow/` (`model.py`, `nodes.py`, `engine.py`); the template is
+`workflow/templates/explainer-reel.json`.
+
+### Format
+
+`workflow.json` is validated by the Pydantic model `Workflow`:
+
+```json
+{
+  "version": 1,
+  "name": "Explainer reel",
+  "nodes": [
+    { "id": "script", "type": "script", "params": { "provider": "ollama" }, "position": { "x": 240, "y": 200 } }
+  ],
+  "edges": [{ "from": "script.script", "to": "keyframes.script" }]
+}
+```
+
+- A node's `id` is its folder in the job: lower case, digits and hyphens, unique. `params` are
+  checked against its type and stored with every default filled in. `position` is for the canvas.
+- An edge joins an output port to an input port, each written `node.port`. Both ports must have
+  the same type. Every input port has exactly one edge into it.
+- An edge may carry `max_rounds` (1–100) only if it leads back to an earlier node, closing a loop.
+  A loop without it is rejected. The model accepts loops so a later stage can run them; the
+  scheduler refuses them for now.
+- A validation error is one line naming the node, port or edge and what to change.
+
+Port types: `Topic`, `Script`, `Images`, `Depth`, `Audio`, `Words`, `Clips`, `Video`. A port's
+value is the folder of the node that writes it: `Images`, `Depth`, `Audio`, `Words` and `Clips`
+hold one `scene-NN.*` file per scene; `Topic` is `topic.txt`, `Script` is `script.json`, `Video`
+is `final.mp4`.
+
+### Nodes
+
+The registry (`nodes.py`, served by `GET /api/nodes`) declares for each node type its ports, its
+params as a Pydantic model, and the model it loads. The provider is a param, local by default;
+the choices are in [providers](providers.md#interfaces-and-implementations).
+
+| Type | Inputs | Output | Params |
+| --- | --- | --- | --- |
+| `topic` | — | `topic` Topic | `text`: the topic, set from the job |
+| `script` | `topic` Topic | `script` Script | `provider`: `ollama` |
+| `keyframes` | `script` Script | `images` Images | `provider`: `mflux`, `fal-flux`, `replicate-flux` |
+| `depth` | `script`, `images` | `depth` Depth | `provider`: `depth-anything` |
+| `voice` | `script` | `audio` Audio | `provider`: `kokoro`, `elevenlabs` |
+| `subtitles` | `script`, `audio` | `words` Words | `provider`: `whisper` |
+| `motion` | `script`, `images`, `depth`, `audio` | `clips` Clips | `provider`: `parallax`, `fal-kling`, `fal-veo`, `replicate-kling`; `video`: LTX-Video for `motion: video` scenes |
+| `assemble` | `script`, `clips`, `audio`, `words` | `video` Video | — |
+
+`topic` is the workflow's input: the job's topic is written into its `text` when the job runs, and
+the job's steps list every node but this one.
+
+### Scheduler
+
+`run_workflow` runs the nodes one at a time in topological order over the edges without
+`max_rounds`. Among the nodes that are ready, one that uses the model just scheduled comes first,
+then the one declared first; for the template this is the order of the [steps](#steps). Heavy
+nodes never run in parallel. Consecutive nodes that run with the same model share one load (the
+[model manager](#model-manager)); a node with another model, or none, unloads it first. Before the
+first node, the workflow is written to `jobs/<job-id>/workflow.json`.
+
+### Cache
+
+A node's cache key is a SHA-256 of its type, its params and the hash of each input folder (every
+finished file's name and content). A node is skipped, without loading its model, when
+`metrics.json` records it `done` under the key it has now and all its outputs exist. A per-scene
+node also keeps one key per scene, from the scene's slice of each input: its entry in
+`script.json` with the topic, character and style, and its `scene-NN.*` file of every per-scene
+input. When the node runs again it first deletes the scenes whose key changed, then the step fills
+in the missing ones. So a changed param redoes the whole node and everything after it, an edited
+scene in `script.json` redoes only that scene downstream, and an unchanged node is never redone.
+The cache covers one job folder; jobs do not share outputs.
 
 ## Memory budget
 
@@ -177,11 +255,18 @@ browser; the model manager prints a warning when a step goes over it. The larges
   peak is reset when a step starts; a loaded Ollama model's server process is added before the
   model is unloaded. On Linux (CI) the number is the process's lifetime peak resident size.
 - Only light work runs in parallel (ffmpeg renders of separate scenes); two models never do.
+- Steps that run one after another with the same `model_key` share one load: the model stays
+  loaded until a step needs another model or none, or a step fails.
 
 ## Artifact layout
 
+Every node writes to `jobs/<job-id>/<node-id>/`, so two nodes of the same type never overwrite
+each other. In the template each node's id is its step's name, which keeps the layout of jobs made
+before workflows:
+
 ```text
 jobs/<job-id>/
+├── topic/topic.txt
 ├── script/script.json
 ├── keyframes/scene-01.png …
 ├── depth/scene-01.png …
@@ -189,9 +274,12 @@ jobs/<job-id>/
 ├── voice/scene-01.wav …
 ├── subtitles/scene-01.json …
 ├── assemble/final.mp4
+├── workflow.json
 └── metrics.json
 ```
 
+`metrics.json` has one entry per node id (`"steps"`), with the [cache](#cache) fields `key` and,
+for per-scene nodes, `scene_keys`. A node that is running is recorded `running` without a key.
 `jobs/` is git-ignored. A step is `done` only when all its outputs are written. Every output is
 written to a temporary name next to it (`scene-01.tmp.png`) and renamed when complete
 (`pipeline/files.py`), so a crash never leaves a half-written file that looks finished; a kill
@@ -199,17 +287,19 @@ leaves at most a stale `.tmp` file, which the next run overwrites.
 
 ## Resume
 
-`apps/api/src/reelforge/pipeline/job.py`; `run_pipeline` in `cli.py` applies it, and the worker
-calls the same functions.
+`apps/api/src/reelforge/workflow/engine.py` ([cache](#cache)) and `pipeline/job.py`; the CLI and
+the worker call the same functions.
 
-- A step is finished when `metrics.json` records it `done` and all its outputs exist. The runner
-  skips a finished step without loading its model.
-- A step that runs again processes only the scenes whose output is missing; scenes written before
-  a crash are kept. `assemble` always renders the whole video.
-  A resumed `motion` step starts ComfyUI only if a `video` scene's clip is missing.
-- `regenerate_scene(job_dir, n, image_prompt=None)` first updates `script.json` atomically: a new
-  `image_prompt` replaces the scene's prompt and keeps its `seed`; no prompt, or the same prompt
-  after trimming, raises the scene's `seed` by 1 so the next draw is a new variant. It then deletes
-  scene *n*'s outputs from `keyframes` onwards (`keyframes`, `depth`, `voice`, `subtitles`,
-  `motion`) and the final video, and removes those steps from `metrics.json`, so they count as
-  `pending`. The next run redraws only scene *n*, then assembles; other scenes are untouched.
+- A node is finished when it is a cache hit. The runner skips a finished node without loading its
+  model.
+- A node that runs again processes only the scenes whose output is missing; scenes written before
+  a crash are kept, and so are scenes whose key did not change. `assemble` always renders the whole
+  video. A resumed `motion` node starts ComfyUI only if a `video` scene's clip is missing.
+- A job folder from before workflows (no keys in `metrics.json`) is adopted: a node recorded `done`
+  with all its outputs counts as finished and gets its keys; the `topic` node is added.
+- `regenerate_scene(job_dir, n, image_prompt=None)` first updates the first script node's
+  `script.json` atomically: a new `image_prompt` replaces the scene's prompt and keeps its `seed`;
+  no prompt, or the same prompt after trimming, raises the scene's `seed` by 1 so the next draw is
+  a new variant. It then deletes scene *n*'s file in every per-scene node after the script, and the
+  outputs of the other nodes after it (the final video), so the change shows at once. The next run
+  redraws only scene *n*, then assembles; other scenes are untouched.

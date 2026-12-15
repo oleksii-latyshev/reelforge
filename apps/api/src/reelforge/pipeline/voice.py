@@ -1,26 +1,26 @@
-"""Step 4, `voice`: each scene's narration becomes `voice/scene-NN.wav`."""
+"""Step 4, `voice`: each scene's narration becomes `scene-NN.wav` in the node's folder."""
 
 import wave
 from pathlib import Path
 
 from reelforge.pipeline.files import atomic_path
-from reelforge.pipeline.script import Script
+from reelforge.pipeline.script import Script, read_script
 from reelforge.providers.voice import Speech, VoiceProvider
 
 
-def speak_scenes(script: Script, job_dir: Path, voice: VoiceProvider) -> list[Path]:
+def speak_scenes(script_model: Script, folder: Path, voice: VoiceProvider) -> list[Path]:
     """Speak every scene that has no WAV yet, one call each."""
     paths = []
-    for number, scene in enumerate(script.scenes, start=1):
-        path = wav_path(job_dir, number)
+    for number, scene in enumerate(script_model.scenes, start=1):
+        path = wav_path(folder, number)
         if not path.exists():
             write_wav(voice.speak(scene.narration), path)
         paths.append(path)
     return paths
 
 
-def wav_path(job_dir: Path, scene: int) -> Path:
-    return job_dir / "voice" / f"scene-{scene:02d}.wav"
+def wav_path(folder: Path, scene: int) -> Path:
+    return folder / f"scene-{scene:02d}.wav"
 
 
 def write_wav(speech: Speech, path: Path) -> Path:
@@ -33,6 +33,5 @@ def write_wav(speech: Speech, path: Path) -> Path:
     return path
 
 
-def run(job_dir: Path, voice: VoiceProvider) -> list[Path]:
-    script = Script.model_validate_json((job_dir / "script" / "script.json").read_text("utf-8"))
-    return speak_scenes(script, job_dir, voice)
+def run(script: Path, folder: Path, voice: VoiceProvider) -> list[Path]:
+    return speak_scenes(read_script(script), folder, voice)

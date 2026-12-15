@@ -49,8 +49,8 @@ def test_a_done_job_reports_its_video_total_time_and_peak_memory(
     db: sqlite3.Connection, tmp_path: Path
 ) -> None:
     job_id = store.create_job(db, "Octopuses")
-    store.update_step(db, job_id, "script", status="done", seconds=10.0, peak_memory_mb=6000)
-    store.update_step(db, job_id, "keyframes", status="done", seconds=200.5, peak_memory_mb=9100)
+    store.update_node(db, job_id, "script", status="done", seconds=10.0, peak_memory_mb=6000)
+    store.update_node(db, job_id, "keyframes", status="done", seconds=200.5, peak_memory_mb=9100)
     store.finish_job(db, job_id, "done")
     video = tmp_path / job_id / "assemble/final.mp4"
     video.parent.mkdir(parents=True)
@@ -76,7 +76,7 @@ def test_a_failed_job_reports_the_failed_step_and_its_error(
     db: sqlite3.Connection, tmp_path: Path
 ) -> None:
     job_id = store.create_job(db, "Octopuses")
-    store.update_step(db, job_id, "script", status="failed", error="Ollama is not running.")
+    store.update_node(db, job_id, "script", status="failed", error="Ollama is not running.")
     store.finish_job(db, job_id, "failed")
 
     event = job_event(db, job_id, tmp_path / job_id)

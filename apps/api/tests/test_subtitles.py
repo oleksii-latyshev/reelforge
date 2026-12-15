@@ -36,7 +36,7 @@ def test_run_writes_word_timings_per_scene(job_dir: Path) -> None:
     write_voice(job_dir)
     transcriber = FakeTranscriber()
 
-    paths = run(job_dir, transcriber)
+    paths = run(job_dir / "script", job_dir / "voice", job_dir / "subtitles", transcriber)
 
     assert [path.name for path in paths] == [f"scene-{n:02d}.json" for n in range(1, 7)]
     assert [audio.name for audio in transcriber.audio] == [
@@ -52,7 +52,7 @@ def test_missing_voice_files_fail_before_transcribing(job_dir: Path) -> None:
     transcriber = FakeTranscriber()
 
     with pytest.raises(SubtitlesError, match="scene-01.wav, .*Run the voice step first"):
-        run(job_dir, transcriber)
+        run(job_dir / "script", job_dir / "voice", job_dir / "subtitles", transcriber)
 
     assert transcriber.audio == []
 
@@ -62,7 +62,7 @@ def test_provider_error_writes_nothing(job_dir: Path) -> None:
     transcriber = FakeTranscriber(fail=True)
 
     with pytest.raises(RuntimeError, match="Whisper failed"):
-        run(job_dir, transcriber)
+        run(job_dir / "script", job_dir / "voice", job_dir / "subtitles", transcriber)
 
     assert not (job_dir / "subtitles").exists()
 
