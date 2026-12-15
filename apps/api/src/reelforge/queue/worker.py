@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from reelforge.cli import STEP_ERRORS, JobProviders, job_workflow_for
+from reelforge.notify import notify_job
 from reelforge.pipeline.manager import StepMetrics, read_metrics
 from reelforge.pipeline.script import read_script, script_path
 from reelforge.queue import store
@@ -57,6 +58,7 @@ def run_next(db: sqlite3.Connection, jobs: Path, providers: Providers | None = N
             store.update_node(db, job_id, rows[0]["node_id"], status="failed", error=str(error))
         store.finish_job(db, job_id, "failed")
         log.info("Job %s failed: %s", job_id, error)
+        notify_job(db, job_id, job_dir)
         return True
     store.add_nodes(db, job_id, workflow)
     sync_nodes(db, job_id, job_dir, workflow)
@@ -95,6 +97,7 @@ def run_next(db: sqlite3.Connection, jobs: Path, providers: Providers | None = N
     else:
         store.finish_job(db, job_id, "done")
         log.info("Job %s done", job_id)
+    notify_job(db, job_id, job_dir)
     return True
 
 
