@@ -1,20 +1,27 @@
-"""The SQLite job queue: jobs and their steps, written by the API and the worker.
+"""The SQLite job queue: workflows, jobs (one run of a workflow each) and their node runs.
 
-Statuses follow docs/architecture/overview.md › Statuses. The API (#11) and the worker are separate
-processes on one database file; WAL mode lets the API read while the worker writes.
+Statuses follow docs/architecture/overview.md › Statuses. The API and the worker are separate
+processes on one database file; WAL mode lets the API read while the worker writes. A database from
+before workflows had a `steps` table; `connect` moves its rows to `node_runs` (a step's name is its
+node's id in the `explainer-reel` template).
 """
 
+import hashlib
 import sqlite3
 import uuid
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Literal
 
-# Pipeline order, as `reelforge.cli.steps` runs them (a test keeps the two in step).
-STEPS = ("script", "keyframes", "depth", "voice", "subtitles", "motion", "assemble")
-# Steps that process every scene; `script` and `assemble` have no scene count.
-SCENE_STEPS = ("keyframes", "depth", "voice", "subtitles", "motion")
+from reelforge.workflow.model import Workflow, canonical, order, template
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS workflows (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    definition TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
 CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
     topic TEXT NOT NULL,
@@ -23,10 +30,11 @@ CREATE TABLE IF NOT EXISTS jobs (
         CHECK (status IN ('queued', 'running', 'done', 'failed')),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
-CREATE TABLE IF NOT EXISTS steps (
+CREATE TABLE IF NOT EXISTS node_runs (
     job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
     position INTEGER NOT NULL,
-    name TEXT NOT NULL,
+    node_id TEXT NOT NULL,
+    type TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'running', 'done', 'failed', 'skipped')),
     scenes_done INTEGER NOT NULL DEFAULT 0,
@@ -34,7 +42,7 @@ CREATE TABLE IF NOT EXISTS steps (
     seconds REAL,
     peak_memory_mb INTEGER,
     error TEXT,
-    PRIMARY KEY (job_id, name)
+    PRIMARY KEY (job_id, node_id)
 );
 """
 
@@ -46,33 +54,78 @@ def connect(path: Path) -> sqlite3.Connection:
     db.execute("PRAGMA journal_mode = WAL")
     db.execute("PRAGMA foreign_keys = ON")
     db.executescript(SCHEMA)
-    if "providers" not in [row["name"] for row in db.execute("PRAGMA table_info(jobs)")]:
-        db.execute("ALTER TABLE jobs ADD COLUMN providers TEXT NOT NULL DEFAULT '{}'")
+    columns = [row["name"] for row in db.execute("PRAGMA table_info(jobs)")]
+    with db:
+        if "providers" not in columns:
+            db.execute("ALTER TABLE jobs ADD COLUMN providers TEXT NOT NULL DEFAULT '{}'")
+        if "workflow_id" not in columns:
+            # NULL: a job from before workflows, which runs the `explainer-reel` template.
+            db.execute("ALTER TABLE jobs ADD COLUMN workflow_id TEXT REFERENCES workflows (id)")
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'steps'").fetchone():
+            # Position 0 is the template's `topic` node, which the worker adds when it runs the job.
+            db.execute(
+                """
+                INSERT OR IGNORE INTO node_runs (job_id, position, node_id, type, status,
+                    scenes_done, scenes_total, seconds, peak_memory_mb, error)
+                SELECT job_id, position + 1, name, name, status, scenes_done, scenes_total,
+                    seconds, peak_memory_mb, error
+                FROM steps
+                """
+            )
+            db.execute("DROP TABLE steps")
     return db
 
 
-def create_job(db: sqlite3.Connection, topic: str, providers: str = "{}") -> str:
-    """Queue a job with all its steps `pending`; return its id.
+def save_workflow(db: sqlite3.Connection, workflow: Workflow) -> str:
+    """Store a workflow once; its id is a hash of its JSON, so equal workflows share a row."""
+    definition = canonical(workflow)
+    workflow_id = hashlib.sha256(definition.encode()).hexdigest()[:12]
+    with db:
+        db.execute(
+            "INSERT OR IGNORE INTO workflows (id, name, definition) VALUES (?, ?, ?)",
+            (workflow_id, workflow.name, definition),
+        )
+    return workflow_id
+
+
+def create_job(
+    db: sqlite3.Connection, topic: str, providers: str = "{}", workflow: Workflow | None = None
+) -> str:
+    """Queue a job with all its nodes `pending`; return its id.
 
     `providers` is the JSON of the job's `reelforge.cli.JobProviders`; `{}` means the defaults.
+    `workflow` defaults to the `explainer-reel` template.
     """
+    workflow = workflow or template()
+    workflow_id = save_workflow(db, workflow)
     job_id = uuid.uuid4().hex[:12]
     with db:
         db.execute(
-            "INSERT INTO jobs (id, topic, providers) VALUES (?, ?, ?)", (job_id, topic, providers)
+            "INSERT INTO jobs (id, topic, providers, workflow_id) VALUES (?, ?, ?, ?)",
+            (job_id, topic, providers, workflow_id),
         )
-        db.executemany(
-            "INSERT INTO steps (job_id, position, name) VALUES (?, ?, ?)",
-            [(job_id, position, name) for position, name in enumerate(STEPS)],
-        )
+    add_nodes(db, job_id, workflow)
     return job_id
 
 
-def claim(db: sqlite3.Connection) -> tuple[str, str, str] | None:
-    """Set the next job `running`; return its id, topic and providers JSON, or None if none waits.
+def add_nodes(db: sqlite3.Connection, job_id: str, workflow: Workflow) -> None:
+    """Give the job a `pending` row for every node it does not have yet, in scheduler order."""
+    with db:
+        db.executemany(
+            "INSERT OR IGNORE INTO node_runs (job_id, position, node_id, type) VALUES (?, ?, ?, ?)",
+            [
+                (job_id, position, node.id, node.type)
+                for position, node in enumerate(order(workflow))
+            ],
+        )
+
+
+def claim(db: sqlite3.Connection) -> sqlite3.Row | None:
+    """Set the next job `running`; return its id, topic, providers JSON and workflow definition.
 
     A job still `running` comes first: with one worker it is the job a stopped worker left
-    unfinished. Otherwise the oldest `queued` job.
+    unfinished. Otherwise the oldest `queued` job. `definition` is NULL for a job from before
+    workflows.
     """
     with db:
         row = db.execute(
@@ -81,29 +134,40 @@ def claim(db: sqlite3.Connection) -> tuple[str, str, str] | None:
                 SELECT id FROM jobs WHERE status IN ('running', 'queued')
                 ORDER BY status = 'queued', created_at, rowid LIMIT 1
             )
-            RETURNING id, topic, providers
+            RETURNING id, topic, providers, workflow_id
             """
         ).fetchone()
-    return None if row is None else (row["id"], row["topic"], row["providers"])
+    if row is None:
+        return None
+    claimed: sqlite3.Row = db.execute(
+        """
+        SELECT jobs.id, topic, providers, definition FROM jobs
+        LEFT JOIN workflows ON workflows.id = jobs.workflow_id WHERE jobs.id = ?
+        """,
+        (row["id"],),
+    ).fetchone()
+    return claimed
 
 
-def update_step(
-    db: sqlite3.Connection, job_id: str, name: str, **fields: str | int | float | None
+def update_node(
+    db: sqlite3.Connection, job_id: str, node_id: str, **fields: str | int | float | None
 ) -> None:
-    """Set columns of one step; the column names come from code, never from a request."""
+    """Set columns of one node run; the column names come from code, never from a request."""
     columns = ", ".join(f"{column} = ?" for column in fields)
     with db:
         db.execute(
-            f"UPDATE steps SET {columns} WHERE job_id = ? AND name = ?",
-            (*fields.values(), job_id, name),
+            f"UPDATE node_runs SET {columns} WHERE job_id = ? AND node_id = ?",
+            (*fields.values(), job_id, node_id),
         )
 
 
-def set_scenes_total(db: sqlite3.Connection, job_id: str, total: int) -> None:
+def set_scenes_total(
+    db: sqlite3.Connection, job_id: str, node_ids: Iterable[str], total: int
+) -> None:
     with db:
         db.executemany(
-            "UPDATE steps SET scenes_total = ? WHERE job_id = ? AND name = ?",
-            [(total, job_id, name) for name in SCENE_STEPS],
+            "UPDATE node_runs SET scenes_total = ? WHERE job_id = ? AND node_id = ?",
+            [(total, job_id, node_id) for node_id in node_ids],
         )
 
 
@@ -117,14 +181,25 @@ def get_job(db: sqlite3.Connection, job_id: str) -> sqlite3.Row | None:
     return row
 
 
-def get_steps(db: sqlite3.Connection, job_id: str) -> list[sqlite3.Row]:
+def get_nodes(db: sqlite3.Connection, job_id: str) -> list[sqlite3.Row]:
     return db.execute(
-        "SELECT * FROM steps WHERE job_id = ? ORDER BY position", (job_id,)
+        "SELECT * FROM node_runs WHERE job_id = ? ORDER BY position", (job_id,)
+    ).fetchall()
+
+
+def get_steps(db: sqlite3.Connection, job_id: str) -> list[sqlite3.Row]:
+    """The node runs a job shows as steps: every node but the topic input, named by node id."""
+    return db.execute(
+        """
+        SELECT node_id AS name, status, scenes_done, scenes_total, seconds, peak_memory_mb, error
+        FROM node_runs WHERE job_id = ? AND type != 'topic' ORDER BY position
+        """,
+        (job_id,),
     ).fetchall()
 
 
 def retry_job(db: sqlite3.Connection, job_id: str) -> bool:
-    """Queue a `failed` job again with its failed step `pending`; False if it is not failed."""
+    """Queue a `failed` job again with its failed node `pending`; False if it is not failed."""
     with db:
         changed = db.execute(
             "UPDATE jobs SET status = 'queued' WHERE id = ? AND status = 'failed'", (job_id,)
@@ -132,7 +207,7 @@ def retry_job(db: sqlite3.Connection, job_id: str) -> bool:
         if changed:
             db.execute(
                 """
-                UPDATE steps SET status = 'pending', scenes_done = 0, seconds = NULL,
+                UPDATE node_runs SET status = 'pending', scenes_done = 0, seconds = NULL,
                     peak_memory_mb = NULL, error = NULL
                 WHERE job_id = ? AND status = 'failed'
                 """,
@@ -141,25 +216,35 @@ def retry_job(db: sqlite3.Connection, job_id: str) -> bool:
     return changed == 1
 
 
-def regenerate_job(db: sqlite3.Connection, job_id: str) -> bool:
+def regenerate_job(db: sqlite3.Connection, job_id: str, node_ids: Iterable[str]) -> bool:
     """Queue a `done` or `failed` job to redraw a scene; False if it is neither.
 
-    The steps from `keyframes` on become `pending`, as `retry_job` does for a failed step; the
-    worker marks the ones the folder still shows finished.
+    The nodes in `node_ids` (those after the script) become `pending`, as `retry_job` does for a
+    failed node; the worker marks the ones the cache still shows finished.
     """
+    redone = list(node_ids)
     with db:
         changed = db.execute(
             "UPDATE jobs SET status = 'queued' WHERE id = ? AND status IN ('done', 'failed')",
             (job_id,),
         ).rowcount
         if changed:
-            redone = STEPS[STEPS.index("keyframes") :]
             db.execute(
                 f"""
-                UPDATE steps SET status = 'pending', scenes_done = 0, seconds = NULL,
+                UPDATE node_runs SET status = 'pending', scenes_done = 0, seconds = NULL,
                     peak_memory_mb = NULL, error = NULL
-                WHERE job_id = ? AND name IN ({", ".join("?" * len(redone))})
+                WHERE job_id = ? AND node_id IN ({", ".join("?" * len(redone))})
                 """,
                 (job_id, *redone),
             )
     return changed == 1
+
+
+def get_workflow(db: sqlite3.Connection, job_id: str) -> str | None:
+    """The job's workflow definition; None for a job from before workflows (the template)."""
+    row = db.execute(
+        "SELECT definition FROM jobs JOIN workflows ON workflows.id = jobs.workflow_id "
+        "WHERE jobs.id = ?",
+        (job_id,),
+    ).fetchone()
+    return None if row is None else str(row["definition"])

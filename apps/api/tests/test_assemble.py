@@ -39,7 +39,13 @@ def test_a_scene_without_words_has_no_captions() -> None:
 
 def test_missing_inputs_are_named_before_anything_runs(job_dir: Path) -> None:
     with pytest.raises(AssembleError, match="Missing motion/scene-01.mp4, voice/scene-01.wav"):
-        assemble.run(job_dir)
+        assemble.run(
+            job_dir / "script",
+            job_dir / "motion",
+            job_dir / "voice",
+            job_dir / "subtitles",
+            job_dir / "assemble",
+        )
     assert not (job_dir / "assemble").exists()
 
 

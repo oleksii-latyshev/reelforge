@@ -5,21 +5,22 @@ import json
 import shutil
 import subprocess
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 from PIL import Image
 
-from reelforge.cli import Providers, main, motion_step, run_pipeline
+from reelforge.cli import job_workflow_for, main
 from reelforge.pipeline.job import JobError, regenerate_scene
-from reelforge.pipeline.manager import NoModel
 from reelforge.pipeline.script import read_script, write_script
 from reelforge.providers.image import ImageRequest
 from reelforge.providers.motion import CameraMove
 from reelforge.providers.transcribe import Word
 from reelforge.providers.voice import Speech
+from reelforge.workflow.engine import Providers, run_workflow
+from reelforge.workflow.model import model_of, template, with_params
 
 NARRATION = (
     "Octopuses have three hearts because two of them pump blood through the gills "
@@ -154,14 +155,24 @@ def probe(path: Path) -> dict[str, Any]:
 
 
 def fakes(models: Models, kill_voice_at: int | None = None) -> Providers:
-    return Providers(
-        llm=lambda: FakeLLM(models),
-        images=lambda: FakeImages(models),
-        depth=lambda: FakeDepth(models),
-        voice=lambda: FakeVoice(models, kill_voice_at),
-        transcriber=lambda: FakeTranscriber(models),
-        motion=lambda: FakeMotion(models),
-    )
+    """Fake providers by id, for the local providers of the `explainer-reel` template."""
+    return {
+        "ollama": lambda: FakeLLM(models),
+        "mflux": lambda: FakeImages(models),
+        "depth-anything": lambda: FakeDepth(models),
+        "kokoro": lambda: FakeVoice(models, kill_voice_at),
+        "whisper": lambda: FakeTranscriber(models),
+        "parallax": lambda: FakeMotion(models),
+    }
+
+
+def run_pipeline(
+    topic: str, job_dir: Path, providers: Providers, report: Callable[[str], None] = print
+) -> Path:
+    """`reelforge run "<topic>"` with fake providers: the template with its topic set."""
+    final = run_workflow(job_workflow_for(topic), job_dir, providers, report)
+    assert final is not None
+    return final
 
 
 def test_run_pipeline_makes_a_vertical_video_with_sound(tmp_path: Path) -> None:
@@ -180,13 +191,13 @@ def test_run_pipeline_makes_a_vertical_video_with_sound(tmp_path: Path) -> None:
     assert models.loaded == set()
     started = [line for line in progress if "done" not in line]
     assert started == [
-        "[1/7] script", "[2/7] keyframes", "[3/7] depth", "[4/7] voice",
-        "[5/7] subtitles", "[6/7] motion", "[7/7] assemble",
+        "[1/8] topic", "[2/8] script", "[3/8] keyframes", "[4/8] depth", "[5/8] voice",
+        "[6/8] subtitles", "[7/8] motion", "[8/8] assemble",
     ]  # fmt: skip
     assert not list((tmp_path / "assemble").glob("*tmp*"))
     metrics = json.loads((tmp_path / "metrics.json").read_text())
     assert list(metrics["steps"]) == [
-        "script", "keyframes", "depth", "voice", "subtitles", "motion", "assemble",
+        "topic", "script", "keyframes", "depth", "voice", "subtitles", "motion", "assemble",
     ]  # fmt: skip
     assert all(step["status"] == "done" for step in metrics["steps"].values())
 
@@ -209,7 +220,8 @@ def test_a_job_killed_mid_step_resumes_from_that_step(tmp_path: Path) -> None:
     assert not list(tmp_path.rglob("*tmp*"))
     steps = json.loads((tmp_path / "metrics.json").read_text())["steps"]
     assert {name: step["status"] for name, step in steps.items()} == {
-        "script": "done", "keyframes": "done", "depth": "done", "voice": "failed",
+        "topic": "done", "script": "done", "keyframes": "done", "depth": "done",
+        "voice": "failed",
     }  # fmt: skip
     assert killed.loaded == set()
 
@@ -218,8 +230,9 @@ def test_a_job_killed_mid_step_resumes_from_that_step(tmp_path: Path) -> None:
     final = run_pipeline(TOPIC, tmp_path, fakes(resumed), progress.append)
 
     assert final.exists()
-    assert progress[:3] == [
-        "[1/7] script already done", "[2/7] keyframes already done", "[3/7] depth already done",
+    assert progress[:4] == [
+        "[1/8] topic already done", "[2/8] script already done",
+        "[3/8] keyframes already done", "[4/8] depth already done",
     ]  # fmt: skip
     # Finished steps load nothing; the voice step speaks only the scenes it had not finished.
     assert set(resumed.calls) == {"voice", "transcriber", "motion"}
@@ -247,9 +260,6 @@ def test_regenerating_a_scene_redoes_only_that_scene_and_the_video(tmp_path: Pat
         "assemble/final.mp4", "depth/scene-03.png", "keyframes/scene-03.png",
         "motion/scene-03.mp4", "subtitles/scene-03.json", "voice/scene-03.wav",
     ]  # fmt: skip
-    steps = json.loads((tmp_path / "metrics.json").read_text())["steps"]
-    assert list(steps) == ["script"]
-
     models = Models()
     run_pipeline(TOPIC, tmp_path, fakes(models))
 
@@ -263,11 +273,18 @@ def test_regenerating_a_scene_redoes_only_that_scene_and_the_video(tmp_path: Pat
         if "scene-03" not in name and "final" not in name and "script" not in name
     ]
     assert all(after[name] == before[name] for name in untouched)
-    assert [scene.seed for scene in read_script(tmp_path).scenes] == [42, 42, 43, 42, 42, 42]
+    assert [scene.seed for scene in read_script(tmp_path / "script").scenes] == [
+        42,
+        42,
+        43,
+        42,
+        42,
+        42,
+    ]
 
 
 def seeds_and_prompts(job_dir: Path) -> list[tuple[int, str]]:
-    return [(scene.seed, scene.image_prompt) for scene in read_script(job_dir).scenes]
+    return [(scene.seed, scene.image_prompt) for scene in read_script(job_dir / "script").scenes]
 
 
 def test_regenerating_with_a_new_prompt_keeps_the_seed(tmp_path: Path) -> None:
@@ -286,9 +303,9 @@ def test_regenerating_without_a_new_prompt_draws_a_new_variant(
     tmp_path: Path, prompt: str | None
 ) -> None:
     run_pipeline(TOPIC, tmp_path, fakes(Models()))
-    script = read_script(tmp_path)
+    script = read_script(tmp_path / "script")
     script.scenes[1].image_prompt = "same"
-    write_script(script, tmp_path)
+    write_script(script, tmp_path / "script")
     before = seeds_and_prompts(tmp_path)
 
     regenerate_scene(tmp_path, 2, prompt if prompt != "same" else " same ")
@@ -315,17 +332,8 @@ def test_the_cli_needs_a_topic_or_a_job_to_resume() -> None:
         main(["run"])
 
 
-def test_motion_step_loads_the_video_model_only_when_video_is_enabled() -> None:
-    models = Models()
+def test_motion_loads_the_video_model_only_when_video_is_enabled() -> None:
+    plain = template().node("motion")
+    video = with_params(template(), "motion", video=True).node("motion")
 
-    class FakeVideo(FakeMotion):
-        def unload(self) -> None:
-            pass
-
-    def video() -> FakeVideo:
-        return FakeVideo(models)
-
-    assert motion_step(fakes(models)).model is NoModel
-    providers = fakes(models)
-    with_video = Providers(**{**providers.__dict__, "video": video})
-    assert motion_step(with_video).model is video
+    assert (model_of(plain), model_of(video)) == (None, "ltx-video")
