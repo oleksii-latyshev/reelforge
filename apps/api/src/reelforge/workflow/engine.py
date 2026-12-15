@@ -172,8 +172,9 @@ def run_workflow(
 ) -> Path | None:
     """Run every node that is not finished; return the final video, if the workflow makes one.
 
-    `on_node` is called as a node that runs starts (no metrics) and ends; finished nodes are
-    skipped without a call and without loading their model.
+    `on_node` is called as a node that runs starts (no metrics) and ends. A finished node is
+    skipped without loading its model; `on_node` gets its recorded metrics once, since a node can
+    turn out finished only after an earlier node ran (a job from before workflows gains `topic`).
     """
     back = [edge for edge in workflow.edges if edge.max_rounds is not None]
     if back:
@@ -200,6 +201,8 @@ def run_workflow(
                     annotate(
                         job_dir, node.id, key=state.key, scene_keys=keys if per_scene else None
                     )
+                recorded = read_metrics(job_dir)["steps"][node.id]
+                on_node(node.id, StepMetrics("done", recorded["seconds"], recorded["peak_bytes"]))
                 report(f"{prefix} already done")
                 continue
             report(prefix)

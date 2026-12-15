@@ -54,8 +54,11 @@ def connect(path: Path) -> sqlite3.Connection:
     db.execute("PRAGMA journal_mode = WAL")
     db.execute("PRAGMA foreign_keys = ON")
     db.executescript(SCHEMA)
-    columns = [row["name"] for row in db.execute("PRAGMA table_info(jobs)")]
     with db:
+        # The API and the worker open the database at the same time: the write lock, taken before
+        # the schema is read, makes one of them migrate and the other see the result.
+        db.execute("BEGIN IMMEDIATE")
+        columns = [row["name"] for row in db.execute("PRAGMA table_info(jobs)")]
         if "providers" not in columns:
             db.execute("ALTER TABLE jobs ADD COLUMN providers TEXT NOT NULL DEFAULT '{}'")
         if "workflow_id" not in columns:

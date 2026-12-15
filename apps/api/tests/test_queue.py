@@ -1,7 +1,9 @@
 """The SQLite queue and the worker, with the fake models of `test_pipeline`."""
 
+import json
 import shutil
 import sqlite3
+from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
@@ -242,3 +244,32 @@ def test_a_database_with_steps_moves_them_to_node_runs(tmp_path: Path) -> None:
     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert "steps" not in tables
     assert store.get_workflow(db, "a") is None
+
+
+@needs_ffmpeg
+def test_a_job_folder_from_before_workflows_ends_with_every_step_done(
+    db: sqlite3.Connection, tmp_path: Path
+) -> None:
+    job_id = store.create_job(db, TOPIC)
+    assert run_next(db, tmp_path, fakes(Models()))
+    # What the folder looked like before Stage 10: no topic node, no workflow.json, no cache keys.
+    job_dir = tmp_path / job_id
+    metrics = json.loads((job_dir / "metrics.json").read_text())
+    metrics["steps"] = {
+        name: {key: step[key] for key in ("status", "seconds", "peak_bytes")}
+        for name, step in metrics["steps"].items()
+        if name != "topic"
+    }
+    (job_dir / "metrics.json").write_text(json.dumps(metrics))
+    (job_dir / "workflow.json").unlink()
+    shutil.rmtree(job_dir / "topic")
+    db.execute("UPDATE jobs SET status = 'queued' WHERE id = ?", (job_id,))
+    db.commit()
+    models = Models()
+
+    assert run_next(db, tmp_path, fakes(models))
+
+    assert models.calls == Counter()
+    assert [(row["name"], row["status"]) for row in job_steps(db, job_id)] == [
+        (name, "done") for name in STEPS
+    ]
