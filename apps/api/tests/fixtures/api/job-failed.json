@@ -1,0 +1,72 @@
+{
+  "status": "failed",
+  "video": null,
+  "id": "fc37505e181b",
+  "topic": "Why octopuses have three hearts",
+  "steps": [
+    {
+      "name": "script",
+      "status": "failed",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": 0.1,
+      "peak_memory_mb": 41,
+      "error": "Ollama is not running. Start it with `ollama serve`."
+    },
+    {
+      "name": "keyframes",
+      "status": "pending",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    },
+    {
+      "name": "depth",
+      "status": "pending",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    },
+    {
+      "name": "voice",
+      "status": "pending",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    },
+    {
+      "name": "subtitles",
+      "status": "pending",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    },
+    {
+      "name": "motion",
+      "status": "pending",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    },
+    {
+      "name": "assemble",
+      "status": "pending",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    }
+  ],
+  "scenes": []
+}

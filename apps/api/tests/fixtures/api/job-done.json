@@ -1,0 +1,115 @@
+{
+  "status": "done",
+  "video": "assemble/final.mp4",
+  "id": "49621d6cf48b",
+  "topic": "Why honey never spoils",
+  "steps": [
+    {
+      "name": "script",
+      "status": "done",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    },
+    {
+      "name": "keyframes",
+      "status": "done",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    },
+    {
+      "name": "depth",
+      "status": "done",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    },
+    {
+      "name": "voice",
+      "status": "done",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    },
+    {
+      "name": "subtitles",
+      "status": "done",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    },
+    {
+      "name": "motion",
+      "status": "done",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    },
+    {
+      "name": "assemble",
+      "status": "done",
+      "scenes_done": 0,
+      "scenes_total": null,
+      "seconds": null,
+      "peak_memory_mb": null,
+      "error": null
+    }
+  ],
+  "scenes": [
+    {
+      "number": 1,
+      "narration": "Honey is nature's perfect preservative. It\u2019s been keeping for thousands of years, just waiting to be enjoyed.",
+      "image_prompt": "the bee stands on a honeycomb, holding a drop of honey in its claw, surrounded by golden honeycomb cells",
+      "keyframe": "keyframes/scene-01.png",
+      "keyframe_version": 1797341464286
+    },
+    {
+      "number": 2,
+      "narration": "Honey\u2019s unique mix of sugars and acids creates a hostile environment for bacteria and mold.",
+      "image_prompt": "the bee hovers over a jar of honey, showing the thick golden liquid inside",
+      "keyframe": "keyframes/scene-02.png",
+      "keyframe_version": 1797341464284
+    },
+    {
+      "number": 3,
+      "narration": "Bees add enzymes and water to honey, which helps it stay stable and safe over time, even in hot climates.",
+      "image_prompt": "the bee adds a drop of water to a honeycomb, showing the honey slowly thickening",
+      "keyframe": "keyframes/scene-03.png",
+      "keyframe_version": 1797341464285
+    },
+    {
+      "number": 4,
+      "narration": "The low moisture content and high sugar concentration in honey prevent spoilage, making it safe to eat for centuries.",
+      "image_prompt": "the bee looks at a honeycomb with a magnifying glass, showing the crystallized honey inside",
+      "keyframe": "keyframes/scene-04.png",
+      "keyframe_version": 1797341464278
+    },
+    {
+      "number": 5,
+      "narration": "Honey is so stable that ancient honey found in tombs is still edible today, thanks to its natural properties.",
+      "image_prompt": "the bee stands next to an ancient jar of honey, with a label reading '2,500 years old'",
+      "keyframe": "keyframes/scene-05.png",
+      "keyframe_version": 1797341464279
+    },
+    {
+      "number": 6,
+      "narration": "That\u2019s why honey never spoils. It\u2019s nature\u2019s way of preserving sweetness for generations to come.",
+      "image_prompt": "the bee takes a spoonful of honey from a jar, smiling as it eats, with a golden glow around it",
+      "keyframe": "keyframes/scene-06.png",
+      "keyframe_version": 1797341464280
+    }
+  ]
+}

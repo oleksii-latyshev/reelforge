@@ -17,6 +17,7 @@ it where this table says and link to it from elsewhere. Paths are relative to `d
 | Question | Where |
 | --- | --- |
 | System shape, life of a job, job and step statuses, HTTP and SSE API | `architecture/overview.md` |
+| Driving Reelforge from another agent: MCP tools, running the server, client config | `architecture/overview.md#mcp-server` |
 | Pipeline steps, inputs and outputs, memory budget, model manager, artifact layout, resume | `architecture/pipeline.md` |
 | Provider interfaces, local and cloud implementations, their status, recorded fixtures | `architecture/providers.md` |
 

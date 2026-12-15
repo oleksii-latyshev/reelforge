@@ -106,6 +106,10 @@ uv run --all-packages reelforge run "Why octopuses have three hearts"
 
 It prints each step as it starts and finishes and writes `jobs/<date-time>/assemble/final.mp4`.
 
+Other agents, such as Claude Code or Claude Desktop, can make videos through the MCP server
+`reelforge-mcp`: create a job, wait for it, get the MP4
+([setup](docs/architecture/overview.md#mcp-server)).
+
 Experiment: scenes set to `"motion": "video"` in `script.json` get generated motion from LTX-Video
 with `--video`. It needs ComfyUI ([setup](docs/engineering/repository.md#comfyui-for-video-scenes-optional))
 and is slow: about 3.3 min per clip on an M1 Pro 16 GB against seconds for parallax, and details
