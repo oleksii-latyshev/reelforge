@@ -11,7 +11,7 @@ import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import closing
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -19,17 +19,26 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ValidationError, field_validator
 
-from reelforge.cli import JobProviders
+from reelforge.cli import JobProviders, job_workflow_for
 from reelforge.pipeline.job import JobError, regenerate_scene
 from reelforge.pipeline.keyframes import keyframe_path
 from reelforge.pipeline.script import Script, read_script, script_path
 from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
 from reelforge.queue import store
+from reelforge.workflow.engine import first_folder, video_file
+from reelforge.workflow.model import (
+    TEMPLATES,
+    Workflow,
+    WorkflowError,
+    parse,
+    reaches,
+    template,
+)
+from reelforge.workflow.nodes import NODE_TYPES, PROVIDERS, PortType
 
 POLL_SECONDS = 0.5
 MAX_TOPIC = 200
 MAX_IMAGE_PROMPT = 1000
-VIDEO = "assemble/final.mp4"
 
 JobStatus = Literal["queued", "running", "done", "failed"]
 StepStatus = Literal["pending", "running", "done", "failed", "skipped"]
@@ -69,9 +78,48 @@ class JobModel(JobState):
     scenes: list[SceneModel]
 
 
+class NodeModel(BaseModel):
+    """The `node` event: one node run of the job's workflow, the topic input included."""
+
+    id: str
+    type: str
+    status: StepStatus
+    scenes_done: int
+    scenes_total: int | None
+    seconds: float | None
+    peak_memory_mb: int | None
+    error: str | None
+
+
+class ProviderModel(BaseModel):
+    id: str
+    title: str
+    local: bool
+    key: str | None
+    # Local, or a cloud provider whose key is set in the API's environment.
+    available: bool
+
+
+class NodeTypeModel(BaseModel):
+    type: str
+    title: str
+    description: str
+    inputs: dict[str, PortType]
+    outputs: dict[str, PortType]
+    params: dict[str, Any]
+    providers: list[ProviderModel]
+
+
+class TemplateModel(BaseModel):
+    id: str
+    workflow: Workflow
+
+
 class JobRequest(BaseModel):
     topic: str
     providers: JobProviders = JobProviders()
+    # Default: the `explainer-reel` template.
+    workflow: Workflow | None = None
 
     @field_validator("topic")
     @classmethod
@@ -108,22 +156,29 @@ class RegenerateRequest(BaseModel):
 
 
 class SceneReader:
-    """The scenes of one job folder: script.json plus which keyframes exist.
+    """The scenes of one job folder: the script.json of its first script node plus which keyframes
+    of its first keyframes node exist.
 
     script.json is parsed again only when its modification time changes, so a stream that reads
     every half second costs one `stat` per file.
     """
 
-    def __init__(self, job_dir: Path) -> None:
+    def __init__(self, job_dir: Path, workflow: Workflow) -> None:
         self.job_dir = job_dir
+        self.script_dir = first_folder(workflow, "script", job_dir)
+        self.keyframes_dir = first_folder(workflow, "keyframes", job_dir)
+        final = video_file(workflow, job_dir)
+        self.video = final.relative_to(job_dir).as_posix() if final else None
         self.stamp: int | None = None
         self.script: Script | None = None
 
     def read(self) -> list[SceneModel]:
         try:
-            stamp = script_path(self.job_dir).stat().st_mtime_ns
+            if self.script_dir is None:
+                raise OSError("The workflow has no script node.")
+            stamp = script_path(self.script_dir).stat().st_mtime_ns
             if stamp != self.stamp:
-                self.script, self.stamp = read_script(self.job_dir), stamp
+                self.script, self.stamp = read_script(self.script_dir), stamp
         except (OSError, ValidationError):  # not written yet, or hand-edited into an invalid file
             self.script, self.stamp = None, None
         if self.script is None:
@@ -134,8 +189,10 @@ class SceneReader:
         ]
 
     def scene(self, number: int, narration: str, image_prompt: str) -> SceneModel:
-        path = keyframe_path(self.job_dir, number)
         try:
+            if self.keyframes_dir is None:
+                raise OSError("The workflow has no keyframes node.")
+            path = keyframe_path(self.keyframes_dir, number)
             version: int | None = path.stat().st_mtime_ns // 1_000_000
         except OSError:
             version = None
@@ -149,9 +206,54 @@ class SceneReader:
         )
 
 
-def state(job: sqlite3.Row) -> JobState:
+def state(job: sqlite3.Row, scenes: SceneReader) -> JobState:
     done = job["status"] == "done"
-    return JobState(status=job["status"], video=VIDEO if done else None)
+    return JobState(status=job["status"], video=scenes.video if done else None)
+
+
+def job_graph(db: sqlite3.Connection, job_id: str) -> Workflow:
+    """The workflow a job runs, as stored; a job from before workflows runs the template."""
+    definition = store.get_workflow(db, job_id)
+    return parse(definition) if definition else template()
+
+
+def reader(db: sqlite3.Connection, jobs: Path, job_id: str) -> SceneReader:
+    return SceneReader(jobs / job_id, job_graph(db, job_id))
+
+
+def read_nodes(db: sqlite3.Connection, job_id: str) -> list[NodeModel]:
+    rows = [dict(row) for row in store.get_nodes(db, job_id)]
+    return [NodeModel(id=row.pop("node_id"), **row) for row in rows]
+
+
+def node_types() -> list[NodeTypeModel]:
+    return [
+        NodeTypeModel(
+            type=name,
+            title=kind.title,
+            description=kind.description,
+            inputs=kind.inputs,
+            outputs=kind.outputs,
+            params=kind.params.model_json_schema(),
+            providers=[
+                ProviderModel(
+                    id=provider,
+                    title=PROVIDERS[provider].title,
+                    local=PROVIDERS[provider].local,
+                    key=PROVIDERS[provider].key,
+                    available=PROVIDERS[provider].local
+                    or bool(os.environ.get(PROVIDERS[provider].key or "")),
+                )
+                for provider in provider_choices(kind.params)
+            ],
+        )
+        for name, kind in NODE_TYPES.items()
+    ]
+
+
+def provider_choices(params: type[BaseModel]) -> list[str]:
+    field = params.model_fields.get("provider")
+    return list(get_args(field.annotation)) if field is not None else []
 
 
 def read_job(db: sqlite3.Connection, job_id: str, scenes: SceneReader) -> JobModel | None:
@@ -165,7 +267,7 @@ def read_job(db: sqlite3.Connection, job_id: str, scenes: SceneReader) -> JobMod
         topic=job["topic"],
         steps=steps,
         scenes=scenes.read(),
-        **state(job).model_dump(),
+        **state(job, scenes).model_dump(),
     )
 
 
@@ -201,6 +303,15 @@ def create_app(jobs: Path) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    @app.get("/api/nodes")
+    def nodes() -> list[NodeTypeModel]:
+        """The node registry: ports, params as JSON Schema and providers of every node type."""
+        return node_types()
+
+    @app.get("/api/workflows/templates")
+    def templates() -> list[TemplateModel]:
+        return [TemplateModel(id=name, workflow=template(name)) for name in TEMPLATES]
+
     @app.post("/api/jobs", status_code=201)
     def create_job(request: JobRequest) -> JobModel:
         if request.providers.voice == "elevenlabs" and not os.environ.get(KEY_VARIABLE):
@@ -209,16 +320,27 @@ def create_app(jobs: Path) -> FastAPI:
                 f"{KEY_VARIABLE} is not set, so the ElevenLabs voice is unavailable. "
                 "Set the key or choose the kokoro voice.",
             )
+        try:
+            # Validates the voice choice against the workflow, as the worker will apply it.
+            job_workflow_for(request.topic, request.workflow, request.providers)
+        except WorkflowError as error:
+            raise HTTPException(422, str(error)) from error
         with closing(connect()) as db:
-            job_id = store.create_job(db, request.topic, request.providers.model_dump_json())
-            job = read_job(db, job_id, SceneReader(jobs / job_id))
+            job_id = store.create_job(
+                # Only what the request chose: `{}` keeps the workflow's own voice.
+                db,
+                request.topic,
+                request.providers.model_dump_json(exclude_unset=True),
+                request.workflow,
+            )
+            job = read_job(db, job_id, reader(db, jobs, job_id))
         assert job is not None
         return job
 
     @app.get("/api/jobs/{job_id}")
     def get_job(job_id: Existing) -> JobModel:
         with closing(connect()) as db:
-            job = read_job(db, job_id, SceneReader(jobs / job_id))
+            job = read_job(db, job_id, reader(db, jobs, job_id))
         assert job is not None
         return job
 
@@ -227,7 +349,7 @@ def create_app(jobs: Path) -> FastAPI:
         with closing(connect()) as db:
             if not store.retry_job(db, job_id):
                 raise HTTPException(409, "Only a failed job can be retried.")
-            job = read_job(db, job_id, SceneReader(jobs / job_id))
+            job = read_job(db, job_id, reader(db, jobs, job_id))
         assert job is not None
         return job
 
@@ -243,7 +365,8 @@ def create_app(jobs: Path) -> FastAPI:
                 raise HTTPException(
                     409, "The video is still being made. Wait until it finishes, then try again."
                 )
-            scenes = SceneReader(jobs / job_id).read()
+            workflow = job_graph(db, job_id)
+            scenes = SceneReader(jobs / job_id, workflow).read()
             if not scenes:
                 raise HTTPException(
                     409,
@@ -258,9 +381,15 @@ def create_app(jobs: Path) -> FastAPI:
                 regenerate_scene(jobs / job_id, number, prompt)
             except JobError as error:  # the script went away since it was read
                 raise HTTPException(409, str(error)) from error
-            if not store.regenerate_job(db, job_id):
+            script = workflow.of_type("script")[0].id
+            after = [
+                node.id
+                for node in workflow.nodes
+                if node.id != script and reaches(workflow, script, node.id)
+            ]
+            if not store.regenerate_job(db, job_id, after):
                 raise HTTPException(409, "The video is still being made. Wait until it finishes.")
-            result = read_job(db, job_id, SceneReader(jobs / job_id))
+            result = read_job(db, job_id, reader(db, jobs, job_id))
         assert result is not None
         return result
 
@@ -285,10 +414,11 @@ def create_app(jobs: Path) -> FastAPI:
         cancels the generator, which ends the polling.
         """
         sent: dict[str, StepModel] = {}
+        sent_nodes: dict[str, NodeModel] = {}
         sent_scenes: dict[int, SceneModel] = {}
         last: JobState | None = None
-        scenes = SceneReader(jobs / job_id)
         with closing(connect()) as db:
+            scenes = reader(db, jobs, job_id)
             while True:
                 job = read_job(db, job_id, scenes)
                 if job is None:  # the database was replaced under the stream
@@ -297,6 +427,10 @@ def create_app(jobs: Path) -> FastAPI:
                     if sent.get(step.name) != step:
                         sent[step.name] = step
                         yield ServerSentEvent(data=step, event="step")
+                for node in read_nodes(db, job_id):
+                    if sent_nodes.get(node.id) != node:
+                        sent_nodes[node.id] = node
+                        yield ServerSentEvent(data=node, event="node")
                 for scene in job.scenes:
                     if sent_scenes.get(scene.number) != scene:
                         sent_scenes[scene.number] = scene

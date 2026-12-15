@@ -106,8 +106,8 @@ def test_provider_error_fails_at_once() -> None:
 
 
 def test_run_writes_script_json(tmp_path: Path) -> None:
-    path = run("topic", tmp_path, FakeLLM(draft(scenes=8, words_per_scene=12)))
+    path = run("topic", tmp_path / "node", FakeLLM(draft(scenes=8, words_per_scene=12)))
 
-    assert path == tmp_path / "script" / "script.json"
+    assert path == tmp_path / "node" / "script.json"
     assert Script.model_validate_json(path.read_text()).scenes[7].narration
     assert list(path.parent.iterdir()) == [path]

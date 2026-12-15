@@ -1,23 +1,24 @@
-"""Step `depth`: each scene's keyframe gets a depth map, `depth/scene-NN.png`."""
+"""Step `depth`: each scene's keyframe gets a depth map, `scene-NN.png` in the node's folder."""
 
 from pathlib import Path
 
 from reelforge.pipeline.files import write_atomic
-from reelforge.pipeline.script import Script
+from reelforge.pipeline.keyframes import keyframe_path
+from reelforge.pipeline.script import read_script
 from reelforge.providers.depth import DepthProvider
 
 
-def depth_path(job_dir: Path, number: int) -> Path:
-    return job_dir / "depth" / f"scene-{number:02d}.png"
+def depth_path(folder: Path, number: int) -> Path:
+    return folder / f"scene-{number:02d}.png"
 
 
-def run(job_dir: Path, depth: DepthProvider) -> list[Path]:
+def run(script: Path, keyframes: Path, folder: Path, depth: DepthProvider) -> list[Path]:
     """Estimate the depth of every scene that has no map yet."""
-    script = Script.model_validate_json((job_dir / "script" / "script.json").read_text("utf-8"))
+    script_model = read_script(script)
     paths = []
-    for number in range(1, len(script.scenes) + 1):
-        keyframe = job_dir / "keyframes" / f"scene-{number:02d}.png"
-        path = depth_path(job_dir, number)
+    for number in range(1, len(script_model.scenes) + 1):
+        keyframe = keyframe_path(keyframes, number)
+        path = depth_path(folder, number)
         if not path.exists():
             write_atomic(path, depth.estimate(keyframe.read_bytes()))
         paths.append(path)

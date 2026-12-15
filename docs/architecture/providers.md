@@ -1,7 +1,8 @@
 # Providers
 
 Each pipeline step talks to one interface; implementations are local (default) or cloud (opt-in per
-job). Switching a provider never changes the step's inputs or outputs.
+node). The provider is a node's `provider` param ([nodes](pipeline.md#nodes)); switching it never
+changes the node's inputs or outputs.
 
 ## Interfaces and implementations
 
@@ -15,6 +16,11 @@ job). Switching a provider never changes the step's inputs or outputs.
 | `subtitles` | `TranscribeProvider` | mlx-whisper | — | — |
 
 `assemble` is plain ffmpeg and has no interface.
+
+A node's `provider` param names one by id (`reelforge/workflow/nodes.py`, `PROVIDERS`): `ollama`;
+`mflux`, `fal-flux`, `replicate-flux`; `depth-anything`; `parallax`, `fal-kling`, `fal-veo`,
+`replicate-kling` (and `ltx-video`, loaded when the motion node's `video` param is on); `kokoro`,
+`elevenlabs`; `whisper`.
 
 ## Provider status
 
@@ -82,6 +88,10 @@ Text to speech is one synchronous request that returns the audio, so it uses onl
   (an invalid key, a request missing a field); the fixture says so in `_source`.
 
 ## Keys
+
+A cloud provider is runnable only while its key is set: a workflow that names one without its key
+fails [validation](pipeline.md#format) with one line naming the variable. fal and Replicate stay
+"Ready to connect" until they really run.
 
 Cloud keys come from environment variables (`ELEVENLABS_API_KEY`, `FAL_KEY`,
 `REPLICATE_API_TOKEN`) loaded from a git-ignored `.env`; `.env.example` lists the names with empty

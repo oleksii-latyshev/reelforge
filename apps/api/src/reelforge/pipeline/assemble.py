@@ -1,4 +1,4 @@
-"""Step 7, `assemble`: clips, voice-over and captions become `assemble/final.mp4`.
+"""Step 7, `assemble`: clips, voice-over and captions become `final.mp4` in the node's folder.
 
 ffmpeg joins the scenes with its `concat` filter, which pads each scene's audio with silence to
 the length of its clip. Captions are drawn with Pillow, one transparent PNG per group of words,
@@ -17,8 +17,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from reelforge.pipeline.files import atomic_path
-from reelforge.pipeline.script import Script
-from reelforge.pipeline.subtitles import Subtitles
+from reelforge.pipeline.motion import motion_path
+from reelforge.pipeline.script import read_script
+from reelforge.pipeline.subtitles import Subtitles, subtitles_path
+from reelforge.pipeline.voice import wav_path
 from reelforge.providers.transcribe import Word
 
 WIDTH = 1080
@@ -51,16 +53,15 @@ class Caption:
     end: float
 
 
-def final_path(job_dir: Path) -> Path:
-    return job_dir / "assemble" / "final.mp4"
+def final_path(folder: Path) -> Path:
+    return folder / "final.mp4"
 
 
-def scene_files(job_dir: Path, number: int) -> tuple[Path, Path, Path]:
-    name = f"scene-{number:02d}"
+def scene_files(clips: Path, voice: Path, subtitles: Path, number: int) -> tuple[Path, Path, Path]:
     return (
-        job_dir / "motion" / f"{name}.mp4",
-        job_dir / "voice" / f"{name}.wav",
-        job_dir / "subtitles" / f"{name}.json",
+        motion_path(clips, number),
+        wav_path(voice, number),
+        subtitles_path(subtitles, number),
     )
 
 
@@ -204,14 +205,22 @@ def build_command(
     ]  # fmt: skip
 
 
-def run(job_dir: Path, ffmpeg: str = "ffmpeg", ffprobe: str = "ffprobe") -> Path:
+def run(
+    script: Path,
+    clips: Path,
+    voice: Path,
+    subtitles: Path,
+    folder: Path,
+    ffmpeg: str = "ffmpeg",
+    ffprobe: str = "ffprobe",
+) -> Path:
     """Join every scene's clip and voice-over, burn in the captions, write `final.mp4`."""
-    script = Script.model_validate_json((job_dir / "script" / "script.json").read_text("utf-8"))
-    files = [scene_files(job_dir, n) for n in range(1, len(script.scenes) + 1)]
+    count = len(read_script(script).scenes)
+    files = [scene_files(clips, voice, subtitles, n) for n in range(1, count + 1)]
     missing = [f"{path.parent.name}/{path.name}" for f in files for path in f if not path.exists()]
     if missing:
         raise AssembleError(
-            f"Missing {', '.join(missing)}. Run the motion, voice and subtitles steps first."
+            f"Missing {', '.join(missing)}. Run the motion, voice and subtitles nodes first."
         )
     captions: list[Caption] = []
     offset = 0.0
@@ -222,17 +231,20 @@ def run(job_dir: Path, ffmpeg: str = "ffmpeg", ffprobe: str = "ffprobe") -> Path
         captions += scene_captions(words, offset, length)
         offset += length
 
-    output = final_path(job_dir)
+    output = final_path(folder)
     font = load_font(FONT_SIZE)
-    with atomic_path(output) as temporary, tempfile.TemporaryDirectory(dir=output.parent) as folder:
+    with (
+        atomic_path(output) as temporary,
+        tempfile.TemporaryDirectory(dir=output.parent) as scratch,
+    ):
         overlays = []
         for n, caption in enumerate(captions, start=1):
-            png = Path(folder) / f"caption-{n:03d}.png"
+            png = Path(scratch) / f"caption-{n:03d}.png"
             width, height = draw_caption(caption.text, font, png)
             overlays.append(
                 (png, (WIDTH - width) // 2, round(HEIGHT * CAPTION_Y - height / 2), caption)
             )
-        clips = [clip for clip, _, _ in files]
+        clip_files = [clip for clip, _, _ in files]
         wavs = [wav for _, wav, _ in files]
-        run_tool(build_command(clips, wavs, overlays, temporary, ffmpeg), ffmpeg)
+        run_tool(build_command(clip_files, wavs, overlays, temporary, ffmpeg), ffmpeg)
     return output
