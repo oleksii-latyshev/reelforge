@@ -18,7 +18,7 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, cast
 
 from reelforge.pipeline.files import write_atomic
 
@@ -45,6 +45,27 @@ class Step[M: Model]:
     name: str
     model: Callable[[], M]
     run: Callable[[Path, M], object]
+    # Steps with the same key run one after another share one load (`Loaded`); None never shares.
+    model_key: str | None = None
+
+
+class Loaded:
+    """The one model in memory, kept while the steps that run next need the same one."""
+
+    def __init__(self) -> None:
+        self.key: str | None = None
+        self.model: Model | None = None
+
+    def get[M: Model](self, key: str, load: Callable[[], M]) -> M:
+        if self.key != key or self.model is None:
+            self.release()
+            self.model, self.key = load(), key
+        return cast(M, self.model)
+
+    def release(self) -> None:
+        model, self.model, self.key = self.model, None, None
+        if model is not None:
+            model.unload()
 
 
 @dataclass(frozen=True)
@@ -54,11 +75,19 @@ class StepMetrics:
     peak_bytes: int
 
 
-def run_step(step: Step[Any], job_dir: Path) -> StepMetrics:
-    """Load the step's model, run the step, record its metrics and unload, also on failure."""
+def run_step(step: Step[Any], job_dir: Path, loaded: Loaded | None = None) -> StepMetrics:
+    """Load the step's model, run the step, record its metrics and unload, also on failure.
+
+    With `loaded` and a `model_key`, a model already loaded under that key is reused and the model
+    stays loaded after a step that succeeds; the caller releases it.
+    """
+    key = step.model_key
+    shared = loaded if loaded is not None and key is not None else None
+    if loaded is not None and shared is None:
+        loaded.release()
     reset_peak()
     started = time.monotonic()
-    model = step.model()
+    model = shared.get(key, step.model) if shared is not None and key is not None else step.model()
     status: Literal["done", "failed"] = "failed"
     try:
         step.run(job_dir, model)
@@ -69,29 +98,24 @@ def run_step(step: Step[Any], job_dir: Path) -> StepMetrics:
             metrics = StepMetrics(status, round(time.monotonic() - started, 1), peak())
             record(job_dir, step.name, metrics)
         finally:
-            model.unload()
+            if shared is None:
+                model.unload()
+            elif status == "failed":
+                shared.release()
     return metrics
 
 
 def record(job_dir: Path, name: str, metrics: StepMetrics) -> None:
-    """Add a step to `metrics.json` atomically."""
+    """Add a step to `metrics.json` atomically, keeping the cache fields the engine wrote."""
+    annotate(job_dir, name, **asdict(metrics))
+
+
+def annotate(job_dir: Path, name: str, **fields: object) -> None:
+    """Set fields of a step in `metrics.json` atomically; a field set to None is removed."""
     data = read_metrics(job_dir)
-    data["steps"][name] = asdict(metrics)
+    entry = {**data["steps"].get(name, {}), **fields}
+    data["steps"][name] = {key: value for key, value in entry.items() if value is not None}
     write_atomic(job_dir / "metrics.json", json.dumps(data, indent=2) + "\n")
-
-
-def forget(job_dir: Path, names: list[str]) -> None:
-    """Drop steps from `metrics.json`, so they count as pending again."""
-    data = read_metrics(job_dir)
-    for name in names:
-        data["steps"].pop(name, None)
-    write_atomic(job_dir / "metrics.json", json.dumps(data, indent=2) + "\n")
-
-
-def status(job_dir: Path, name: str) -> str:
-    """The step's recorded status: `done`, `failed`, or `pending` when it has no record."""
-    step: dict[str, Any] = read_metrics(job_dir)["steps"].get(name, {})
-    return str(step.get("status", "pending"))
 
 
 def read_metrics(job_dir: Path) -> dict[str, Any]:

@@ -76,3 +76,59 @@ LTX-Video through ComfyUI for scenes the script marks as `motion: video`.
 - README with the architecture diagram, one-command start, benchmark table and provider status.
 - An article: a generative video pipeline in 16 GB for $0 — what fit, what did not, and how the
   same pipeline switches to Kling or Veo through fal.
+
+## Stage 10 — Graph engine
+
+The fixed list of seven steps becomes a workflow: nodes with typed ports, edges and parameters in
+`workflow.json`. The template "Explainer reel" is today's seven steps, so `reelforge run` and
+existing jobs behave as before.
+
+- A node registry: each node type declares its input and output types, its model or provider and
+  its parameters; `GET /api/nodes` serves them with JSON Schema.
+- A model-aware scheduler: topological order, heavy nodes strictly one at a time, consecutive
+  nodes on the same model share one load.
+- A cache keyed by node type, parameters and input hashes; it generalises resume and scene
+  regeneration.
+- The provider is a node parameter. A cloud provider runs only when its key is set
+  ([vision](vision.md#principles)).
+- **Done when:** the "Explainer reel" template produces the same video as stage 2, a changed
+  parameter reruns only the nodes downstream of it, and a workflow with an untyped edge or an
+  unbounded loop is rejected before it runs.
+
+## Stage 11 — Workflow editor
+
+The web app shows the workflow as a canvas (`@xyflow/react`): add a node from the library, connect
+compatible ports, edit parameters in an inspector built from the node's schema. Before a run the
+editor shows the workflow's peak memory (the heaviest node) and warns above the limit.
+
+- **Done when:** a workflow is built and run from the canvas without touching JSON, and an
+  incompatible edge cannot be drawn.
+
+## Stage 12 — Agents
+
+An Agent node (role, instructions, Ollama model, answer schema), a Critic → Writer loop with a
+required round limit, and a review gate that pauses a run until the user approves the script.
+
+- **Done when:** the "Explainer with critic" template runs end to end, the loop stops at its
+  limit, and a paused run resumes after approval.
+
+## Stage 13 — Runs
+
+The run view is the same graph with live node status and a This Mac panel (memory, loaded model,
+log). Run again from a chosen node or one scene; templates; a batch of topics queued for the
+night.
+
+- **Done when:** a run restarted from a node skips everything upstream through the cache, and a
+  batch of three topics finishes unattended.
+
+## Stage 14 — Integrations
+
+Other tools and agents drive Reelforge from outside. Version 1 uses only the job API, so it ships
+alongside stage 10.
+
+- An MCP server (stdio) over the HTTP API: create, follow, retry and regenerate jobs, return the
+  video. Workflow tools follow stage 10.
+- Notifications when a job ends: a signed webhook (also the bridge into n8n) and a macOS
+  notification; later a Notify node in the graph.
+- **Done when:** an MCP client creates a job and receives the video path, and a webhook receiver
+  gets the signed payload when the job ends.

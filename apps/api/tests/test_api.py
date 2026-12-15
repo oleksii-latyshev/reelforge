@@ -3,20 +3,25 @@
 import json
 import os
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from reelforge import app as app_module
 from reelforge.app import create_app
+from reelforge.cli import JobProviders, job_workflow_for
 from reelforge.pipeline.keyframes import keyframe_path
 from reelforge.pipeline.script import Scene, Script, read_script, write_script
 from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
 from reelforge.queue import store
+from reelforge.workflow.model import parse, template
 
 TOPIC = "Why octopuses have three hearts"
+# The steps of a job that runs the `explainer-reel` template.
+STEPS = ("script", "keyframes", "depth", "voice", "subtitles", "motion", "assemble")
 
 
 @pytest.fixture
@@ -50,7 +55,7 @@ def test_create_returns_a_queued_job_with_every_step_pending(client: TestClient)
     assert response.status_code == 201
     job = response.json()
     assert (job["topic"], job["status"], job["video"]) == (TOPIC, "queued", None)
-    assert [step["name"] for step in job["steps"]] == list(store.STEPS)
+    assert [step["name"] for step in job["steps"]] == list(STEPS)
     assert job["steps"][0] == {
         "name": "script",
         "status": "pending",
@@ -65,9 +70,8 @@ def test_create_returns_a_queued_job_with_every_step_pending(client: TestClient)
 def test_the_default_voice_is_kokoro(client: TestClient, db: sqlite3.Connection) -> None:
     job_id = create(client)
 
-    assert db.execute("SELECT providers FROM jobs WHERE id = ?", (job_id,)).fetchone()[0] == (
-        '{"voice":"kokoro"}'
-    )
+    assert db.execute("SELECT providers FROM jobs WHERE id = ?", (job_id,)).fetchone()[0] == "{}"
+    assert template().node("voice").params["provider"] == "kokoro"
 
 
 @pytest.mark.parametrize(
@@ -130,8 +134,8 @@ def test_elevenlabs_with_its_key_is_stored_for_the_worker(
 
 def test_get_returns_the_job_or_404(client: TestClient, db: sqlite3.Connection) -> None:
     job_id = create(client)
-    store.update_step(db, job_id, "script", status="done", seconds=1.5, peak_memory_mb=300)
-    store.set_scenes_total(db, job_id, 6)
+    store.update_node(db, job_id, "script", status="done", seconds=1.5, peak_memory_mb=300)
+    store.set_scenes_total(db, job_id, STEPS[1:6], 6)
 
     job = client.get(f"/api/jobs/{job_id}").json()
 
@@ -170,8 +174,8 @@ def test_retry_queues_a_failed_job_with_its_failed_step_pending(
     client: TestClient, db: sqlite3.Connection
 ) -> None:
     job_id = create(client)
-    store.update_step(db, job_id, "script", status="done")
-    store.update_step(db, job_id, "keyframes", status="failed", error="Broken.", seconds=3.0)
+    store.update_node(db, job_id, "script", status="done")
+    store.update_node(db, job_id, "keyframes", status="failed", error="Broken.", seconds=3.0)
     store.finish_job(db, job_id, "failed")
 
     response = client.post(f"/api/jobs/{job_id}/retry")
@@ -220,11 +224,11 @@ def write_job_script(jobs: Path, job_id: str, scenes: int = 6) -> None:
             for n in range(1, scenes + 1)
         ],
     )
-    write_script(script, jobs / job_id)
+    write_script(script, jobs / job_id / "script")
 
 
 def draw_keyframe(jobs: Path, job_id: str, number: int, content: bytes = b"png") -> None:
-    path = keyframe_path(jobs / job_id, number)
+    path = keyframe_path(jobs / job_id / "keyframes", number)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(content)
 
@@ -271,7 +275,7 @@ def test_the_keyframe_version_changes_when_the_file_is_rewritten(
     write_job_script(jobs, job_id)
     draw_keyframe(jobs, job_id, 1)
     before = client.get(f"/api/jobs/{job_id}").json()["scenes"][0]["keyframe_version"]
-    path = keyframe_path(jobs / job_id, 1)
+    path = keyframe_path(jobs / job_id / "keyframes", 1)
     os.utime(path, ns=(10**18, 10**18 + 5 * 10**6))
 
     after = client.get(f"/api/jobs/{job_id}").json()["scenes"][0]["keyframe_version"]
@@ -280,8 +284,8 @@ def test_the_keyframe_version_changes_when_the_file_is_rewritten(
 
 
 def finish(db: sqlite3.Connection, job_id: str, status: str = "done") -> None:
-    for name in store.STEPS:
-        store.update_step(db, job_id, name, status="done", scenes_done=6, seconds=2.0)
+    for name in STEPS:
+        store.update_node(db, job_id, name, status="done", scenes_done=6, seconds=2.0)
     db.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job_id))
     db.commit()
 
@@ -302,7 +306,7 @@ def test_regenerating_a_scene_queues_the_job_and_resets_the_steps_after_the_scri
     assert (job["status"], job["video"]) == ("queued", None)
     assert [(step["name"], step["status"]) for step in job["steps"]] == [
         ("script", "done"),
-        *[(name, "pending") for name in store.STEPS[1:]],
+        *[(name, "pending") for name in STEPS[1:]],
     ]
     assert job["steps"][1] | {"scenes_total": None} == {
         "name": "keyframes",
@@ -314,7 +318,7 @@ def test_regenerating_a_scene_queues_the_job_and_resets_the_steps_after_the_scri
         "error": None,
     }
     assert job["scenes"][2]["image_prompt"] == "a lit reef"
-    scene = read_script(jobs / job_id).scenes[2]
+    scene = read_script(jobs / job_id / "script").scenes[2]
     assert (scene.image_prompt, scene.seed) == ("a lit reef", 42)
 
 
@@ -330,9 +334,16 @@ def test_regenerating_without_a_body_draws_a_new_variant_of_a_failed_job(
     response = client.post(f"/api/jobs/{job_id}/scenes/2/regenerate")
 
     assert response.status_code == 202
-    assert [scene.seed for scene in read_script(jobs / job_id).scenes] == [42, 43, 42, 42, 42, 42]
-    assert keyframe_path(jobs / job_id, 1).exists()
-    assert not keyframe_path(jobs / job_id, 2).exists()
+    assert [scene.seed for scene in read_script(jobs / job_id / "script").scenes] == [
+        42,
+        43,
+        42,
+        42,
+        42,
+        42,
+    ]
+    assert keyframe_path(jobs / job_id / "keyframes", 1).exists()
+    assert not keyframe_path(jobs / job_id / "keyframes", 2).exists()
     assert [s["keyframe"] for s in response.json()["scenes"][:2]] == [
         "keyframes/scene-01.png",
         None,
@@ -354,7 +365,7 @@ def test_a_job_that_is_not_finished_cannot_regenerate_a_scene(
     assert response.json() == {
         "detail": "The video is still being made. Wait until it finishes, then try again."
     }
-    assert [scene.seed for scene in read_script(jobs / job_id).scenes] == [42] * 6
+    assert [scene.seed for scene in read_script(jobs / job_id / "script").scenes] == [42] * 6
 
 
 def test_a_job_without_a_script_cannot_regenerate_a_scene(
@@ -400,7 +411,7 @@ def test_a_bad_image_prompt_is_422_with_one_line(
     assert response.status_code == 422
     assert isinstance(response.json()["detail"], str)
     assert "\n" not in response.json()["detail"]
-    assert [scene.seed for scene in read_script(jobs / job_id).scenes] == [42] * 6
+    assert [scene.seed for scene in read_script(jobs / job_id / "script").scenes] == [42] * 6
 
 
 def test_a_prompt_of_1000_characters_is_accepted(
@@ -467,8 +478,10 @@ def test_files_of_an_unknown_job_are_404(client: TestClient, jobs: Path) -> None
     assert client.get("/api/jobs/nope/files/secret.txt").status_code == 404
 
 
-def read_events(client: TestClient, job_id: str) -> Iterator[tuple[str, dict[str, object]]]:
-    """The (event, data) pairs of the stream, as they arrive."""
+def read_events(
+    client: TestClient, job_id: str, nodes: bool = False
+) -> Iterator[tuple[str, dict[str, object]]]:
+    """The (event, data) pairs of the stream, as they arrive; `node` events only with `nodes`."""
     with client.stream("GET", f"/api/jobs/{job_id}/events") as response:
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/event-stream")
@@ -476,7 +489,7 @@ def read_events(client: TestClient, job_id: str) -> Iterator[tuple[str, dict[str
         for line in response.iter_lines():
             if line.startswith("event:"):
                 name = line.removeprefix("event:").strip()
-            elif line.startswith("data:"):
+            elif line.startswith("data:") and (nodes or name != "node"):
                 yield name, json.loads(line.removeprefix("data:"))
 
 
@@ -484,14 +497,14 @@ def test_the_stream_of_a_finished_job_sends_everything_then_ends(
     client: TestClient, db: sqlite3.Connection
 ) -> None:
     job_id = create(client)
-    for name in store.STEPS:
-        store.update_step(db, job_id, name, status="done")
+    for name in STEPS:
+        store.update_node(db, job_id, name, status="done")
     store.finish_job(db, job_id, "done")
 
     received = list(read_events(client, job_id))
 
     assert [name for name, _ in received] == ["step"] * 7 + ["job"]
-    assert [data["name"] for name, data in received[:7]] == list(store.STEPS)
+    assert [data["name"] for name, data in received[:7]] == list(STEPS)
     assert received[7][1] == {"status": "done", "video": "assemble/final.mp4"}
 
 
@@ -499,7 +512,7 @@ def test_the_stream_of_a_failed_job_carries_the_error(
     client: TestClient, db: sqlite3.Connection
 ) -> None:
     job_id = create(client)
-    store.update_step(db, job_id, "script", status="failed", error="Ollama is not running.")
+    store.update_node(db, job_id, "script", status="failed", error="Ollama is not running.")
     store.finish_job(db, job_id, "failed")
 
     received = list(read_events(client, job_id))
@@ -519,9 +532,9 @@ def test_the_stream_follows_changes_made_while_it_is_open(
         if len(received) == 8:  # the 7 steps and the job, as the stream starts
             db.execute("UPDATE jobs SET status = 'running' WHERE id = ?", (job_id,))
             db.commit()
-            store.update_step(db, job_id, "script", status="running")
+            store.update_node(db, job_id, "script", status="running")
         elif len(received) == 10:  # the script step, then the job going to running
-            store.update_step(db, job_id, "script", status="failed", error="Boom.")
+            store.update_node(db, job_id, "script", status="failed", error="Boom.")
             store.finish_job(db, job_id, "failed")
 
     assert [(n, d.get("name") or d.get("status")) for n, d in received[7:]] == [
@@ -572,8 +585,8 @@ def test_the_stream_sends_a_scene_when_its_keyframe_appears(
         if len(received) == 14:  # 7 steps, 6 scenes and the job, as the stream starts
             draw_keyframe(jobs, job_id, 4)
         elif len(received) == 15:  # the scene with its keyframe
-            keyframe_path(jobs / job_id, 4).write_bytes(b"new")
-            os.utime(keyframe_path(jobs / job_id, 4), ns=(10**18, 10**18))
+            keyframe_path(jobs / job_id / "keyframes", 4).write_bytes(b"new")
+            os.utime(keyframe_path(jobs / job_id / "keyframes", 4), ns=(10**18, 10**18))
         elif len(received) == 16:  # the same scene rewritten
             draw_keyframe(jobs, job_id, 5)
             finish(db, job_id)
@@ -601,11 +614,123 @@ def test_the_stream_sends_a_scene_when_its_prompt_changes(
     for name, data in read_events(client, job_id):
         received.append((name, data))
         if len(received) == 14:
-            script = read_script(jobs / job_id)
+            script = read_script(jobs / job_id / "script")
             script.scenes[0].image_prompt = "edited"
-            write_script(script, jobs / job_id)
+            write_script(script, jobs / job_id / "script")
             os.utime(jobs / job_id / "script" / "script.json", ns=(10**18, 10**18))
             finish(db, job_id)
 
     scenes = [d for n, d in received[14:] if n == "scene"]
     assert [(s["number"], s["image_prompt"]) for s in scenes] == [(1, "edited")]
+
+
+def test_nodes_lists_every_node_type_with_its_ports_and_params(client: TestClient) -> None:
+    nodes = {node["type"]: node for node in client.get("/api/nodes").json()}
+
+    assert list(nodes) == ["topic", *STEPS]
+    keyframes = nodes["keyframes"]
+    assert (keyframes["inputs"], keyframes["outputs"]) == (
+        {"script": "Script"},
+        {"images": "Images"},
+    )
+    assert keyframes["params"]["properties"]["provider"]["default"] == "mflux"
+    providers = {provider["id"]: provider for provider in keyframes["providers"]}
+    assert providers["mflux"] | {"title": ""} == {
+        "id": "mflux", "title": "", "local": True, "key": None, "available": True,
+    }  # fmt: skip
+    assert (providers["fal-flux"]["key"], providers["fal-flux"]["available"]) == ("FAL_KEY", False)
+    assert nodes["assemble"]["providers"] == []
+
+
+def test_templates_lists_the_explainer_reel(client: TestClient) -> None:
+    templates = client.get("/api/workflows/templates").json()
+
+    assert [template["id"] for template in templates] == ["explainer-reel"]
+    workflow = templates[0]["workflow"]
+    assert [node["id"] for node in workflow["nodes"]] == ["topic", *STEPS]
+    assert {"from": "script.script", "to": "keyframes.script", "max_rounds": None} in (
+        workflow["edges"]
+    )
+
+
+def explainer() -> dict[str, Any]:
+    return template().model_dump(mode="json", by_alias=True)
+
+
+def test_a_job_can_run_its_own_workflow(client: TestClient, db: sqlite3.Connection) -> None:
+    workflow = explainer()
+    workflow["name"] = "Two takes"
+    workflow["nodes"][2]["id"] = "drawn"
+    workflow["edges"] = [
+        {key: value.replace("keyframes.", "drawn.") for key, value in edge.items() if value}
+        for edge in workflow["edges"]
+    ]
+
+    job = client.post("/api/jobs", json={"topic": TOPIC, "workflow": workflow}).json()
+
+    assert [step["name"] for step in job["steps"]] == ["script", "drawn", *STEPS[2:]]
+    assert json.loads(store.get_workflow(db, job["id"]) or "")["name"] == "Two takes"
+
+
+@pytest.mark.parametrize(
+    ("change", "detail"),
+    [
+        (
+            lambda w: w["edges"].pop(),
+            "Input assemble.words (Words) is not connected; add an edge from a Words output.",
+        ),
+        (
+            lambda w: w["edges"].append({"from": "voice.audio", "to": "depth.images"}),
+            "Edge voice.audio → depth.images joins Audio to Images; "
+            "an edge must join ports of the same type.",
+        ),
+        (
+            lambda w: w["nodes"][2]["params"].update(provider="fal-flux"),
+            "Node 'keyframes' (keyframes): The fal-flux provider needs FAL_KEY, which is not set. "
+            "Add it to .env (see .env.example) or choose a local provider.",
+        ),
+    ],
+)
+def test_an_invalid_workflow_is_422_with_one_line(
+    client: TestClient, change: Callable[[Any], object], detail: str
+) -> None:
+    workflow = explainer()
+    change(workflow)
+
+    response = client.post("/api/jobs", json={"topic": TOPIC, "workflow": workflow})
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": detail}
+
+
+def test_the_stream_sends_every_node_with_the_topic_input(
+    client: TestClient, db: sqlite3.Connection
+) -> None:
+    job_id = create(client)
+    store.update_node(db, job_id, "script", status="done", seconds=2.5, peak_memory_mb=900)
+    store.finish_job(db, job_id, "failed")
+
+    nodes = [data for name, data in read_events(client, job_id, nodes=True) if name == "node"]
+
+    assert [node["id"] for node in nodes] == ["topic", *STEPS]
+    assert nodes[1] == {
+        "id": "script", "type": "script", "status": "done", "scenes_done": 0,
+        "scenes_total": None, "seconds": 2.5, "peak_memory_mb": 900, "error": None,
+    }  # fmt: skip
+
+
+def test_a_workflow_keeps_its_voice_when_the_request_names_none(
+    client: TestClient, db: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(KEY_VARIABLE, "test-key")
+    workflow = explainer()
+    workflow["nodes"][4]["params"] = {"provider": "elevenlabs"}
+
+    job_id = client.post("/api/jobs", json={"topic": TOPIC, "workflow": workflow}).json()["id"]
+
+    claimed = store.claim(db)
+    assert claimed is not None and claimed["id"] == job_id
+    chosen = job_workflow_for(
+        TOPIC, parse(claimed["definition"]), JobProviders.model_validate_json(claimed["providers"])
+    )
+    assert chosen.node("voice").params["provider"] == "elevenlabs"
