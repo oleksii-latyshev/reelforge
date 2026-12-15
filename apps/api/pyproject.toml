@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.165.2",
     "httpx>=0.29.0",
+    "mcp>=2.3.0",
     "ollama>=0.6.5",
     # Draws the burned-in captions; Homebrew ffmpeg has neither libass nor drawtext.
     "pillow>=13.0.0",
@@ -15,6 +16,7 @@ dependencies = [
 
 [project.scripts]
 reelforge = "reelforge.cli:main"
+reelforge-mcp = "reelforge.mcp.server:main"
 
 [project.optional-dependencies]
 # Apple-Silicon-only models, imported only in reelforge/providers/local/ (AGENTS.md).

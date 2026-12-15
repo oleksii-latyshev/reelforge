@@ -149,6 +149,20 @@ def test_get_returns_the_job_or_404(client: TestClient, db: sqlite3.Connection) 
     }
 
 
+def test_list_returns_the_newest_jobs_first(client: TestClient, db: sqlite3.Connection) -> None:
+    first, second, third = create(client), create(client), create(client)
+    store.finish_job(db, first, "done")
+
+    jobs = client.get("/api/jobs").json()
+
+    assert [job["id"] for job in jobs] == [third, second, first]
+    assert jobs[2]["status"] == "done"
+    assert jobs[2]["video"] == "assemble/final.mp4"
+    assert set(jobs[0]) == {"id", "topic", "status", "video", "created_at"}
+    assert [job["id"] for job in client.get("/api/jobs?limit=2").json()] == [third, second]
+    assert client.get("/api/jobs?limit=0").status_code == 422
+
+
 def test_a_done_job_names_its_video(client: TestClient, db: sqlite3.Connection) -> None:
     job_id = create(client)
     store.finish_job(db, job_id, "done")

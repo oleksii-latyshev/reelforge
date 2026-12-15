@@ -184,6 +184,13 @@ def get_job(db: sqlite3.Connection, job_id: str) -> sqlite3.Row | None:
     return row
 
 
+def list_jobs(db: sqlite3.Connection, limit: int) -> list[sqlite3.Row]:
+    """The newest `limit` jobs, newest first."""
+    return db.execute(
+        "SELECT * FROM jobs ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,)
+    ).fetchall()
+
+
 def get_nodes(db: sqlite3.Connection, job_id: str) -> list[sqlite3.Row]:
     return db.execute(
         "SELECT * FROM node_runs WHERE job_id = ? ORDER BY position", (job_id,)

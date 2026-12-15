@@ -122,6 +122,7 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/health` | Liveness |
+| `GET /api/jobs?limit=` | The newest jobs first, as Job summaries |
 | `POST /api/jobs` | Create a job from `{ topic, providers?, workflow? }` |
 | `GET /api/jobs/{id}` | Job, its steps and scenes |
 | `GET /api/jobs/{id}/events` | SSE stream: `step` (status, progress, timing), `node` (the same per node), `scene` (new artifact), `job` (final status) |
@@ -138,6 +139,7 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
 | Shape | Fields |
 | --- | --- |
 | Job | `id`, `topic`, `status` (job status), `steps` (every node but `topic`, in [scheduler order](pipeline.md#scheduler); the template's seven), `scenes`, `video` (path under `files/` of the last node with a Video output, e.g. `assemble/final.mp4`, or `null` until `done`) |
+| Job summary | `id`, `topic`, `status`, `video` (as in Job), `created_at` (UTC, ISO 8601) |
 | Scene | `number` (from 1), `narration`, `image_prompt`, `keyframe` (path under `files/`, e.g. `keyframes/scene-01.png`, or `null` until drawn), `keyframe_version` (an integer that changes whenever the keyframe file is rewritten, `null` without a keyframe) |
 | Step | `name` (the node id), `status` (step status), `scenes_done`, `scenes_total` (`null` for nodes that are not per scene), `seconds` and `peak_memory_mb` (`null` until measured), `error` (`null` unless `failed`) |
 | Node | `id`, `type`, and the Step fields after `name`; the `topic` node included |
@@ -150,6 +152,8 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
   retry uses the same voice. `workflow` is an optional `workflow.json`; its `topic` nodes get the
   job's topic. A workflow that does not [validate](pipeline.md#format), including a cloud provider
   whose key is not set, answers `422` with one line.
+- `GET /api/jobs` takes `limit`, 1–100 (default 20), and answers with Job summaries, newest first.
+  A summary leaves out steps and scenes, which `GET /api/jobs/{id}` gives.
 - `POST /api/jobs/{id}/retry` answers `202` with the job, now `queued`, or `409` if the job is not
   `failed`.
 - `GET /api/jobs/{id}/files/{path}` serves a file inside the job's folder; a missing file or a path
@@ -175,3 +179,57 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
   deleted and each prompt change. On connect it first sends every step, every scene and the job's
   current state, so a client that reloads or reconnects catches up. After a `job` event with `done` or `failed` the server ends the stream
   and the client closes it, so the browser does not reconnect.
+
+## MCP server
+
+`reelforge-mcp` lets other agents (Claude Code, Claude Desktop, n8n's MCP client) start and follow
+jobs. It is a stdio [MCP](https://modelcontextprotocol.io) server built on the official Python SDK
+(`mcp` 2.x) in `reelforge/mcp/server.py`. It only calls the [HTTP API](#http-and-sse-api) and
+imports nothing from the pipeline or the queue, so the API and the worker must be running
+(`bun run start`). Editing workflows over MCP is not built.
+
+| Tool | Arguments | What it does |
+| --- | --- | --- |
+| `create_job` | `topic`, `voice?` (`kokoro` or `elevenlabs`) | `POST /api/jobs`; returns the Job, `queued` |
+| `get_job` | `job_id` | `GET /api/jobs/{id}`; the Job with its steps and scenes |
+| `list_jobs` | `limit?` (1–100, default 20) | `GET /api/jobs`; `{ jobs: [Job summary] }` |
+| `retry_job` | `job_id` | `POST /api/jobs/{id}/retry`; a `failed` job resumes at its failed step |
+| `regenerate_scene` | `job_id`, `scene`, `image_prompt?` | `POST /api/jobs/{id}/scenes/{n}/regenerate` |
+| `wait_for_job` | `job_id`, `timeout_seconds?` (0–3600, default 600) | Polls every 5 s; returns the Job plus `timed_out` |
+| `get_video` | `job_id` | For a `done` job: `{ job_id, path, url }` of `final.mp4` |
+
+- An API error reaches the agent as a tool error with the API's `detail`; an unreachable API gets a
+  line that says to start it.
+- `get_video` gives `path` only if the file is on this machine under the job folder (`--jobs`);
+  `url` serves it from the API.
+- The tool descriptions and the server's instructions tell an agent the order of calls: create,
+  wait, then get the video; on failure, read the step's `error`, fix it, retry.
+
+Options, each with an environment variable:
+
+| Option | Variable | Default |
+| --- | --- | --- |
+| `--api-url` | `REELFORGE_API_URL` | `http://127.0.0.1:8000` |
+| `--jobs` | `REELFORGE_JOBS` | `apps/api/jobs` in this checkout, where `bun run start` keeps jobs |
+
+After `uv sync --all-packages`, the command is `.venv/bin/reelforge-mcp` in the repository. Give
+clients its absolute path, because they start it from another folder and may not have `uv` on
+their `PATH`. In Claude Code:
+
+```bash
+claude mcp add reelforge -- /path/to/reelforge/.venv/bin/reelforge-mcp
+```
+
+In Claude Desktop, add it to `claude_desktop_config.json` (Settings › Developer › Edit Config) and
+restart the app:
+
+```json
+{
+  "mcpServers": {
+    "reelforge": {
+      "command": "/path/to/reelforge/.venv/bin/reelforge-mcp",
+      "env": { "REELFORGE_API_URL": "http://127.0.0.1:8000" }
+    }
+  }
+}
+```

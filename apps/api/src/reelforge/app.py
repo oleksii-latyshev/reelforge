@@ -13,7 +13,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Annotated, Any, Literal, get_args
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.sse import EventSourceResponse, ServerSentEvent
@@ -39,6 +39,7 @@ from reelforge.workflow.nodes import NODE_TYPES, PROVIDERS, PortType
 POLL_SECONDS = 0.5
 MAX_TOPIC = 200
 MAX_IMAGE_PROMPT = 1000
+MAX_LIST = 100
 
 JobStatus = Literal["queued", "running", "done", "failed"]
 StepStatus = Literal["pending", "running", "done", "failed", "skipped"]
@@ -76,6 +77,14 @@ class JobModel(JobState):
     topic: str
     steps: list[StepModel]
     scenes: list[SceneModel]
+
+
+class JobSummary(JobState):
+    """A job in `GET /api/jobs`: no steps or scenes, which take a read of the job folder each."""
+
+    id: str
+    topic: str
+    created_at: str
 
 
 class NodeModel(BaseModel):
@@ -336,6 +345,20 @@ def create_app(jobs: Path) -> FastAPI:
             job = read_job(db, job_id, reader(db, jobs, job_id))
         assert job is not None
         return job
+
+    @app.get("/api/jobs")
+    def list_jobs(limit: Annotated[int, Query(ge=1, le=MAX_LIST)] = 20) -> list[JobSummary]:
+        """The newest jobs first."""
+        with closing(connect()) as db:
+            return [
+                JobSummary(
+                    id=row["id"],
+                    topic=row["topic"],
+                    created_at=row["created_at"],
+                    **state(row, reader(db, jobs, row["id"])).model_dump(),
+                )
+                for row in store.list_jobs(db, limit)
+            ]
 
     @app.get("/api/jobs/{job_id}")
     def get_job(job_id: Existing) -> JobModel:
