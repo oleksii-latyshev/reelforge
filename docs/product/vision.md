@@ -1,20 +1,24 @@
 # Vision
 
 Reelforge turns a topic into a 30–45 second vertical video — script, keyframes, motion, English
-voice-over and subtitles — generated on a 16 GB Apple Silicon laptop for $0.
+voice-over and subtitles — generated on a 16 GB Apple Silicon laptop for $0. The generation is a
+workflow of nodes that you can see, change and run from a canvas, and that other tools and agents
+can drive over HTTP, webhooks and MCP.
 
 ## Who it is for
 
 - **The owner's portfolio.** It demonstrates production work with generative models for video,
-  images and voice: chaining models, long-running async jobs, a provider abstraction over local and
-  cloud backends (fal, Replicate, ElevenLabs), and working inside a hard memory budget.
+  images and voice: chaining models into an editable workflow, long-running async jobs, a provider
+  abstraction over local and cloud backends (fal, Replicate, ElevenLabs), agent integration over
+  MCP, and working inside a hard memory budget.
 - **Anyone with an Apple Silicon Mac** who wants a short explainer video without paying for APIs.
 
 ## Principles
 
-- **Local by default, $0 to run.** Every step has a local implementation that is the default. No
-  paid API calls, no one-time trial credits. The only live cloud service is ElevenLabs on its free
-  monthly tier, and it is optional.
+- **Local by default, $0 to run.** Every node has a local implementation that is the default, and
+  every template runs for $0. A cloud provider is opt-in: it runs only for a node where the user
+  picked it and only when the user has set its key. Nothing defaults to a paid call, no one-time
+  trial credits, and CI and tests never call a cloud API.
 - **One heavy model in memory at a time.** Steps run in sequence; each loads its model, processes
   every scene, and unloads before the next step starts ([pipeline](../architecture/pipeline.md)).
 - **Cloud-ready without spending.** Cloud adapters (fal for Kling, Veo and Flux; Replicate) are
@@ -27,7 +31,9 @@ voice-over and subtitles — generated on a 16 GB Apple Silicon laptop for $0.
 
 ## Non-goals
 
-- Paying for any API or using trial credits.
+- Requiring a paid API for any workflow, or using trial credits.
+- Running heavy nodes in parallel: 16 GB holds one heavy model, so the scheduler runs them one at
+  a time.
 - Running models in Docker (Docker on macOS has no GPU access).
 - Lip-sync and talking heads.
 - Languages other than English for the voice-over.
