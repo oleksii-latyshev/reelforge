@@ -65,11 +65,39 @@
 .facts li b {
   color: var(--ink);
 }
-#landing .need {
-  padding-top: 16px;
-  border-top: 1px solid #d9d9de;
-  color: var(--ink);
+.install {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: clamp(32px, 6vw, 100px);
+  align-items: center;
+}
+.install .sub a {
+  color: #0062c4;
   font-weight: 600;
+}
+.install .sub a:hover {
+  text-decoration: underline;
+}
+.terminal {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: clamp(20px, 2.6vw, 40px);
+  border-radius: 24px;
+  background: #0b0b0d;
+  color: #f5f5f7;
+}
+.terminal .quiet {
+  align-self: flex-start;
+}
+.terminal pre {
+  margin: 0;
+  overflow-x: auto;
+  font:
+    500 clamp(13px, 1.15vw, 17px) / 1.9 ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
 }
 .end {
   display: flex;
@@ -85,6 +113,9 @@
   font-size: 19px;
 }
 @media (max-width: 780px) {
+  .install {
+    grid-template-columns: minmax(0, 1fr);
+  }
   #landing .wide {
     display: none;
   }

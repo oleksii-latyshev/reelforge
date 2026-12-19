@@ -17,7 +17,7 @@
 <div id="landing">
 <header class="top" id="top">
   <a class="brand" href="./"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="currentColor"/><path d="M11 9l8 5-8 5z" class="mark"/></svg>Reelforge</a>
-  <nav aria-label="Page"><button type="button" class="plain wide" data-to="1">How it works</button><button type="button" class="plain wide" id="to-videos">Videos</button><a class="pill" href="demo/index.html">Try the demo</a></nav>
+  <nav aria-label="Page"><button type="button" class="plain wide" data-to="1">How it works</button><button type="button" class="plain wide" id="to-videos">Videos</button><a class="plain" href="https://github.com/oleksii-latyshev/reelforge">GitHub</a><a class="pill" href="demo/index.html">Try the demo</a></nav>
 </header>
 <main>
 <div class="track" id="track">
@@ -91,12 +91,28 @@
     <li><b>A critic</b> that scores the script and sends it back.</li>
     <li><b>Background music</b> under the voice.</li>
     <li><b>Cover pictures</b> and other video shapes.</li>
-  </ul><p class="need">You need a Mac with Apple silicon and 16 GB of memory.</p></div>
+  </ul></div>
+</section>
+<section class="band install" id="install">
+  <div>
+    <h2>Run it on your Mac.</h2>
+    <p class="sub">You need Apple silicon, 16 GB of memory and four free tools: <a href="https://bun.sh">Bun</a>, <a href="https://docs.astral.sh/uv/">uv</a>, <a href="https://ffmpeg.org">ffmpeg</a> and <a href="https://ollama.com">Ollama</a>, which has to be running.</p>
+    <p class="sub">The first video takes longer, because the models are downloaded then.</p>
+  </div>
+  <div class="terminal">
+    <pre id="commands"><code>git clone https://github.com/oleksii-latyshev/reelforge.git
+cd reelforge
+ollama pull qwen3:8b
+bun install
+uv sync --all-packages --extra local
+bun run start</code></pre>
+    <button type="button" class="pill quiet" id="copy">Copy commands</button>
+  </div>
 </section>
 <section class="band end" id="end">
   <h2>See a run for yourself.</h2>
   <p>Pick a topic and watch each step replay in the browser. Nothing to install.</p>
-  <a class="pill big" href="demo/index.html">Try the demo</a>
+  <div class="row"><a class="pill big" href="demo/index.html">Try the demo</a><a class="pill big quiet" href="https://github.com/oleksii-latyshev/reelforge">View on GitHub</a></div>
 </section>
 </main>
 </div>

@@ -58,6 +58,9 @@
   --ink: #f5f5f7;
   color: var(--ink);
 }
+.copy .quiet {
+  align-self: flex-start;
+}
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -167,7 +170,7 @@ html:not(.flat) .bars {
   #landing .words {
     font-size: 18px;
   }
-  .copy .link {
+  #landing .copy .link {
     display: none;
   }
 }

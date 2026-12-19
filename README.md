@@ -3,6 +3,10 @@
 Turn a topic into a 30–45 second vertical video — script, keyframes, motion, English voice-over and
 subtitles — generated locally on a 16 GB Apple Silicon Mac, for $0.
 
+**[See how it works](https://oleksii-latyshev.github.io/reelforge/)** ·
+**[Try the demo](https://oleksii-latyshev.github.io/reelforge/demo/)** — it replays recorded runs in the
+browser.
+
 > **Status:** the pipeline, the job queue and the web app work end to end; portfolio packaging is in
 > progress ([roadmap](docs/product/roadmap.md)).
 

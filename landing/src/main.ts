@@ -1,6 +1,6 @@
 import { WebGLRenderer } from 'three';
 import { fillGallery, fillMemory, fillWords } from './content.js';
-import { byId } from './dom.js';
+import { byId, setText } from './dom.js';
 import { makeSound } from './sound.js';
 import { playStory } from './story/story.js';
 import { progressAt } from './story/timeline.js';
@@ -49,6 +49,14 @@ for (const button of document.querySelectorAll('[data-to]')) {
   button.addEventListener('click', showHow);
 }
 byId('to-videos').addEventListener('click', () => byId('videos').scrollIntoView({ behavior }));
+
+const copy = byId('copy');
+copy.addEventListener('click', () => {
+  navigator.clipboard.writeText(byId('commands').textContent).then(
+    () => setText(copy, 'Copied'),
+    () => setText(copy, 'Select the text to copy it'),
+  );
+});
 
 // The bar at the top takes the colour of the ground under it.
 const bar = byId('top');
