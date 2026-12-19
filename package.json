@@ -26,6 +26,7 @@
     "node": ">=24"
   },
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "landing"
   ]
 }

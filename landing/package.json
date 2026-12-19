@@ -1,0 +1,21 @@
+{
+  "name": "@reelforge/landing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build --base ./",
+    "check-types": "tsc",
+    "preview": "vite preview --port 4321",
+    "site": "vite --port 4321",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

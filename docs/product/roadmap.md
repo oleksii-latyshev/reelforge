@@ -73,6 +73,8 @@ LTX-Video through ComfyUI for scenes the script marks as `motion: video`.
 
 - A 1–2 minute demo video: topic → steps → scene regenerated → finished video.
 - A gallery of 3–5 finished videos.
+- A landing page that tells the pipeline as a 3D scroll story, with a demo on recorded runs, on
+  GitHub Pages.
 - README with the architecture diagram, one-command start, benchmark table and provider status.
 - An article: a generative video pipeline in 16 GB for $0 — what fit, what did not, and how the
   same pipeline switches to Kling or Veo through fal.

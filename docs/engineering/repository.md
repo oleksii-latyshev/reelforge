@@ -18,6 +18,9 @@ reelforge/
 │       │       └── cloud/    # elevenlabs, fal, replicate               (stage 7)
 │       └── tests/
 │           └── fixtures/     # recorded cloud API responses
+├── landing/                  # public site: 3D scroll story (Vite, three.js) and the demo
+│   ├── public/demo/          # clickable prototype on recorded runs, plain files, not linted
+│   └── src/story/            # the 3D scene, one file per part; timeline.ts holds the playhead
 ├── docs/                     # this documentation; index in docs/README.md
 ├── jobs/                     # job artifacts, git-ignored
 ├── pyproject.toml            # uv workspace root and Python tool config
@@ -42,6 +45,28 @@ Every workspace exposes the same task names, so `turbo run` covers both language
 | `worker` | — | `python -m reelforge.queue.worker`: runs queued jobs from `jobs/reelforge.db`, one at a time |
 
 The Python workspace's `package.json` scripts call `uv run --frozen` against the root uv workspace.
+
+### Landing page
+
+`landing/` is a static site. `bun run --cwd landing site` serves it on port 4321; it is not part of
+`bun run dev`. `build`, `check-types` and `test` run through Turborepo like the other workspaces.
+
+- The scroll position is the playhead of one 3D scene. Pictures, depth maps, narration, step times
+  and memory come from the recorded gallery runs (`src/recording.json`, `src/voice.json`,
+  `public/story/`).
+- With reduced motion or without WebGL the story is shown as ordinary sections.
+- `public/demo/` replays recorded runs and shows the design of the workflow editor, unbuilt steps
+  included; it generates nothing and says so. The real editor (Stage 11) replaces it.
+
+Every push to `main` that changes `landing/` deploys it to GitHub Pages
+(`.github/workflows/landing.yml`), at `https://oleksii-latyshev.github.io/reelforge/`. The workflow
+is skipped while the repository is private. After making it public, turn Pages on once and start
+the first deployment:
+
+```bash
+gh api -X POST repos/oleksii-latyshev/reelforge/pages -f build_type=workflow
+gh workflow run landing.yml
+```
 
 ## Conventions
 

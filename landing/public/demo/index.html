@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reelforge demo</title>
+<meta name="description" content="Replay recorded Reelforge runs and click through the design of the workflow editor.">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<style>
+:root{color-scheme:light;--bar:36px}
+*{box-sizing:border-box}
+body{margin:0;background:#F5F5F7;color:#1D1D1F;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif}
+a{color:#0058B0;text-decoration:none}a:hover{color:#003F80}
+button{font-family:inherit;cursor:pointer}
+:focus-visible{outline:2px solid #0071E3;outline-offset:2px}
+img{-webkit-user-drag:none}
+.notice{min-height:var(--bar);display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;justify-content:center;padding:8px 16px;background:#1D1D1F;color:#D1D1D6;font-size:13px;line-height:20px;text-align:center}
+.notice b{color:#FFF;font-weight:600}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);max-width:min(480px,calc(100vw - 32px));padding:12px 20px;border-radius:14px;background:#1D1D1F;color:#FFF;font-size:15px;line-height:1.45;z-index:9;box-shadow:0 12px 32px rgba(0,0,0,.24)}
+.toast[hidden]{display:none}
+.side{max-width:240px}
+.dots{background-color:#F5F5F7;background-image:radial-gradient(#DCDCE1 1px,transparent 1px);background-size:18px 18px}
+.grabbing,.grabbing *{cursor:grabbing!important;user-select:none}
+.scene:hover{background:#F5F5F7}
+@media(max-width:780px){
+ .side{max-width:none;flex-basis:100%!important;flex-direction:row!important;overflow-x:auto;padding:8px 12px!important}
+ .side>div{display:none!important}.side a{flex:none}
+ main{padding:32px 16px 64px!important}
+ .editor{height:auto!important}.editor-row{flex-direction:column}.canvas{flex:none!important;height:68vh}.details{flex:none!important}
+ .rail{flex:1 1 100%!important;flex-direction:row!important;padding:8px 12px!important}.rail>span{margin:0!important}
+ .editor header>div{flex-wrap:wrap}.status{display:none!important}
+}
+[hidden]{display:none!important}
+.notice a{color:#8CC4FF;font-weight:600}
+</style>
+</head>
+<body>
+<div id="app"><p style="padding:40px;font-size:17px">Opening the demo…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="data.js"></script>
+<script src="runtime.js"></script>
+<script src="screens.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
