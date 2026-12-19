@@ -1,0 +1,59 @@
+{
+  "reels": [
+    { "id": "octopus", "topic": "Why octopuses have three hearts", "length": 39.6, "total": 620.3 },
+    { "id": "honey", "topic": "Why honey never spoils", "length": 42.0, "total": 644.5 },
+    {
+      "id": "lightning",
+      "topic": "How lightning forms inside a storm cloud",
+      "length": 37.9,
+      "total": 613.2
+    },
+    {
+      "id": "tardigrade",
+      "topic": "How tardigrades survive in space",
+      "length": 46.7,
+      "total": 554.4
+    }
+  ],
+  "scenes": [
+    {
+      "text": "Have you ever wondered why octopuses have three hearts? They’re not just for show, they have a purpose.",
+      "seconds": 6.03
+    },
+    {
+      "text": "Two hearts pump blood to the gills, while the third pumps it to the rest of the body, keeping it alive.",
+      "seconds": 6.13
+    },
+    {
+      "text": "This unique system helps them survive in deep, cold waters where oxygen is scarce and movement is needed.",
+      "seconds": 7.17
+    },
+    {
+      "text": "The third heart also helps them escape from predators by quickly moving blood to vital organs.",
+      "seconds": 6.1
+    },
+    {
+      "text": "When they’re in danger, the third heart helps them survive by keeping their body alive even if they’re injured.",
+      "seconds": 6.6
+    },
+    {
+      "text": "So next time you see an octopus, remember it’s not just a clever creature—it’s an amazing survivor with three hearts.",
+      "seconds": 7.6
+    }
+  ],
+  "steps": [
+    { "id": "script", "name": "Script", "model": "Qwen3 8B", "seconds": 28.6, "peak": 5.55 },
+    {
+      "id": "keyframes",
+      "name": "Keyframes",
+      "model": "FLUX.1 schnell",
+      "seconds": 488.8,
+      "peak": 10.71
+    },
+    { "id": "depth", "name": "Depth", "model": "Depth Anything V2", "seconds": 15.0, "peak": 1.62 },
+    { "id": "voice", "name": "Voice", "model": "Kokoro", "seconds": 14.3, "peak": 3.9 },
+    { "id": "subtitles", "name": "Captions", "model": "Whisper", "seconds": 15.2, "peak": 3.15 },
+    { "id": "motion", "name": "Motion", "model": "Depth parallax", "seconds": 43.7, "peak": 1.34 },
+    { "id": "assemble", "name": "Final video", "model": "ffmpeg", "seconds": 14.7, "peak": 0.63 }
+  ]
+}

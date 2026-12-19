@@ -1,0 +1,141 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
+}
+a {
+  text-decoration: none;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid #0071e3;
+  outline-offset: 2px;
+}
+#landing {
+  --ink: #1d1d1f;
+  --soft: #5a5a60;
+  --blue: #0071e3;
+  --ground: #fff;
+  position: relative;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.5;
+}
+#landing h1,
+#landing h2 {
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+  text-wrap: balance;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif;
+}
+#landing h1 {
+  font-size: clamp(42px, 6.1vw, 92px);
+}
+#landing h2 {
+  font-size: clamp(34px, 4.6vw, 68px);
+}
+#landing p {
+  margin: 0;
+  text-wrap: pretty;
+}
+#landing button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  min-height: 44px;
+}
+.top {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px clamp(16px, 4vw, 56px);
+  color: var(--ink);
+  transition: color 0.3s;
+}
+.top.dark {
+  --ground: #0b0b0d;
+  color: #f5f5f7;
+}
+.top.solid {
+  background: rgba(255, 255, 255, 0.94);
+}
+.top.solid.dark {
+  background: #0b0b0d;
+}
+.top .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  font-weight: 650;
+  font-size: 17px;
+}
+.mark {
+  fill: var(--ground);
+}
+.top nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#landing .plain {
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 500;
+  border-radius: 22px;
+}
+#landing .link {
+  font-size: 17px;
+  font-weight: 600;
+  color: #0062c4;
+}
+#landing .link:hover {
+  text-decoration: underline;
+}
+#landing .pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  transition: transform 0.15s;
+}
+#landing .pill:hover {
+  background: #0064c8;
+}
+#landing .pill:active {
+  transform: scale(0.97);
+}
+#landing .big {
+  min-height: 52px;
+  padding: 0 28px;
+  border-radius: 26px;
+  font-size: 17px;
+}
+#landing .quiet {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  align-self: flex-start;
+}
+#landing .quiet:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+#landing .pill[hidden] {
+  display: none;
+}

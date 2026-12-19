@@ -27,6 +27,7 @@ it where this table says and link to it from elsewhere. Paths are relative to `d
 
 | Question | Where |
 | --- | --- |
+| The public landing page and demo: structure, sources of its data, deployment | `engineering/repository.md#landing-page` |
 | Repository layout, workspace tasks, conventions, local setup, tests | `engineering/repository.md` |
 | How long each local model takes and how much memory it needs; how to rerun the benchmark | `engineering/benchmarks.md` |
 | Issue → PR workflow, labels, milestones, commits | `../CONTRIBUTING.md` |

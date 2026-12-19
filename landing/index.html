@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reelforge: turn a topic into a short video</title>
+<meta name="description" content="Reelforge turns a topic into a short vertical video on your Mac: script, pictures, depth, motion, voice and captions, for free.">
+<meta property="og:title" content="Reelforge">
+<meta property="og:description" content="Turn a topic into a short video, on your Mac, for free.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/story.css" />
+    <link rel="stylesheet" href="/src/styles/sections.css" />
+    <link rel="stylesheet" href="/src/styles/flat.css" />
+</head>
+<body>
+<div id="landing">
+<header class="top" id="top">
+  <a class="brand" href="./"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="currentColor"/><path d="M11 9l8 5-8 5z" class="mark"/></svg>Reelforge</a>
+  <nav aria-label="Page"><button type="button" class="plain wide" data-to="1">How it works</button><button type="button" class="plain wide" id="to-videos">Videos</button><a class="pill" href="demo/index.html">Try the demo</a></nav>
+</header>
+<main>
+<div class="track" id="track">
+ <div class="stage" id="stage">
+  <canvas id="world" aria-hidden="true"></canvas>
+  <section class="copy left" data-c="0">
+    <h1>Turn a topic into a short video.</h1>
+    <p>Reelforge writes the script, draws every scene, then adds a voice and captions. It all runs on your Mac, for free.</p>
+    <div class="row"><a class="pill big" href="demo/index.html">Try the demo</a><button type="button" class="plain link" data-to="1">See how it works</button></div>
+    <img class="still" src="/media/octopus-1.jpg" alt="A small orange octopus in a teal bandana, from a video made by Reelforge">
+  </section>
+  <section class="copy mid" data-c="1">
+    <h2>It starts with one sentence.</h2>
+    <p>A language model on your Mac turns the topic into short scenes.</p>
+    <div class="topic"><span id="typed">Why octopuses have three hearts</span><i></i></div>
+  </section>
+  <section class="copy mid" data-c="2">
+    <h2>Every scene gets a picture.</h2>
+    <p>FLUX draws them one by one, about 80 seconds each. This is the slow part.</p>
+    <img class="still" src="/media/octopus-2.jpg" alt="Scene 2: the octopus holding two hearts" loading="lazy">
+  </section>
+  <section class="copy left" data-c="3">
+    <h2>A flat picture gets depth.</h2>
+    <p>Another model works out how far away everything is: white is near, black is far. This relief is built from its real depth map.</p>
+    <img class="still" src="/media/octopus-depth-1.jpg" alt="Depth map of scene 1: the octopus is white, the background is black" loading="lazy">
+  </section>
+  <section class="copy left" data-c="4">
+    <h2>So the camera can move.</h2>
+    <p>Near things shift more than far ones, and a still picture becomes a shot. All six shots took 44 seconds.</p>
+  </section>
+  <section class="copy left" data-c="5">
+    <h2>A voice reads it. Captions keep time.</h2>
+    <p class="words" id="words"></p>
+    <button type="button" class="pill quiet" id="listen">Listen to this scene</button>
+  </section>
+  <section class="copy left" data-c="6">
+    <h2>Ten minutes later, it’s a video.</h2>
+    <p>39.6 seconds long, made in 10 minutes 20 seconds on a MacBook Pro with M1 Pro and 16 GB of memory.</p>
+    <button type="button" class="pill quiet" id="sound">Play with sound</button>
+  </section>
+  <section class="copy left" data-c="7">
+    <h2>One heavy model at a time.</h2>
+    <p>Each model loads, does its work and leaves. That is how the whole run fits in a 16 GB Mac.</p>
+    <div class="now" aria-hidden="true"><b id="gb">0 GB</b><span id="who"></span></div>
+    <ul class="bars" id="bars"></ul>
+  </section>
+  <section class="copy mid" data-c="8">
+    <h2>Next: change any step.</h2>
+    <p>A workflow editor is on the way: swap a model, add a step, leave a note. The design is in the demo, ready to click through.</p>
+    <img class="still flat" src="/media/editor.jpg" alt="Design of the workflow editor: connected steps from topic to final video" loading="lazy">
+  </section>
+  <video id="film" src="/media/octopus.mp4" poster="/media/octopus-1.jpg" muted loop playsinline preload="metadata" aria-label="Why octopuses have three hearts"></video>
+ </div>
+</div>
+<section class="band videos" id="videos">
+  <h2>Four topics. Nobody touched them up.</h2>
+  <p class="sub">Every video came straight from one run. Press one to play it.</p>
+  <div class="reels" id="reels"></div>
+</section>
+<section class="band facts">
+  <div><h2>Works today</h2><ul>
+    <li><b>Free and local.</b> Every step has a model that runs on your Mac.</li>
+    <li><b>Redo one scene.</b> Only what depends on it runs again.</li>
+    <li><b>Picks up where it stopped.</b> A failed run continues from the failed step.</li>
+    <li><b>Tells you when it’s done.</b> A Mac notification, or a webhook for n8n.</li>
+    <li><b>Other agents can use it.</b> Claude and others start videos through MCP.</li>
+    <li><b>Cloud if you want it.</b> ElevenLabs is tested live. fal and Replicate are ready to connect, not yet run with a real key.</li>
+  </ul></div>
+  <div><h2>Still to come</h2><ul>
+    <li><b>The workflow editor</b> in the app itself.</li>
+    <li><b>A critic</b> that scores the script and sends it back.</li>
+    <li><b>Background music</b> under the voice.</li>
+    <li><b>Cover pictures</b> and other video shapes.</li>
+  </ul><p class="need">You need a Mac with Apple silicon and 16 GB of memory.</p></div>
+</section>
+<section class="band end" id="end">
+  <h2>See a run for yourself.</h2>
+  <p>Pick a topic and watch each step replay in the browser. Nothing to install.</p>
+  <a class="pill big" href="demo/index.html">Try the demo</a>
+</section>
+</main>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

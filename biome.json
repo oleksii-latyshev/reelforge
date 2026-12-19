@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!bun.lock"]
+    "includes": ["**", "!**/dist", "!bun.lock", "!landing/public"]
   },
   "formatter": {
     "enabled": true,

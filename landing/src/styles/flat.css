@@ -1,0 +1,72 @@
+/* No motion wanted, or no WebGL: the same story as ordinary sections. */
+.flat .track {
+  height: auto;
+}
+.flat .stage {
+  position: static;
+  height: auto;
+  overflow: visible;
+  padding-top: 72px;
+}
+.flat #world {
+  display: none;
+}
+.flat .copy {
+  position: static;
+  translate: 0 0;
+  width: min(760px, 100% - 32px);
+  margin: 0 auto;
+  padding: 56px 0;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  align-items: flex-start;
+  text-align: left;
+}
+.flat .still {
+  display: block;
+  width: min(320px, 100%);
+  border-radius: 20px;
+}
+.flat .still.flat {
+  width: 100%;
+}
+.flat #film {
+  position: static;
+  display: block;
+  opacity: 1;
+  width: min(320px, 100% - 32px);
+  margin: 0 auto 56px;
+  border-radius: 20px;
+  pointer-events: auto;
+  transform: none;
+  height: auto;
+}
+.flat .now {
+  display: none;
+}
+.flat .words span {
+  opacity: 1;
+}
+.flat #landing .words {
+  color: var(--ink);
+}
+.flat #landing .quiet {
+  background: #1d1d1f;
+}
+.flat .bars {
+  width: 100%;
+}
+.flat .bars li {
+  display: grid;
+  grid-template-columns: 110px 1fr 70px;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 15px;
+}
+.flat .bars i {
+  display: block;
+  height: 20px;
+  border-radius: 6px;
+}
