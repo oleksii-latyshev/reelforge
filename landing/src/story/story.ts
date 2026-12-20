@@ -42,7 +42,11 @@ export function playStory({ page, progress, sound }: StoryParts) {
   const words = [...byId('words').querySelectorAll('span')];
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   const { scene, camera } = makeScene();
-  const cards = makeCards(scene, () => stage.classList.add('ready'));
+  let ready = false;
+  const cards = makeCards(scene, () => {
+    ready = true;
+    stage.classList.add('ready');
+  });
   const acts = [
     page,
     cards.act,
@@ -66,10 +70,11 @@ export function playStory({ page, progress, sound }: StoryParts) {
   const pointer = trackPointer();
   const tilt = { x: 0, y: 0 };
   let t = playheadAt(progress());
-  let began = 0; // the scene starts at rest, exactly like the picture it replaces
+  let began = 0;
 
   const draw = (now: number) => {
-    began ||= now;
+    // The scene stays at rest until it shows, exactly like the picture it replaces.
+    if (!ready) began = now;
     const target = playheadAt(progress());
     // Follow the scroll softly, but jump when the reader jumped.
     t = Math.abs(target - t) > 1.2 ? target : mix(t, target, 0.14);
