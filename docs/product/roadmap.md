@@ -106,7 +106,8 @@ The web app shows the workflow as a canvas (`@xyflow/react`) and lets the user c
    memory. Needs `GET /api/jobs/{id}/workflow`.
 2. **Step panel and Run:** choose a step's local or cloud model and run the changed workflow. The
    worker reports progress by scene while a step runs.
-3. **Editing the graph:** add a step from the library, connect compatible ports, move, delete, undo.
+3. **Editing the graph:** add a step from the library, connect compatible ports, move, delete,
+   undo, tidy up. A step says which input it misses.
 4. **Checks before a run:** the API validates a workflow without running it and gives its peak
    memory (the heaviest step, from measured runs); the editor warns above the limit.
 5. **Model settings:** instructions for the script and a style for the keyframes, as node params.

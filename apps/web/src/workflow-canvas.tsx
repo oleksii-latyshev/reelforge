@@ -1,30 +1,39 @@
 import {
   type AriaLabelConfig,
   Background,
+  type Connection,
   type Edge,
   MarkerType,
   type NodeChangeset,
-  Panel,
   ReactFlow,
   ReactFlowProvider,
-  useReactFlow,
   useViewportStore,
 } from '@xyflow/react';
-import { useEffect, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import '@xyflow/react/dist/base.css';
 import './workflow.css';
 import type { NodeType, Step, Workflow } from './api.js';
+import { EditBar, type EditBarProps, ZoomBar } from './canvas-bars.js';
+import { type Arrow, join, missing } from './graph-edits.js';
+import { type ArrowEdge, WorkflowArrow } from './workflow-arrow.js';
 import {
   canvasSteps,
   connections,
-  fitViewport,
-  freeArea,
-  reveal,
+  isPhone,
   STEP_HEIGHT,
   STEP_WIDTH,
   stepLabel,
 } from './workflow-graph.js';
 import { type StepNode, WorkflowStep } from './workflow-step.js';
+
+/** What the canvas can do to the graph. */
+export type CanvasEdits = Omit<EditBarProps, 'onAdd'> & {
+  /** Opens the library, for a place on an arrow or with null for anywhere. */
+  onAdd: (arrow: Arrow | null) => void;
+  onMove: (id: string, position: { x: number; y: number }) => void;
+  onConnect: (arrow: Arrow) => void;
+  onDeleteArrow: (arrow: Arrow) => void;
+};
 
 type Props = {
   workflow: Workflow;
@@ -32,14 +41,20 @@ type Props = {
   /** The steps of the job that runs the workflow; empty before a job. */
   steps: Step[];
   selected: string | null;
+  fitted: number;
   onSelect: (id: string | null) => void;
+  /** Null while the job runs: the graph is only shown. */
+  edits: CanvasEdits | null;
 };
 
 const NODE_TYPES = { step: WorkflowStep };
-const LABELS: Partial<AriaLabelConfig> = {
-  'node.a11yDescription.default': 'Press Enter to open this step, Escape to close it.',
-  'node.a11yDescription.keyboardDisabled': 'Press Enter to open this step, Escape to close it.',
-};
+const EDGE_TYPES = { arrow: WorkflowArrow };
+const OPEN = 'Press Enter to open this step, Escape to close it.';
+const EDIT = `${OPEN} Arrow keys move it, Delete deletes it.`;
+const LABELS = (editable: boolean): Partial<AriaLabelConfig> => ({
+  'node.a11yDescription.default': editable ? EDIT : OPEN,
+  'node.a11yDescription.keyboardDisabled': editable ? EDIT : OPEN,
+});
 
 export function WorkflowCanvas(props: Props) {
   return (
@@ -49,113 +64,119 @@ export function WorkflowCanvas(props: Props) {
   );
 }
 
-function Canvas({ workflow, types, steps, selected, onSelect }: Props) {
+function Canvas({ workflow, types, steps, selected, fitted, onSelect, edits }: Props) {
+  const [drag, setDrag] = useState<{ id: string; position: { x: number; y: number } } | null>(null);
+  const [pointed, setPointed] = useState<string | null>(null);
+  // A finger drags the canvas on a phone; the panel connects the steps there.
+  const byHand = useViewportStore((state) => !isPhone(state.width)) && edits !== null;
   const height = steps.length > 0 ? STEP_HEIGHT.run : STEP_HEIGHT.idle;
 
-  const nodes = useMemo(
-    () =>
-      canvasSteps(workflow, types, steps).map(
-        (step): StepNode => ({
-          id: step.id,
-          type: 'step',
-          position: step.position,
-          data: step,
-          width: STEP_WIDTH,
-          height,
-          // Known ahead, so a status update does not make React Flow hide and measure the node.
-          measured: { width: STEP_WIDTH, height },
-          selected: step.id === selected,
-          ariaLabel: stepLabel(step),
-        }),
-      ),
-    [workflow, types, steps, selected, height],
-  );
-  const edges = useMemo(
-    () =>
-      connections(workflow, selected).map((connection): Edge => {
-        const active = connection.source === selected || connection.target === selected;
-        const color = active ? 'var(--action)' : 'var(--edge)';
-        return {
-          ...connection,
-          style: { stroke: color, strokeWidth: 1.5 },
-          markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
-        };
-      }),
-    [workflow, selected],
+  const nodes = useMemo(() => {
+    const needs = missing(workflow, types);
+    return canvasSteps(workflow, types, steps).map((step): StepNode => {
+      const type = types.find((candidate) => candidate.type === step.type);
+      const need = needs.get(step.id) ?? null;
+      return {
+        id: step.id,
+        type: 'step',
+        position: step.position,
+        data: {
+          ...step,
+          needs: need,
+          takes: Object.keys(type?.inputs ?? {}).length > 0,
+          gives: Object.keys(type?.outputs ?? {}).length > 0,
+          connectable: byHand,
+        },
+        width: STEP_WIDTH,
+        height,
+        // Known ahead, so a status update does not make React Flow hide and measure the node.
+        measured: { width: STEP_WIDTH, height },
+        selected: step.id === selected,
+        ariaLabel: need ? `${stepLabel(step)}. ${need}` : stepLabel(step),
+      };
+    });
+  }, [workflow, types, steps, selected, height, byHand]);
+  const shown = nodes.map((node) =>
+    node.id === drag?.id ? { ...node, position: drag.position } : node,
   );
 
+  const edges = useMemo(() => {
+    const names = new Map(canvasSteps(workflow, types, []).map(({ id, title }) => [id, title]));
+    return connections(workflow, selected).map(({ id, source, target }): ArrowEdge => {
+      const active = source === selected || target === selected || id === pointed;
+      const color = active ? 'var(--action)' : 'var(--edge)';
+      const arrow = { source, target };
+      return {
+        id,
+        source,
+        target,
+        type: 'arrow',
+        style: { stroke: color, strokeWidth: 1.5 },
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
+        data: {
+          between: `${names.get(source)} and ${names.get(target)}`,
+          pointed: id === pointed,
+          edit:
+            byHand && edits
+              ? { onAdd: () => edits.onAdd(arrow), onDelete: () => edits.onDeleteArrow(arrow) }
+              : null,
+        },
+      };
+    });
+  }, [workflow, types, selected, pointed, byHand, edits]);
+
   function onNodesChange(changes: NodeChangeset<StepNode>): void {
-    let next = selected;
-    for (const change of workflow.nodes.flatMap((node) => changes.getForNode(node.id))) {
-      if (change.type !== 'select') continue;
-      if (change.selected) next = change.id;
-      else if (next === change.id) next = null;
+    const all = workflow.nodes.flatMap((node) => changes.getForNode(node.id));
+    const moved = all.find((change) => change.type === 'position' && change.dragging);
+    if (moved?.type === 'position' && moved.position) {
+      setDrag({ id: moved.id, position: moved.position });
     }
-    if (next !== selected) onSelect(next);
+    const marks = all.filter((change) => change.type === 'select');
+    const chosen = marks.find((change) => change.selected);
+    if (chosen) onSelect(chosen.id);
+    else if (marks.some((change) => change.id === selected)) onSelect(null);
+  }
+
+  function canConnect({ source, target }: Connection | Edge): boolean {
+    return join(workflow, types, { source, target }) !== null;
   }
 
   return (
     <ReactFlow
-      nodes={nodes}
+      nodes={shown}
       edges={edges}
       nodeTypes={NODE_TYPES}
+      edgeTypes={EDGE_TYPES}
       onNodesChange={onNodesChange}
-      ariaLabelConfig={LABELS}
+      onNodeDragStop={(_event, node) => {
+        setDrag(null);
+        edits?.onMove(node.id, node.position);
+      }}
+      onEdgeMouseEnter={(_event, edge) => setPointed(edge.id)}
+      onEdgeMouseLeave={() => setPointed(null)}
+      isValidConnection={canConnect}
+      onConnect={({ source, target }) => edits?.onConnect({ source, target })}
+      connectionRadius={60}
+      connectOnClick={false}
+      ariaLabelConfig={LABELS(edits !== null)}
       className="light"
       minZoom={0.3}
       maxZoom={1.5}
-      nodesDraggable={false}
-      nodesConnectable={false}
+      snapToGrid
+      snapGrid={[20, 20]}
+      nodesDraggable={byHand}
+      nodesConnectable={byHand}
+      selectNodesOnDrag={false}
+      selectionKeyCode={null}
+      multiSelectionKeyCode={null}
       edgesFocusable={false}
       deleteKeyCode={null}
       elevateNodesOnSelect={false}
       panOnScroll
     >
       <Background gap={20} size={1.5} color="var(--canvas-dot)" />
-      <ZoomBar nodes={nodes} height={height} selected={selected} />
+      <ZoomBar nodes={nodes} height={height} selected={selected} fitted={fitted} />
+      {edits && <EditBar {...edits} onAdd={() => edits.onAdd(null)} />}
     </ReactFlow>
-  );
-}
-
-type ZoomBarProps = { nodes: StepNode[]; height: number; selected: string | null };
-
-function ZoomBar({ nodes, height, selected }: ZoomBarProps) {
-  const { zoomIn, zoomOut, getViewport, setViewport } = useReactFlow();
-  const zoom = useViewportStore((state) => state.transform[2]);
-  const canvasWidth = useViewportStore((state) => state.width);
-  const canvasHeight = useViewportStore((state) => state.height);
-
-  function showAll(): void {
-    void setViewport(fitViewport(nodes, height, { width: canvasWidth, height: canvasHeight }));
-  }
-
-  // Fits once the canvas has a size and again when that size changes, not on status updates.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `nodes` change with every status.
-  useEffect(() => {
-    if (canvasWidth > 0 && canvasHeight > 0) showAll();
-  }, [canvasWidth, canvasHeight]);
-
-  // The panel opens over the graph, so the step it belongs to is moved out from under it.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new selection moves the graph.
-  useEffect(() => {
-    const step = nodes.find((node) => node.id === selected);
-    if (!step || canvasWidth === 0) return;
-    const free = freeArea({ width: canvasWidth, height: canvasHeight });
-    void setViewport(reveal(step.position, height, getViewport(), free), { duration: 200 });
-  }, [selected]);
-
-  return (
-    <Panel position="bottom-left" className="zoom-bar">
-      <button type="button" aria-label="Zoom out" onClick={() => void zoomOut()}>
-        −
-      </button>
-      <span className="zoom-value">{Math.round(zoom * 100)}%</span>
-      <button type="button" aria-label="Zoom in" onClick={() => void zoomIn()}>
-        +
-      </button>
-      <button type="button" onClick={showAll}>
-        Fit
-      </button>
-    </Panel>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { readAddress, type Tab, writeAddress } from './address.js';
 import {
   createJob,
@@ -15,15 +15,8 @@ import { JobView } from './job-view.js';
 import { messageOf } from './message-of.js';
 import { TabSwitch } from './tab-switch.js';
 import { TopicForm } from './topic-form.js';
+import { useEdits } from './use-edits.js';
 import { useWorkflow } from './use-workflow.js';
-import {
-  chooseProvider,
-  cloudNote,
-  type Edits,
-  isChanged,
-  NO_EDITS,
-  withEdits,
-} from './workflow-edits.js';
 import { WorkflowView } from './workflow-view.js';
 
 type View =
@@ -33,7 +26,6 @@ type View =
 
 export function App() {
   const [tab, setTab] = useState<Tab>(() => readAddress(window.location.search).tab);
-  const [edits, setEdits] = useState<Edits>(NO_EDITS);
   const [view, setView] = useState<View>(() =>
     readAddress(window.location.search).job ? { kind: 'loading' } : { kind: 'form', error: null },
   );
@@ -52,12 +44,8 @@ export function App() {
   const job = view.kind === 'job' ? view.job : null;
   const jobId = job?.id ?? null;
   const { loaded: own, error: workflowError } = useWorkflow(jobId, view.kind !== 'loading');
-  const loaded = useMemo(
-    () => own && { ...own, workflow: withEdits(own.workflow, edits) },
-    [own, edits],
-  );
-  const note = loaded && cloudNote(loaded.workflow, loaded.types);
-  const topic = edits.topic ?? job?.topic ?? '';
+  const edits = useEdits(own, job?.topic ?? null);
+  const { loaded, topic, problem } = edits;
   const following = view.kind === 'job' && !isFinal(view.job.status);
 
   // While a job loads, the address already names it.
@@ -85,11 +73,12 @@ export function App() {
   }, [jobId, following]);
 
   async function start(newTopic: string): Promise<void> {
+    if (problem) return;
     // The default workflow is the API's to fill in; any other one is sent.
-    const sent = job || Object.keys(edits.providers).length > 0 ? (loaded?.workflow ?? null) : null;
+    const sent = job || edits.edited ? (loaded?.workflow ?? null) : null;
     try {
       const created = await createJob(newTopic, sent);
-      setEdits(NO_EDITS);
+      edits.clear();
       setView({ kind: 'job', job: created, notice: null });
     } catch (error) {
       const problem = messageOf(error);
@@ -117,13 +106,9 @@ export function App() {
     }
   }
 
-  function changeTopic(value: string): void {
-    setEdits((current) => ({ ...current, topic: value }));
-  }
-
   function startOver(): void {
     setTab('video');
-    setEdits(NO_EDITS);
+    edits.clear();
     setView({ kind: 'form', error: null });
   }
 
@@ -141,17 +126,9 @@ export function App() {
       {view.kind !== 'loading' && tab === 'workflow' && (
         <WorkflowView
           job={job}
-          loaded={loaded}
+          edits={edits}
           error={workflowError}
           notice={view.kind === 'job' ? view.notice : view.error}
-          topic={topic}
-          changed={isChanged(edits, job?.topic ?? null)}
-          note={note}
-          onTopic={changeTopic}
-          onProvider={(nodeId, provider) =>
-            own && setEdits(chooseProvider(edits, own.workflow, nodeId, provider))
-          }
-          onDiscard={() => setEdits(job ? NO_EDITS : { ...edits, providers: {} })}
           onRun={() => start(topic.trim())}
           onRetry={() => job && void retry(job)}
           onNewVideo={startOver}
@@ -160,9 +137,13 @@ export function App() {
       {view.kind === 'form' && tab === 'video' && (
         <TopicForm
           topic={topic}
-          onTopic={changeTopic}
-          cloudNote={note}
-          error={view.error}
+          onTopic={edits.setTopic}
+          cloudNote={edits.note}
+          error={
+            problem
+              ? `The workflow cannot run yet: ${problem} Open Workflow to fix it.`
+              : view.error
+          }
           onSubmit={start}
         />
       )}

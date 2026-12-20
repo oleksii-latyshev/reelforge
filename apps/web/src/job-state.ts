@@ -1,6 +1,7 @@
 import type { Job, JobEvent, Step } from './api.js';
 
-// The steps of the default workflow; a step of another workflow goes by its node id.
+// By step type: a node's id, with a number when the workflow has several ("voice-2"). A step with
+// any other id goes by that id.
 const STEP_LABELS: Record<string, { short: string; doing: string }> = {
   script: { short: 'Script', doing: 'Writing the script' },
   keyframes: { short: 'Keyframes', doing: 'Drawing keyframes' },
@@ -12,7 +13,10 @@ const STEP_LABELS: Record<string, { short: string; doing: string }> = {
 };
 
 export function stepTitle(name: string): string {
-  return STEP_LABELS[name]?.short ?? name;
+  const [, type = name, number] = /^(.+)-(\d+)$/.exec(name) ?? [];
+  const short = STEP_LABELS[type]?.short;
+  if (!short) return name;
+  return number ? `${short} ${number}` : short;
 }
 
 export function applyEvent(job: Job, event: JobEvent): Job {
@@ -44,7 +48,7 @@ export function describeJob(job: Job): string {
     case 'queued':
       return 'Waiting for the worker to start';
     case 'done':
-      return 'Your video is ready';
+      return job.video ? 'Your video is ready' : 'Finished. This workflow makes no video.';
     case 'failed': {
       const failed = job.steps.find((step) => step.status === 'failed');
       return failed ? `${stepTitle(failed.name)} step failed` : 'The job failed';
@@ -52,7 +56,7 @@ export function describeJob(job: Job): string {
     case 'running': {
       const running = job.steps.find((step) => step.status === 'running');
       if (!running) return 'Starting the next step';
-      const doing = STEP_LABELS[running.name]?.doing ?? `Running ${running.name}`;
+      const doing = STEP_LABELS[running.name]?.doing ?? `Running ${stepTitle(running.name)}`;
       const scene = sceneText(running);
       return scene ? `${doing} · ${scene}` : doing;
     }

@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react';
 import './step-panel.css';
-import type { NodeType, Provider, Step, WorkflowNode } from './api.js';
+import type { NodeType, Provider, Step, Workflow, WorkflowNode } from './api.js';
 import { formatMemory, formatSeconds } from './job-state.js';
+import { StepConnections } from './step-connections.js';
 import { TOPIC_MAX_LENGTH } from './topic-form.js';
+import { stepName } from './workflow-graph.js';
 
 type Props = {
+  workflow: Workflow;
+  types: NodeType[];
   node: WorkflowNode;
-  type: NodeType | undefined;
   /** How the step went in the job on screen; undefined before a run. */
   step: Step | undefined;
   /** Why nothing can be changed now, or null when it can. */
@@ -17,11 +20,15 @@ type Props = {
   takeFocus: boolean;
   onTopic: (topic: string) => void;
   onProvider: (id: string) => void;
+  /** Joins an input, `node.port`, to an output, or frees it with null. */
+  onConnect: (to: string, from: string | null) => void;
+  onDelete: () => void;
   onClose: () => void;
 };
 
 export function StepPanel(props: Props) {
-  const { node, type, step, locked, takeFocus, onProvider, onClose } = props;
+  const { workflow, types, node, step, locked, takeFocus, onProvider, onClose } = props;
+  const type = types.find((candidate) => candidate.type === node.type);
   const heading = useRef<HTMLHeadingElement>(null);
   const local = type?.providers.filter((provider) => provider.local) ?? [];
   const cloud = type?.providers.filter((provider) => !provider.local) ?? [];
@@ -42,7 +49,7 @@ export function StepPanel(props: Props) {
     >
       <div className="step-panel-head">
         <h3 id="step-panel-title" className="title" ref={heading} tabIndex={-1}>
-          {type?.title ?? node.type}
+          {stepName(node, types)}
         </h3>
         <button type="button" className="step-panel-close" aria-label="Close" onClick={onClose}>
           ×
@@ -53,10 +60,21 @@ export function StepPanel(props: Props) {
       {node.type === 'topic' && <TopicField {...props} />}
       {local.length > 0 && <Choices title="This Mac" providers={local} {...choice} />}
       {cloud.length > 0 && <Choices title="Cloud" providers={cloud} {...choice} />}
-      {locked && type && (type.providers.length > 1 || node.type === 'topic') && (
-        <p className="footnote">{locked}</p>
-      )}
+      <StepConnections
+        workflow={workflow}
+        types={types}
+        id={node.id}
+        locked={locked !== null}
+        onConnect={props.onConnect}
+      />
       {step && <Measured step={step} />}
+      {locked ? (
+        <p className="footnote">{locked}</p>
+      ) : (
+        <button type="button" className="step-panel-delete" onClick={props.onDelete}>
+          Delete step
+        </button>
+      )}
     </section>
   );
 }

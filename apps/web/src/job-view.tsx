@@ -47,6 +47,12 @@ export function JobView({ job, notice, onRetry, onRegenerate, onNewVideo }: Prop
 
       {job.scenes.length > 0 && <SceneGrid job={job} onRegenerate={onRegenerate} />}
 
+      {job.status === 'done' && !job.video && (
+        <button className="button-secondary" type="button" onClick={onNewVideo}>
+          New video
+        </button>
+      )}
+
       {job.status === 'done' && job.video && (
         <section className="card result" aria-labelledby="result-title">
           <h2 id="result-title" className="title">

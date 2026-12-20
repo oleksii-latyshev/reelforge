@@ -101,13 +101,18 @@ describe('describeJob', () => {
   it('names a step of another workflow by its node id', () => {
     const steps = [step({ name: 'second-take', status: 'running' })];
     expect(describeJob(job({ status: 'running', steps }))).toBe('Running second-take');
+    const voice = [step({ name: 'voice-2', status: 'running' })];
+    expect(describeJob(job({ status: 'running', steps: voice }))).toBe('Running Voice 2');
     const failed = [step({ name: 'second-take', status: 'failed' })];
     expect(describeJob(job({ status: 'failed', steps: failed }))).toBe('second-take step failed');
   });
 
   it('covers queued, finished and failed jobs', () => {
     expect(describeJob(job())).toBe('Waiting for the worker to start');
-    expect(describeJob(job({ status: 'done' }))).toBe('Your video is ready');
+    expect(describeJob(job({ status: 'done', video: 'assemble/final.mp4' }))).toBe(
+      'Your video is ready',
+    );
+    expect(describeJob(job({ status: 'done' }))).toMatch('makes no video');
     const steps = [step({ name: 'voice', status: 'failed' })];
     expect(describeJob(job({ status: 'failed', steps }))).toBe('Voice step failed');
   });

@@ -2,7 +2,8 @@
 // `GET /api/nodes` and `GET /api/workflows/templates` with no cloud key set; save it again when
 // the registry or the template changes.
 
-import type { Job, NodeType, Workflow } from '../src/api.js';
+import type { Job, NodeType, Workflow, WorkflowNode } from '../src/api.js';
+import { tidyUp } from '../src/tidy-up.js';
 import recorded from './mock-workflow.json' with { type: 'json' };
 
 /** As recorded, but with an ElevenLabs key, so choosing a cloud model can be clicked through. */
@@ -26,6 +27,13 @@ export function jobWorkflow(topic: string, workflow: Workflow = defaultWorkflow(
     node.type === 'topic' ? { ...node, params: { text: topic } } : node,
   );
   return { ...workflow, nodes };
+}
+
+/** The steps a job reports: every node but the topic, columns from the left as a stand-in for the scheduler. */
+export function stepsOf(workflow: Workflow = defaultWorkflow()): WorkflowNode[] {
+  return tidyUp(workflow)
+    .nodes.filter((node) => node.type !== 'topic')
+    .sort((a, b) => a.position.x - b.position.x);
 }
 
 /** The answer to a GET about workflows, or null for any other path. */

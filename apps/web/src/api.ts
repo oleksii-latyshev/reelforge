@@ -63,6 +63,8 @@ export type NodeType = {
   description: string;
   inputs: Ports;
   outputs: Ports;
+  /** JSON Schema of the step's settings. */
+  params: { properties?: Record<string, { default?: unknown } | undefined> };
   providers: Provider[];
 };
 
