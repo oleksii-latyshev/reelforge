@@ -14,6 +14,7 @@ const isFlat = () => root.classList.contains('flat');
 /** Without WebGL, or when the reader asked for less motion, the story is ordinary sections. */
 function showSections() {
   root.classList.add('flat');
+  byId('opening').remove();
   for (const copy of copies) copy.removeAttribute('style');
   stage.removeAttribute('style');
   stage.classList.remove('dark');

@@ -69,7 +69,8 @@ The Python workspace's `package.json` scripts call `uv run --frozen` against the
   included; it generates nothing and says so. The real editor (Stage 11) replaces it.
 
 `.github/workflows/landing.yml` runs on every pull request and push to `main` that changes
-`landing/`. It builds the site and measures it with Lighthouse (mobile, the median of three runs).
+`landing/`. It builds the site and measures it with Lighthouse (mobile, the median of three runs), with WebGL
+drawn in software because the runner has no GPU.
 All four scores must be 100 (`landing/lighthouserc.json`); the scores go to a comment on the pull
 request. A push to `main` that passes is deployed to GitHub Pages, at
 `https://oleksii-latyshev.github.io/reelforge/`. `bun run --cwd landing lighthouse` measures the last

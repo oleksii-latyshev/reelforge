@@ -20,8 +20,8 @@ function makeScene() {
   return { scene, camera: new PerspectiveCamera(FOV, 1, 0.1, 60) };
 }
 
-function play(canvas: OffscreenCanvas, first: Size) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+function play(canvas: OffscreenCanvas, context: WebGL2RenderingContext, first: Size) {
+  const renderer = new WebGLRenderer({ canvas, context });
   const { scene, camera } = makeScene();
   const cards = makeCards(scene, makeSheet(first.width < 780));
   const acts = [cards.act, makeNarration(scene, cards.lead), makeMemory(scene), makeBoard(scene)];
@@ -77,10 +77,8 @@ addEventListener('message', ({ data }: MessageEvent<ToScene>) => {
     receive?.(data);
     return;
   }
-  try {
-    receive = play(data.canvas, data.size);
-  } catch (error) {
-    console.warn('No WebGL', error);
-    tell('failed');
-  }
+  // Asked for here, because three.js reports a machine without WebGL as an error.
+  const context = data.canvas.getContext('webgl2', { antialias: true, alpha: true });
+  if (context) receive = play(data.canvas, context, data.size);
+  else tell('failed');
 });
