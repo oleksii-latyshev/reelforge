@@ -1,5 +1,6 @@
 .track {
   position: relative;
+  height: var(--length);
 }
 .stage {
   position: sticky;
@@ -7,6 +8,21 @@
   height: 100svh;
   overflow: hidden;
   background: var(--ground);
+}
+/* As high as the stage, with the first card where the scene puts it: 60% across, or centred. */
+.opening img {
+  position: absolute;
+  left: 60%;
+  top: 0;
+  width: auto;
+  max-width: none;
+  height: 100%;
+  translate: -23.1% 0;
+  pointer-events: none;
+}
+.ready .opening {
+  visibility: hidden;
+  transition: visibility 0s 0.6s;
 }
 #world {
   position: absolute;
@@ -16,7 +32,22 @@
   opacity: 0;
   transition: opacity 0.6s;
 }
-.ready #world {
+.ready /* As high as the stage, with the first card where the scene puts it: 60% across, or centred. */
+.opening img {
+  position: absolute;
+  left: 60%;
+  top: 0;
+  width: auto;
+  max-width: none;
+  height: 100%;
+  translate: -23.1% 0;
+  pointer-events: none;
+}
+.ready .opening {
+  visibility: hidden;
+  transition: visibility 0s 0.6s;
+}
+#world {
   opacity: 1;
 }
 .copy {
@@ -140,13 +171,17 @@ html:not(.flat) .bars {
   clip-path: inset(50%);
 }
 @media (max-aspect-ratio: 1 / 1) {
+  .opening img {
+    left: 50%;
+    translate: -35.6% 0;
+  }
   .copy.left,
   .copy.mid {
     left: 24px;
     right: 24px;
     top: 76px;
     width: auto;
-    translate: 0 0;
+    translate: none;
     gap: 14px;
   }
   .copy.mid {

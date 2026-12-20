@@ -1,0 +1,74 @@
+---
+import { steps, toneOf, topic, voice } from '../recording.js';
+import { TOTAL } from '../story/timeline.js';
+import Opening from './opening.astro';
+
+const MEMORY = 16; // GB
+---
+
+<div class="track" id="track" style={`--length: ${TOTAL + 100}vh`}>
+  <div class="stage" id="stage">
+    <Opening />
+    <canvas id="world" aria-hidden="true"></canvas>
+    <section class="copy left" data-c="0">
+      <h1>Turn a topic into a short video.</h1>
+      <p>Reelforge writes the script, draws every scene, then adds a voice and captions. It all runs on your Mac, for free.</p>
+      <div class="row">
+        <a class="pill big" href="demo/index.html">Try the demo</a>
+        <button type="button" class="plain link" data-to="1">See how it works</button>
+      </div>
+      <img class="still" src="media/octopus-1.jpg" width="576" height="1024" alt="A small orange octopus in a teal bandana, from a video made by Reelforge" loading="lazy" />
+    </section>
+    <section class="copy mid" data-c="1">
+      <h2>It starts with one sentence.</h2>
+      <p>A language model on your Mac turns the topic into short scenes.</p>
+      <div class="topic"><span id="typed">{topic}</span><i></i></div>
+    </section>
+    <section class="copy mid" data-c="2">
+      <h2>Every scene gets a picture.</h2>
+      <p>FLUX draws them one by one, about 80 seconds each. This is the slow part.</p>
+      <img class="still" src="media/octopus-2.jpg" width="576" height="1024" alt="Scene 2: the octopus holding two hearts" loading="lazy" />
+    </section>
+    <section class="copy left" data-c="3">
+      <h2>A flat picture gets depth.</h2>
+      <p>Another model works out how far away everything is: white is near, black is far. This relief is built from its real depth map.</p>
+      <img class="still" src="media/octopus-depth-1.jpg" width="576" height="1024" alt="Depth map of scene 1: the octopus is white, the background is black" loading="lazy" />
+    </section>
+    <section class="copy left" data-c="4">
+      <h2>So the camera can move.</h2>
+      <p>Near things shift more than far ones, and a still picture becomes a shot. All six shots took 44 seconds.</p>
+    </section>
+    <section class="copy left" data-c="5">
+      <h2>A voice reads it. Captions keep time.</h2>
+      <p class="words" id="words">{voice.words.map((word) => <><span>{word.text}</span>{' '}</>)}</p>
+      <button type="button" class="pill quiet" id="listen">Listen to this scene</button>
+    </section>
+    <section class="copy left" data-c="6">
+      <h2>Ten minutes later, it’s a video.</h2>
+      <p>39.6 seconds long, made in 10 minutes 20 seconds on a MacBook Pro with M1 Pro and 16 GB of memory.</p>
+      <button type="button" class="pill quiet" id="sound">Play with sound</button>
+    </section>
+    <section class="copy left" data-c="7">
+      <h2>One heavy model at a time.</h2>
+      <p>Each model loads, does its work and leaves. That is how the whole run fits in a 16 GB Mac.</p>
+      <div class="now" aria-hidden="true"><b id="gb">0 GB</b><span id="who"></span></div>
+      <ul class="bars">
+        {
+          steps.map((step) => (
+            <li>
+              <span>{step.name}</span>
+              <i style={`width: ${(step.peak / MEMORY) * 100}%; background: ${toneOf(step)}`} />
+              <span>{step.peak.toFixed(1)} GB</span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+    <section class="copy mid" data-c="8">
+      <h2>Next: change any step.</h2>
+      <p>A workflow editor is on the way: swap a model, add a step, leave a note. The design is in the demo, ready to click through.</p>
+      <img class="still flat" src="media/editor.jpg" width="2000" height="1056" alt="Design of the workflow editor: connected steps from topic to final video" loading="lazy" />
+    </section>
+    <video id="film" src="media/octopus.mp4" width="576" height="1024" muted loop playsinline preload="none" aria-label="Why octopuses have three hearts"></video>
+  </div>
+</div>

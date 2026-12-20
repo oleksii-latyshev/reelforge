@@ -1,0 +1,15 @@
+---
+type Props = { way: 'across' | 'down'; lines: string[] };
+const { way, lines } = Astro.props;
+---
+
+<g class={way}>
+  {
+    lines.map((line) => (
+      <>
+        <path d={line} />
+        <path class="pulse" d={line} pathLength="100" />
+      </>
+    ))
+  }
+</g>

@@ -7,11 +7,17 @@ import { type Act, step } from './timeline.js';
 export function makeFilm(camera: Camera, film: HTMLVideoElement, silence: () => void): Act {
   const stage = byId('stage');
   let place = { x: 0, y: 0, s: 1 };
+  const load = () => {
+    if (film.poster) return;
+    film.poster = 'media/octopus-1.jpg';
+    film.preload = 'metadata';
+  };
   return {
     layout(view) {
       place = mainPlace(view);
     },
     draw(t) {
+      if (t > 5) load();
       const shown = step(t, 6.5, 6.56) * (1 - step(t, 6.88, 6.95));
       film.style.opacity = String(shown);
       if (shown <= 0.01) {

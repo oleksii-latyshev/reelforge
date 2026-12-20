@@ -1,0 +1,28 @@
+---
+// The first frame of the 3D scene as a picture: it is on screen at once, and the live scene fades
+// in over it when the reader starts to move.
+import { getImage } from 'astro:assets';
+import tall from '../assets/opening-tall.webp';
+import wide from '../assets/opening-wide.webp';
+
+const shrink = (src: ImageMetadata, widths: number[]) =>
+  getImage({ src, widths, format: 'avif', quality: 60 });
+const wideSet = await shrink(wide, [700, 1030, 1545, 2060]);
+const tallSet = await shrink(tall, [500, 740, 1100, 1475]);
+// Both pictures are as high as the screen, so their width follows from its height.
+const sizes = (picture: ImageMetadata) => `${Math.round((picture.width / picture.height) * 100)}vh`;
+---
+
+<picture class="opening" id="opening">
+  <source
+    media="(max-aspect-ratio: 1/1)"
+    type="image/avif"
+    srcset={tallSet.srcSet.attribute}
+    sizes={sizes(tall)}
+    width={tall.width}
+    height={tall.height}
+  />
+  <source media="(max-aspect-ratio: 1/1)" srcset={tall.src} width={tall.width} height={tall.height} />
+  <source type="image/avif" srcset={wideSet.srcSet.attribute} sizes={sizes(wide)} />
+  <img src={wide.src} width={wide.width} height={wide.height} alt="" fetchpriority="high" />
+</picture>

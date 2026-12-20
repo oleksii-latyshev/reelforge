@@ -18,8 +18,9 @@ reelforge/
 │       │       └── cloud/    # elevenlabs, fal, replicate               (stage 7)
 │       └── tests/
 │           └── fixtures/     # recorded cloud API responses
-├── landing/                  # public site: 3D scroll story (Vite, three.js) and the demo
+├── landing/                  # public site: 3D scroll story (Astro, three.js) and the demo
 │   ├── public/demo/          # clickable prototype on recorded runs, plain files, not linted
+│   ├── src/components/       # one Astro component per section of the page
 │   └── src/story/            # the 3D scene, one file per part; timeline.ts holds the playhead
 ├── docs/                     # this documentation; index in docs/README.md
 ├── jobs/                     # job artifacts, git-ignored
@@ -48,19 +49,30 @@ The Python workspace's `package.json` scripts call `uv run --frozen` against the
 
 ### Landing page
 
-`landing/` is a static site. `bun run --cwd landing site` serves it on port 4321; it is not part of
+`landing/` is a static Astro site. `bun run --cwd landing site` serves it on port 4321; it is not part of
 `bun run dev`. `build`, `check-types` and `test` run through Turborepo like the other workspaces.
 
 - The scroll position is the playhead of one 3D scene. Pictures, depth maps, narration, step times
   and memory come from the recorded gallery runs (`src/recording.json`, `src/voice.json`,
   `public/story/`).
-- With reduced motion or without WebGL the story is shown as ordinary sections.
+- The text is in the HTML. three.js and the pictures of the scene load at the reader's first move
+  (pointer, touch, key or scroll); until then the opening is a picture of the same frame,
+  `src/assets/opening-*.webp`. Take these pictures again when the opening pose, its pictures or the
+  canvas size rules change, or the switch to the live scene becomes visible.
+- With reduced motion, without WebGL or without scripts the story is shown as ordinary sections.
+- "Under the hood" (`src/components/services.astro`) is a simplified
+  [system shape](../architecture/overview.md#system-shape); change both together.
 - `public/demo/` replays recorded runs and shows the design of the workflow editor, unbuilt steps
   included; it generates nothing and says so. The real editor (Stage 11) replaces it.
 
-Every push to `main` that changes `landing/` deploys it to GitHub Pages
-(`.github/workflows/landing.yml`), at `https://oleksii-latyshev.github.io/reelforge/`. The workflow
-is skipped while the repository is private. After making it public, turn Pages on once and start
+`.github/workflows/landing.yml` runs on every pull request and push to `main` that changes
+`landing/`. It builds the site and measures it with Lighthouse (mobile, the median of three runs).
+All four scores must be 100 (`landing/lighthouserc.json`); the scores go to a comment on the pull
+request. A push to `main` that passes is deployed to GitHub Pages, at
+`https://oleksii-latyshev.github.io/reelforge/`. `bun run --cwd landing lighthouse` measures the last
+build locally.
+
+The workflow is skipped while the repository is private. After making it public, turn Pages on once and start
 the first deployment:
 
 ```bash

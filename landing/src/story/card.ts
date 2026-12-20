@@ -48,8 +48,8 @@ export function makeCard(scene: Scene, picture: string, page?: number, loaded?: 
   const opacity = { value: 1 };
   const relief = { value: 0 };
   const uniforms = {
-    uPicture: { value: loadTexture(`story/${picture}.jpg`, loaded) },
-    uDepth: { value: loadTexture(`story/${picture}-depth.jpg`, loaded) },
+    uPicture: { value: loadTexture(`story/${picture}.webp`, loaded) },
+    uDepth: { value: loadTexture(`story/${picture}-depth.webp`, loaded) },
     uScript: { value: page === undefined ? blank : scriptPage(page) },
     uPage: { value: 0 },
     uScan: { value: 0 },

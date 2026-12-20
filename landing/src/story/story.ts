@@ -1,10 +1,4 @@
-import {
-  DirectionalLight,
-  HemisphereLight,
-  PerspectiveCamera,
-  Scene,
-  type WebGLRenderer,
-} from 'three';
+import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { byId } from '../dom.js';
 import type { Sound } from '../sound.js';
 import { makeBoard } from './board.js';
@@ -12,8 +6,7 @@ import { makeCards } from './cards.js';
 import { makeFilm } from './film.js';
 import { makeMemory } from './memory.js';
 import { makeNarration } from './narration.js';
-import { makePage } from './page.js';
-import { mix, playheadAt, TOTAL } from './timeline.js';
+import { type Act, mix, playheadAt } from './timeline.js';
 
 const DISTANCE = 2 / Math.tan((15 * Math.PI) / 180); // from here the view is 4 units high
 
@@ -40,17 +33,18 @@ function trackPointer() {
   return pointer;
 }
 
-export type StoryParts = { copies: HTMLElement[]; words: HTMLElement[]; sound: Sound };
+export type StoryParts = { page: Act; progress: () => number; sound: Sound };
 
 /** One 3D scene played by the scroll position: `track` is tall, `stage` sticks to the screen. */
-export function playStory(renderer: WebGLRenderer, { copies, words, sound }: StoryParts) {
-  const track = byId('track');
+export function playStory({ page, progress, sound }: StoryParts) {
   const stage = byId('stage');
-  track.style.height = `${TOTAL + 100}vh`;
+  const canvas = byId<HTMLCanvasElement>('world');
+  const words = [...byId('words').querySelectorAll('span')];
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   const { scene, camera } = makeScene();
   const cards = makeCards(scene, () => stage.classList.add('ready'));
   const acts = [
-    makePage(copies),
+    page,
     cards.act,
     makeNarration(scene, cards.lead, words, sound.voice),
     makeFilm(camera, sound.film, sound.silence),
@@ -69,25 +63,28 @@ export function playStory(renderer: WebGLRenderer, { copies, words, sound }: Sto
   new ResizeObserver(resize).observe(stage);
   resize();
 
-  const progress = () => (scrollY - track.offsetTop) / (track.offsetHeight - innerHeight);
   const pointer = trackPointer();
   const tilt = { x: 0, y: 0 };
   let t = playheadAt(progress());
+  let began = 0; // the scene starts at rest, exactly like the picture it replaces
 
-  renderer.setAnimationLoop((now) => {
+  const draw = (now: number) => {
+    began ||= now;
     const target = playheadAt(progress());
     // Follow the scroll softly, but jump when the reader jumped.
     t = Math.abs(target - t) > 1.2 ? target : mix(t, target, 0.14);
-    if (scrollY > track.offsetTop + track.offsetHeight) {
-      if (!sound.film.paused) sound.film.pause();
-      return;
-    }
     tilt.x = mix(tilt.x, pointer.x, 0.06);
     tilt.y = mix(tilt.y, pointer.y, 0.06);
     camera.position.set(tilt.x * 0.7, -tilt.y * 0.4, DISTANCE);
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld();
-    for (const act of acts) act.draw(t, now);
+    for (const act of acts) act.draw(t, now - began);
     renderer.render(scene, camera);
-  });
+  };
+
+  // Nothing is drawn while the story is off the screen.
+  new IntersectionObserver(([entry]) => {
+    renderer.setAnimationLoop(entry?.isIntersecting ? draw : null);
+    if (!entry?.isIntersecting && !sound.film.paused) sound.film.pause();
+  }).observe(byId('track'));
 }
