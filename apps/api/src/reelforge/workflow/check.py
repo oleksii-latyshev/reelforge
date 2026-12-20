@@ -17,19 +17,19 @@ from reelforge.workflow.model import (
 )
 from reelforge.workflow.nodes import NODE_TYPES
 
-# The highest peak of a step in GB (1024³ bytes) over the real runs on the M1 Pro, by the model it
-# loads or, without one, by its type: docs/engineering/benchmarks.md › Peak memory by step. A step
-# that is not here is reported as not measured; never add a number that was not measured.
+# The highest peak of a step over the real runs on the M1 Pro, in GB (1024³ bytes) rounded up, by
+# the model it loads or, without one, by its type: docs/engineering/benchmarks.md › Peak memory by
+# step. A step that is not here is reported as not measured; never add a number nobody measured.
 MEASURED_GB = {
-    "topic": 0.0,
+    "topic": 0.1,
     "ollama": 6.1,
-    "mflux": 10.7,
-    "depth-anything": 1.6,
-    "kokoro": 4.2,
+    "mflux": 10.8,
+    "depth-anything": 1.7,
+    "kokoro": 4.3,
     "whisper": 3.2,
-    "parallax": 1.4,
-    "ltx-video": 9.7,
-    "assemble": 0.6,
+    "parallax": 1.5,
+    "ltx-video": 9.8,
+    "assemble": 0.7,
 }
 
 

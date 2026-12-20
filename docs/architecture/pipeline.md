@@ -237,13 +237,13 @@ The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by th
 and the GPU. Only one heavy model is loaded at a time; the peak of a run is the peak of its largest
 step, not the sum. The limit is 11 GB peak memory per step, leaving about 5 GB for the OS and a
 browser; the model manager prints a warning when a step goes over it. The largest step,
-`keyframes`, peaks at 10.7 GB ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)).
+`keyframes`, peaks at 10.8 GB ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)).
 
 GB means 1024³ bytes everywhere in Reelforge: in the limit, the app and the docs. A
 `peak_memory_mb` of 10914 is therefore 10.7 GB, under the limit of 11264.
 
 `POST /api/workflows/check` gives the peak of a workflow before it runs: its heaviest step, from
-the highest measured peak of each model (`apps/api/src/reelforge/workflow/check.py`). A step whose
+the highest measured peak of each model, rounded up (`apps/api/src/reelforge/workflow/check.py`). A step whose
 model was not measured is named instead of guessed. When a model is added or its settings change,
 measure it, then update the table there and in the benchmarks.
 

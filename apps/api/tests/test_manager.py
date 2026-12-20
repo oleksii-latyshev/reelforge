@@ -1,5 +1,6 @@
 import json
 import sys
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -67,3 +68,26 @@ def test_a_server_stopped_during_the_step_still_counts(monkeypatch: pytest.Monke
     assert manager.peak() >= 9 * 1024**3
     manager.reset_peak()
     assert manager.stopped_servers == []
+
+
+def test_the_previous_model_is_gone_before_the_next_peak_is_measured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Flux released after the reset made depth's peak 7.6 GB instead of 1.6.
+    events: list[str] = []
+
+    class Named:
+        def __init__(self, name: str) -> None:
+            self.name = name
+            events.append(f"load {name}")
+
+        def unload(self) -> None:
+            events.append(f"unload {self.name}")
+
+    monkeypatch.setattr(manager, "reset_peak", lambda: events.append("reset"))
+    loaded = manager.Loaded()
+    for name, model in (("a", "flux"), ("b", "flux"), ("c", "depth")):
+        step = Step(name, partial(Named, model), lambda job, loaded: None, model)
+        run_step(step, tmp_path, loaded)
+
+    assert events == ["reset", "load flux", "reset", "unload flux", "reset", "load depth"]

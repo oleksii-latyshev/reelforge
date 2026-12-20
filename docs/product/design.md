@@ -146,7 +146,7 @@ unless the system asks for reduced motion.
 | Undo, Redo | Any change to the graph or to a model, not the topic. Discard changes can be undone too | 3 |
 | Tidy up | Lays the graph out again in columns, with short arrows; the built-in workflow stays as it is | 3 |
 | Cannot run | The line above the canvas names the first step that misses an input, and Run opens it. The Video form shows the same line | 3 |
-| Checks before a run | Lines above the canvas, gone while the job runs: the peak memory against the limit and its step ("Peak memory 10.7 of 11 GB, at Keyframes."), in `destructive` above the limit; the steps not measured; the steps whose result nothing uses. None of them stops a run. An unused step has a dashed border and "Nothing uses it" in place of the model | 4 |
+| Checks before a run | Lines above the canvas, gone while the job runs: the peak memory against the limit and its step ("Peak memory 10.8 of 11 GB, at Keyframes."), in `destructive` above the limit; the steps not measured; the steps whose result nothing uses. None of them stops a run. Without a step that makes a video, the main line says that the workflow makes none. An unused step has a dashed border and "Nothing uses it" in place of the model | 4 |
 | Your instructions, Style | A text for the Script step, added to Reelforge's own rules; a style for Keyframes, from the script or your own, with presets and a preview of the full prompt | 5 |
 | Notes | Yellow sticky notes, dragged like steps | 6 |
 | Share | Copy as JSON, export and import a file: steps, layout and notes, never keys | 6 |

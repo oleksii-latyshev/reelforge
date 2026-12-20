@@ -114,7 +114,7 @@ def test_the_default_workflow_is_ready_and_under_the_limit(
 ) -> None:
     assert ask(client, default()) == {
         "problems": [],
-        "peak": {"node": "keyframes", "gb": 10.7},
+        "peak": {"node": "keyframes", "gb": 10.8},
         "limit_gb": 11.0,
         "unmeasured": [],
         "unused": [],
@@ -171,7 +171,7 @@ def test_video_scenes_count_the_video_model(client: TestClient) -> None:
     graph = without(default(), "topic", "script", "keyframes", "depth", "voice", "subtitles")
     next(n for n in graph["nodes"] if n["id"] == "motion")["params"]["video"] = True
 
-    assert ask(client, graph)["peak"] == {"node": "motion", "gb": 9.7}
+    assert ask(client, graph)["peak"] == {"node": "motion", "gb": 9.8}
 
 
 def test_the_peak_can_be_over_the_limit(

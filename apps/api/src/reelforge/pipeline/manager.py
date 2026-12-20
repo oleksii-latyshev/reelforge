@@ -83,7 +83,8 @@ def run_step(step: Step[Any], job_dir: Path, loaded: Loaded | None = None) -> St
     """
     key = step.model_key
     shared = loaded if loaded is not None and key is not None else None
-    if loaded is not None and shared is None:
+    if loaded is not None and (key is None or loaded.key != key):
+        # Before the reset: otherwise this step's peak counts the model of the step before it.
         loaded.release()
     reset_peak()
     started = time.monotonic()

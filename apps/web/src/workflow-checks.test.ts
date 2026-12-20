@@ -6,7 +6,8 @@ import shared from '../../api/tests/fixtures/workflow-checks.json' with { type: 
 import { check as mockCheck, nodeTypes as types } from '../dev/mock-workflow.js';
 import type { Workflow, WorkflowCheck } from './api.js';
 import { checkNotes } from './check-notes.js';
-import { inputsOf, join, problemLine } from './graph-edits.js';
+import { deleteStep, inputsOf, join, problemLine } from './graph-edits.js';
+import { makesVideo } from './workflow-graph.js';
 
 const CASES: { name: string; workflow: Workflow; check: WorkflowCheck; arrows: string[][] }[] =
   shared;
@@ -38,6 +39,15 @@ describe.each(CASES)('$name', ({ workflow, check, arrows }) => {
   });
 });
 
+describe('makesVideo', () => {
+  it('is false once the step that assembles the video is deleted', () => {
+    const [standard] = CASES;
+    if (!standard) throw new Error('workflow-checks.json has no cases');
+    expect(makesVideo(standard.workflow, types)).toBe(true);
+    expect(makesVideo(deleteStep(standard.workflow, 'assemble'), types)).toBe(false);
+  });
+});
+
 describe('checkNotes', () => {
   const [standard, seconds] = CASES;
   if (!standard || !seconds) throw new Error('workflow-checks.json has no cases');
@@ -46,7 +56,7 @@ describe('checkNotes', () => {
 
   it('states the peak of the default workflow without a warning', () => {
     expect(notes({})).toEqual({
-      memory: 'Peak memory 10.7 of 11 GB, at Keyframes.',
+      memory: 'Peak memory 10.8 of 11 GB, at Keyframes.',
       overLimit: false,
       unused: null,
     });
@@ -60,7 +70,7 @@ describe('checkNotes', () => {
 
   it('names the steps that were not measured', () => {
     expect(notes({ unmeasured: ['voice', 'motion'] }).memory).toBe(
-      'Peak memory 10.7 of 11 GB, at Keyframes. Not measured: Voice, Motion.',
+      'Peak memory 10.8 of 11 GB, at Keyframes. Not measured: Voice, Motion.',
     );
     expect(notes({ peak: null, unmeasured: ['voice'] }).memory).toBe('Not measured: Voice.');
   });

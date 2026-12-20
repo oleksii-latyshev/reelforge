@@ -175,7 +175,7 @@
       "problems": [],
       "peak": {
         "node": "keyframes",
-        "gb": 10.7
+        "gb": 10.8
       },
       "limit_gb": 11.0,
       "unmeasured": [],
@@ -391,7 +391,7 @@
       "problems": [],
       "peak": {
         "node": "keyframes",
-        "gb": 10.7
+        "gb": 10.8
       },
       "limit_gb": 11.0,
       "unmeasured": [],
@@ -566,7 +566,7 @@
       ],
       "peak": {
         "node": "keyframes",
-        "gb": 10.7
+        "gb": 10.8
       },
       "limit_gb": 11.0,
       "unmeasured": [],
