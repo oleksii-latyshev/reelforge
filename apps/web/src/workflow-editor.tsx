@@ -3,7 +3,6 @@ import { isFinal, type Job, type NodeType } from './api.js';
 import {
   type Arrow,
   addStep,
-  chooseProvider,
   connect,
   deleteArrow,
   deleteStep,
@@ -11,6 +10,7 @@ import {
   join,
   library,
   moveStep,
+  setParam,
 } from './graph-edits.js';
 import { StepLibrary } from './step-library.js';
 import { StepPanel } from './step-panel.js';
@@ -226,7 +226,9 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
             topicMissing={topicMissing && !topic.trim()}
             takeFocus={takeFocus}
             onTopic={props.edits.setTopic}
-            onProvider={(provider) => onChange(chooseProvider(workflow, node.id, provider))}
+            onParam={(name, value, key) =>
+              onChange(setParam(workflow, node.id, name, value), key && `${key} ${node.id}`)
+            }
             onConnect={(to, from) =>
               onChange(from ? connect(workflow, { from, to }) : disconnect(workflow, to))
             }

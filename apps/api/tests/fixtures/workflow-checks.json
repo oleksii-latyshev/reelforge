@@ -20,7 +20,8 @@
           "id": "script",
           "type": "script",
           "params": {
-            "provider": "ollama"
+            "provider": "ollama",
+            "instructions": ""
           },
           "position": {
             "x": 240.0,
@@ -31,7 +32,8 @@
           "id": "keyframes",
           "type": "keyframes",
           "params": {
-            "provider": "mflux"
+            "provider": "mflux",
+            "style": ""
           },
           "position": {
             "x": 480.0,
@@ -204,7 +206,8 @@
           "id": "script",
           "type": "script",
           "params": {
-            "provider": "ollama"
+            "provider": "ollama",
+            "instructions": ""
           },
           "position": {
             "x": 240.0,
@@ -215,7 +218,8 @@
           "id": "keyframes",
           "type": "keyframes",
           "params": {
-            "provider": "mflux"
+            "provider": "mflux",
+            "style": ""
           },
           "position": {
             "x": 480.0,
@@ -291,7 +295,8 @@
           "id": "keyframes-2",
           "type": "keyframes",
           "params": {
-            "provider": "mflux"
+            "provider": "mflux",
+            "style": ""
           },
           "position": {
             "x": 480.0,
@@ -426,7 +431,8 @@
           "id": "script",
           "type": "script",
           "params": {
-            "provider": "ollama"
+            "provider": "ollama",
+            "instructions": ""
           },
           "position": {
             "x": 240.0,
@@ -437,7 +443,8 @@
           "id": "keyframes",
           "type": "keyframes",
           "params": {
-            "provider": "mflux"
+            "provider": "mflux",
+            "style": ""
           },
           "position": {
             "x": 480.0,
@@ -584,7 +591,8 @@
           "id": "script",
           "type": "script",
           "params": {
-            "provider": "ollama"
+            "provider": "ollama",
+            "instructions": ""
           },
           "position": {
             "x": 240.0,

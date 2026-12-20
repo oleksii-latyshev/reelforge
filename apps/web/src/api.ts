@@ -57,6 +57,13 @@ export type Provider = {
   live: boolean;
 };
 
+export type ParamSchema = {
+  default?: unknown;
+  maxLength?: number;
+  /** On a style: the whole prompt it goes into, with `{character}`, `{scene}` and `{style}`. */
+  prompt?: string;
+};
+
 export type NodeType = {
   type: string;
   title: string;
@@ -64,7 +71,7 @@ export type NodeType = {
   inputs: Ports;
   outputs: Ports;
   /** JSON Schema of the step's settings. */
-  params: { properties?: Record<string, { default?: unknown } | undefined> };
+  params: { properties?: Record<string, ParamSchema | undefined> };
   providers: Provider[];
 };
 

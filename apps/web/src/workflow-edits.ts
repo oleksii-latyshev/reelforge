@@ -65,7 +65,10 @@ function runsTheSame(a: Workflow, b: Workflow): boolean {
 /** What a run depends on, as text: equal for workflows that run the same. */
 export function meaning({ nodes, edges }: Workflow): string {
   const steps = nodes.map(({ id, type, params }) => {
-    const set = Object.entries(params).filter(([name]) => type !== 'topic' || name !== 'text');
+    const set = Object.entries(params)
+      .filter(([name]) => type !== 'topic' || name !== 'text')
+      // The API trims texts.
+      .map(([name, value]) => [name, typeof value === 'string' ? value.trim() : value] as const);
     return JSON.stringify([id, type, set.sort(([x], [y]) => x.localeCompare(y))]);
   });
   const arrows = edges.map(({ from, to, max_rounds }) => JSON.stringify([from, to, max_rounds]));

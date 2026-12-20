@@ -52,11 +52,18 @@ in total; [benchmarks](../engineering/benchmarks.md)). A rejected answer is retr
 and the reason, up to 3 attempts; then the step fails with the last reason. The model is unloaded
 (`keep_alive: 0`) when the step ends, also on failure.
 
+The node's `instructions` param is the user's own text. It goes after Reelforge's rules in the
+system prompt, in every attempt, and the model is told to follow it only as far as the rules hold.
+The schema and the length check stay, so instructions cannot change the number of scenes or the
+length of the video.
+
 ### Keyframes
 
 The `keyframes` step draws one 576×1024 PNG per scene into `keyframes/scene-NN.png`. The prompt is
 `<character>. <image_prompt>. <style>, vertical composition.`, so every keyframe repeats the same
-character and style; every scene uses its own `seed`, 42 unless it was regenerated without a new
+character and style. The style is the script's unless the node's `style` param has one. Depth
+parallax only moves the keyframe, so the clips keep that style; LTX-Video still names the script's
+style in its own prompt. Every scene uses its own `seed`, 42 unless it was regenerated without a new
 prompt ([Resume](#resume)); the same starting noise keeps the character's look closer across scenes
 and makes the same script draw the same pictures. A keyframe that already exists is kept, so a rerun
 after a crash draws only the missing ones, and when none is missing the model is not loaded. The
@@ -199,8 +206,8 @@ the choices are in [providers](providers.md#interfaces-and-implementations).
 | Type | Inputs | Output | Params |
 | --- | --- | --- | --- |
 | `topic` | — | `topic` Topic | `text`: the topic, set from the job |
-| `script` | `topic` Topic | `script` Script | `provider`: `ollama` |
-| `keyframes` | `script` Script | `images` Images | `provider`: `mflux`, `fal-flux`, `replicate-flux` |
+| `script` | `topic` Topic | `script` Script | `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default |
+| `keyframes` | `script` Script | `images` Images | `provider`: `mflux`, `fal-flux`, `replicate-flux`; `style`: up to 200 characters, empty uses the script's |
 | `depth` | `script`, `images` | `depth` Depth | `provider`: `depth-anything` |
 | `voice` | `script` | `audio` Audio | `provider`: `kokoro`, `elevenlabs` |
 | `subtitles` | `script`, `audio` | `words` Words | `provider`: `whisper` |
@@ -229,7 +236,8 @@ node also keeps one key per scene, from the scene's slice of each input: its ent
 input. When the node runs again it first deletes the scenes whose key changed, then the step fills
 in the missing ones. So a changed param redoes the whole node and everything after it, an edited
 scene in `script.json` redoes only that scene downstream, and an unchanged node is never redone.
-The cache covers one job folder; jobs do not share outputs.
+An empty text param is left out of the key, so adding one to a node type does not redo finished
+jobs. The cache covers one job folder; jobs do not share outputs.
 
 ## Memory budget
 
