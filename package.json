@@ -17,9 +17,9 @@
     "repo:taxonomy": "bun scripts/repo-taxonomy.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "lefthook": "2.3.1",
-    "turbo": "^2.11.14",
+    "@biomejs/biome": "2.6.11",
+    "lefthook": "2.3.3",
+    "turbo": "^2.11.17",
     "typescript": "7.0.2"
   },
   "engines": {
