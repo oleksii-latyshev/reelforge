@@ -86,7 +86,18 @@
   },
   "overrides": [
     {
-      "includes": ["**/vite.config.ts"],
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedImports": "off",
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/vite.config.ts", "**/astro.config.ts"],
       "linter": {
         "rules": {
           "style": {

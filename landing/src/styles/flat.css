@@ -8,23 +8,24 @@
   overflow: visible;
   padding-top: 72px;
 }
+.flat .opening,
 .flat #world {
   display: none;
 }
 .flat .copy {
   position: static;
-  translate: 0 0;
+  translate: none;
   width: min(760px, 100% - 32px);
   margin: 0 auto;
   padding: 56px 0;
   opacity: 1;
   visibility: visible;
-  transform: none;
   align-items: flex-start;
   text-align: left;
 }
 .flat .still {
   display: block;
+  height: auto;
   width: min(320px, 100%);
   border-radius: 20px;
 }

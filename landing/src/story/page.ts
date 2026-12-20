@@ -25,16 +25,17 @@ function groundAt(t: number): string {
 export function makePage(copies: HTMLElement[]): Act {
   const stage = byId('stage');
   const typed = byId('typed');
+  const opening = byId('opening');
   const last = copies.length - 1;
 
   const drawCopy = (copy: HTMLElement, chapter: number, t: number) => {
-    const opening = chapter === 0;
-    const come = opening ? 1 : step(t, chapter + 0.03, chapter + 0.13);
-    const go = opening ? step(t, 0.5, 0.85) : step(t, chapter + 0.86, chapter + 0.96);
+    const first = chapter === 0;
+    const come = first ? 1 : step(t, chapter + 0.03, chapter + 0.13);
+    const go = first ? step(t, 0.5, 0.85) : step(t, chapter + 0.86, chapter + 0.96);
     const shown = come * (chapter === last ? 1 : 1 - go);
     copy.style.opacity = String(shown);
     copy.style.visibility = shown > 0.01 ? 'visible' : 'hidden';
-    const below = t - chapter < 0.5 && !opening;
+    const below = t - chapter < 0.5 && !first;
     copy.style.transform = `translateY(${(1 - shown) * (below ? 24 : -24)}px)`;
   };
 
@@ -45,6 +46,7 @@ export function makePage(copies: HTMLElement[]): Act {
     draw(t) {
       stage.style.background = groundAt(t);
       stage.classList.toggle('dark', t > 3.03 && t < 6.99);
+      opening.style.opacity = String(1 - step(t, 0.45, 0.8));
       copies.forEach((copy, chapter) => {
         drawCopy(copy, chapter, t);
       });

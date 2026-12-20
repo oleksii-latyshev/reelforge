@@ -1,0 +1,23 @@
+---
+import { duration, reels } from '../recording.js';
+---
+
+<section class="band videos" id="videos">
+  <h2>Four topics. Nobody touched them up.</h2>
+  <p class="sub">Every video came straight from one run. Press one to play it.</p>
+  <div class="reels">
+    {
+      reels.map((reel) => (
+        <button type="button" class="reel">
+          <span class="frame">
+            <img src={`media/${reel.id}-1.jpg`} width="576" height="1024" alt="" loading="lazy" />
+            <video src={`media/${reel.id}.mp4`} width="576" height="1024" playsinline preload="none" />
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M19 15l15 9-15 9z" /></svg>
+          </span>
+          <b><span class="unseen">Play: </span>{reel.topic}</b>
+          <span class="facts">{Math.round(reel.length)} s long, made in {duration(reel.total)}</span>
+        </button>
+      ))
+    }
+  </div>
+</section>

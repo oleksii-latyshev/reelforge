@@ -46,7 +46,11 @@ export function makeSound(gallery: HTMLVideoElement[]) {
   });
 
   for (const video of gallery) {
-    video.parentElement?.addEventListener('click', () => {
+    video.addEventListener('playing', () => video.classList.add('seen'), { once: true });
+    for (const state of ['play', 'pause']) {
+      video.addEventListener(state, () => video.classList.toggle('playing', !video.paused));
+    }
+    video.closest('button')?.addEventListener('click', () => {
       if (!video.paused) {
         video.pause();
         return;
