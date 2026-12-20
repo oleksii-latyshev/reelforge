@@ -1,10 +1,16 @@
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Scene } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type PlaneGeometry, type Scene } from 'three';
 import { makeCard } from './card.js';
-import { type Act, type Key, keys, type Pose, poseAt, span, step, type View } from './timeline.js';
-
-/** Where the single card stands in the chapters about depth, motion and the final video. */
-export const mainPlace = ({ half, tall }: View) =>
-  tall ? { x: 0, y: -0.72, z: 0, s: 1.16 } : { x: half * 0.42, y: -0.14, z: 0, s: 1.64 };
+import {
+  type Key,
+  keys,
+  mainPlace,
+  type Pose,
+  poseAt,
+  type SceneAct,
+  span,
+  step,
+  type View,
+} from './timeline.js';
 
 /** The place of scene `i` while all six are on the table: an arc, or two rows on a phone. */
 function tablePlace(i: number, { half, tall }: View): Partial<Pose> {
@@ -135,22 +141,20 @@ const flip = (part: number) => ({
   turned: part >= 0.5,
 });
 
-export function makeCards(scene: Scene, ready: () => void) {
-  const others = ['honey-2', 'tardigrade-3', 'lightning-1'];
-  // The scene may show only when the whole opening is loaded: a picture and a depth map per card.
-  let waiting = 2 * (1 + others.length);
-  const loaded = () => {
-    waiting -= 1;
-    if (waiting === 0) ready();
-  };
-  const lead = makeCard(scene, 'octopus-1', 0, loaded);
-  const cards = [lead, ...[1, 2, 3, 4, 5].map((i) => makeCard(scene, `octopus-${i + 1}`, i))];
-  const guests = others.map((id) => makeCard(scene, id, undefined, loaded));
+export function makeCards(scene: Scene, sheet: PlaneGeometry) {
+  const lead = makeCard(scene, sheet, 'octopus-1', { page: 0, first: true });
+  const cards = [
+    lead,
+    ...[1, 2, 3, 4, 5].map((i) => makeCard(scene, sheet, `octopus-${i + 1}`, { page: i })),
+  ];
+  const guests = ['honey-2', 'tardigrade-3', 'lightning-1'].map((id) =>
+    makeCard(scene, sheet, id, { first: true }),
+  );
   const finder = viewfinder(scene);
   let paths: Key[][] = [];
   let guestPaths: Key[][] = [];
 
-  const act: Act = {
+  const act: SceneAct = {
     layout(view) {
       paths = cards.map((_, i) => (i === 0 ? leadKeys(view) : followKeys(i, view)));
       guestPaths = guests.map((_, i) => guestKeys(i, view));
@@ -158,7 +162,7 @@ export function makeCards(scene: Scene, ready: () => void) {
       finder.group.position.set(main.x, main.y, 0);
       finder.group.scale.setScalar(main.s);
     },
-    draw(t, now) {
+    draw({ t }, now) {
       cards.forEach((card, i) => {
         const pose = poseAt(paths[i] ?? [], t);
         const toPage = i === 0 && t < 2; // the lead starts as a picture and turns into its page

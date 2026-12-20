@@ -9,7 +9,7 @@ export default defineConfig({
     inlineStylesheets: 'always',
   },
   vite: {
-    // three.js is one chunk of about 570 kB that loads only once the reader starts the story.
+    // three.js is one chunk of about 570 kB, loaded by the worker that draws the story.
     build: { chunkSizeWarningLimit: 700 },
   },
 });

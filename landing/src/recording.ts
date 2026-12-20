@@ -5,6 +5,9 @@ import narration from './voice.json';
 export const { reels, scenes, steps } = recording;
 /** The narration of scene 1: loudness per slice (0 to 1) and the caption times in seconds. */
 export const voice = narration;
+/** How many words of it are said by this second. */
+export const spokenAt = (second: number) =>
+  second > 0 ? voice.words.filter((word) => second >= word.start).length : 0;
 export const topic = 'Why octopuses have three hearts';
 
 export type Step = (typeof steps)[number];

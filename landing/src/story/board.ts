@@ -1,6 +1,6 @@
 import { Group, Mesh, PlaneGeometry, type Scene, Vector2, Vector4 } from 'three';
 import { loadTexture, pieceMaterial } from './materials.js';
-import { type Act, mix, step } from './timeline.js';
+import { mix, type SceneAct, step } from './timeline.js';
 
 const WIDTH = 2000;
 const HEIGHT = 1056;
@@ -29,7 +29,7 @@ const PIECES: Rect[] = [
 ];
 
 /** The design of the workflow editor: its steps float above the board, then settle into place. */
-export function makeBoard(scene: Scene): Act {
+export function makeBoard(scene: Scene): SceneAct {
   const group = new Group();
   scene.add(group);
   const picture = { value: loadTexture('media/editor.jpg') };
@@ -68,7 +68,7 @@ export function makeBoard(scene: Scene): Act {
       group.scale.setScalar(tall ? half * 1.86 : Math.min(half * 1.5, 4.75));
       y = tall ? -0.45 : -0.62;
     },
-    draw(t, now) {
+    draw({ t }, now) {
       const shown = step(t, 7.98, 8.2);
       group.visible = shown > 0.01;
       if (!group.visible) return;

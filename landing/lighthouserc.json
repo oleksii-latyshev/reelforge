@@ -4,7 +4,8 @@
       "startServerCommand": "bun run preview",
       "startServerReadyPattern": "localhost",
       "url": ["http://localhost:4321/reelforge/"],
-      "numberOfRuns": 3
+      "numberOfRuns": 3,
+      "settings": { "chromeFlags": "--enable-unsafe-swiftshader" }
     },
     "assert": {
       "aggregationMethod": "median-run",

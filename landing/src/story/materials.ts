@@ -5,14 +5,11 @@ import {
   LinearFilter,
   ShaderMaterial,
   SRGBColorSpace,
-  type Texture,
-  TextureLoader,
+  Texture,
 } from 'three';
 
 export const FONT =
   "-apple-system, BlinkMacSystemFont, 'SF Pro Display', Inter, system-ui, sans-serif";
-
-const loader = new TextureLoader();
 
 const unscaled = <T extends Texture>(texture: T): T => {
   texture.minFilter = LinearFilter;
@@ -20,15 +17,42 @@ const unscaled = <T extends Texture>(texture: T): T => {
   return texture;
 };
 
-/** For the shaders below, which write the picture's values as they are. */
-export const loadTexture = (url: string, done?: () => void) => unscaled(loader.load(url, done));
+const opening: Promise<void>[] = [];
+const later: (() => Promise<void>)[] = [];
 
-export type Painter = (g: CanvasRenderingContext2D, width: number, height: number) => void;
+/**
+ * A picture for the shaders below, which write its values as they are. Those on the first screen
+ * load at once; the others wait for `openingLoaded`.
+ */
+export function loadTexture(path: string, first = false): Texture {
+  const texture = unscaled(new Texture());
+  texture.flipY = false; // an ImageBitmap is flipped while it is decoded
+  const load = async () => {
+    const response = await fetch(`${import.meta.env.BASE_URL}${path}`);
+    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    texture.image = await createImageBitmap(await response.blob(), {
+      imageOrientation: 'flipY',
+      premultiplyAlpha: 'none',
+      colorSpaceConversion: 'none',
+    });
+    texture.needsUpdate = true;
+  };
+  if (first) opening.push(load());
+  else later.push(load);
+  return texture;
+}
+
+export async function openingLoaded() {
+  await Promise.all(opening);
+  for (const load of later) {
+    load().catch((error: unknown) => console.warn('A picture of the story is missing', error));
+  }
+}
+
+export type Painter = (g: OffscreenCanvasRenderingContext2D, width: number, height: number) => void;
 
 export function canvasTexture(width: number, height: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const canvas = new OffscreenCanvas(width, height);
   const texture = unscaled(new CanvasTexture(canvas));
   const paint = (painter: Painter) => {
     const g = canvas.getContext('2d');

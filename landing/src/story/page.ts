@@ -1,6 +1,7 @@
 import { byId, setText } from '../dom.js';
-import { topic } from '../recording.js';
-import { type Act, mix, span, step } from './timeline.js';
+import { duration, spokenAt, steps, topic } from '../recording.js';
+import type { State } from './messages.js';
+import { memoryAt, mix, span, step } from './timeline.js';
 
 const GROUND: [at: number, rgb: [number, number, number]][] = [
   [0.8, [255, 255, 255]],
@@ -21,11 +22,14 @@ function groundAt(t: number): string {
   return `rgb(${a.map((channel, i) => Math.round(mix(channel, b[i] ?? channel, v))).join()})`;
 }
 
-/** The text over the scene: one copy block per chapter, the ground colour and the typed topic. */
-export function makePage(copies: HTMLElement[]): Act {
+/** Everything over the scene that is text, and the ground colour under it. */
+export function makePage(copies: HTMLElement[]) {
   const stage = byId('stage');
   const typed = byId('typed');
   const opening = byId('opening');
+  const words = [...byId('words').querySelectorAll('span')];
+  const amount = byId('gb');
+  const name = byId('who');
   const last = copies.length - 1;
 
   const drawCopy = (copy: HTMLElement, chapter: number, t: number) => {
@@ -39,18 +43,26 @@ export function makePage(copies: HTMLElement[]): Act {
     copy.style.transform = `translateY(${(1 - shown) * (below ? 24 : -24)}px)`;
   };
 
-  return {
-    layout() {
-      // CSS places the text.
-    },
-    draw(t) {
-      stage.style.background = groundAt(t);
-      stage.classList.toggle('dark', t > 3.03 && t < 6.99);
-      opening.style.opacity = String(1 - step(t, 0.45, 0.8));
-      copies.forEach((copy, chapter) => {
-        drawCopy(copy, chapter, t);
-      });
-      setText(typed, topic.slice(0, Math.round(topic.length * span(t, 1.08, 1.36))));
-    },
+  const drawMemory = (t: number) => {
+    const { current, loaded } = memoryAt(t, steps.length);
+    const entry = steps[current];
+    if (!entry) return;
+    setText(amount, `${(entry.peak * loaded).toFixed(1)} GB`);
+    setText(name, `${entry.name}, ${entry.model}: ${duration(entry.seconds)}`);
+  };
+
+  return ({ t, second }: State) => {
+    stage.style.background = groundAt(t);
+    stage.classList.toggle('dark', t > 3.03 && t < 6.99);
+    opening.style.opacity = String(1 - step(t, 0.45, 0.8));
+    copies.forEach((copy, chapter) => {
+      drawCopy(copy, chapter, t);
+    });
+    setText(typed, topic.slice(0, Math.round(topic.length * span(t, 1.08, 1.36))));
+    const spoken = spokenAt(second);
+    words.forEach((word, i) => {
+      word.classList.toggle('on', i < spoken);
+    });
+    drawMemory(t);
   };
 }
