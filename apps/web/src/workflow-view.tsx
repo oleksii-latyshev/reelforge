@@ -1,4 +1,5 @@
-import type { Job } from './api.js';
+import { isFinal, type Job } from './api.js';
+import { checkNotes } from './check-notes.js';
 import { JobProblem } from './job-problem.js';
 import { describeJob } from './job-state.js';
 import type { WorkflowState } from './use-edits.js';
@@ -17,7 +18,10 @@ export type ViewProps = {
 
 export function WorkflowView(props: ViewProps) {
   const { job, edits, error, notice } = props;
-  const { loaded, changed, note, problem } = edits;
+  const { loaded, changed, note, problem, check } = edits;
+  const running = job !== null && !isFinal(job.status);
+  const notes =
+    loaded && check && !running ? checkNotes(check, loaded.workflow, loaded.types) : null;
   const problemJob = changed ? null : job;
 
   return (
@@ -30,6 +34,12 @@ export function WorkflowView(props: ViewProps) {
           {problem ? `It cannot run yet: ${problem}` : describeView(job, changed)}
         </p>
         {note && <p className="footnote">{note}</p>}
+        {notes?.memory && (
+          <p className="footnote" data-warning={notes.overLimit}>
+            {notes.memory}
+          </p>
+        )}
+        {notes?.unused && <p className="footnote">{notes.unused}</p>}
         <JobProblem
           job={problemJob}
           notice={notice}

@@ -1,0 +1,671 @@
+[
+  {
+    "name": "the default workflow",
+    "workflow": {
+      "version": 1,
+      "name": "Explainer reel",
+      "nodes": [
+        {
+          "id": "topic",
+          "type": "topic",
+          "params": {
+            "text": ""
+          },
+          "position": {
+            "x": 0.0,
+            "y": 200.0
+          }
+        },
+        {
+          "id": "script",
+          "type": "script",
+          "params": {
+            "provider": "ollama"
+          },
+          "position": {
+            "x": 240.0,
+            "y": 200.0
+          }
+        },
+        {
+          "id": "keyframes",
+          "type": "keyframes",
+          "params": {
+            "provider": "mflux"
+          },
+          "position": {
+            "x": 480.0,
+            "y": 80.0
+          }
+        },
+        {
+          "id": "depth",
+          "type": "depth",
+          "params": {
+            "provider": "depth-anything"
+          },
+          "position": {
+            "x": 720.0,
+            "y": 80.0
+          }
+        },
+        {
+          "id": "voice",
+          "type": "voice",
+          "params": {
+            "provider": "kokoro"
+          },
+          "position": {
+            "x": 480.0,
+            "y": 320.0
+          }
+        },
+        {
+          "id": "subtitles",
+          "type": "subtitles",
+          "params": {
+            "provider": "whisper"
+          },
+          "position": {
+            "x": 720.0,
+            "y": 320.0
+          }
+        },
+        {
+          "id": "motion",
+          "type": "motion",
+          "params": {
+            "provider": "parallax",
+            "video": false
+          },
+          "position": {
+            "x": 960.0,
+            "y": 80.0
+          }
+        },
+        {
+          "id": "assemble",
+          "type": "assemble",
+          "params": {},
+          "position": {
+            "x": 1200.0,
+            "y": 200.0
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "topic.topic",
+          "to": "script.topic",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "keyframes.script",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "depth.script",
+          "max_rounds": null
+        },
+        {
+          "from": "keyframes.images",
+          "to": "depth.images",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "voice.script",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "subtitles.script",
+          "max_rounds": null
+        },
+        {
+          "from": "voice.audio",
+          "to": "subtitles.audio",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "motion.script",
+          "max_rounds": null
+        },
+        {
+          "from": "keyframes.images",
+          "to": "motion.images",
+          "max_rounds": null
+        },
+        {
+          "from": "depth.depth",
+          "to": "motion.depth",
+          "max_rounds": null
+        },
+        {
+          "from": "voice.audio",
+          "to": "motion.audio",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "assemble.script",
+          "max_rounds": null
+        },
+        {
+          "from": "motion.clips",
+          "to": "assemble.clips",
+          "max_rounds": null
+        },
+        {
+          "from": "voice.audio",
+          "to": "assemble.audio",
+          "max_rounds": null
+        },
+        {
+          "from": "subtitles.words",
+          "to": "assemble.words",
+          "max_rounds": null
+        }
+      ]
+    },
+    "check": {
+      "problems": [],
+      "peak": {
+        "node": "keyframes",
+        "gb": 10.7
+      },
+      "limit_gb": 11.0,
+      "unmeasured": [],
+      "unused": []
+    },
+    "arrows": []
+  },
+  {
+    "name": "a second voice and second keyframes",
+    "workflow": {
+      "version": 1,
+      "name": "Explainer reel",
+      "nodes": [
+        {
+          "id": "topic",
+          "type": "topic",
+          "params": {
+            "text": ""
+          },
+          "position": {
+            "x": 0.0,
+            "y": 200.0
+          }
+        },
+        {
+          "id": "script",
+          "type": "script",
+          "params": {
+            "provider": "ollama"
+          },
+          "position": {
+            "x": 240.0,
+            "y": 200.0
+          }
+        },
+        {
+          "id": "keyframes",
+          "type": "keyframes",
+          "params": {
+            "provider": "mflux"
+          },
+          "position": {
+            "x": 480.0,
+            "y": 80.0
+          }
+        },
+        {
+          "id": "depth",
+          "type": "depth",
+          "params": {
+            "provider": "depth-anything"
+          },
+          "position": {
+            "x": 720.0,
+            "y": 80.0
+          }
+        },
+        {
+          "id": "voice",
+          "type": "voice",
+          "params": {
+            "provider": "kokoro"
+          },
+          "position": {
+            "x": 480.0,
+            "y": 320.0
+          }
+        },
+        {
+          "id": "subtitles",
+          "type": "subtitles",
+          "params": {
+            "provider": "whisper"
+          },
+          "position": {
+            "x": 720.0,
+            "y": 320.0
+          }
+        },
+        {
+          "id": "motion",
+          "type": "motion",
+          "params": {
+            "provider": "parallax",
+            "video": false
+          },
+          "position": {
+            "x": 960.0,
+            "y": 80.0
+          }
+        },
+        {
+          "id": "assemble",
+          "type": "assemble",
+          "params": {},
+          "position": {
+            "x": 1200.0,
+            "y": 200.0
+          }
+        },
+        {
+          "id": "voice-2",
+          "type": "voice",
+          "params": {
+            "provider": "kokoro"
+          },
+          "position": {
+            "x": 480.0,
+            "y": 320.0
+          }
+        },
+        {
+          "id": "keyframes-2",
+          "type": "keyframes",
+          "params": {
+            "provider": "mflux"
+          },
+          "position": {
+            "x": 480.0,
+            "y": 80.0
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "topic.topic",
+          "to": "script.topic",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "keyframes.script",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "depth.script",
+          "max_rounds": null
+        },
+        {
+          "from": "keyframes.images",
+          "to": "depth.images",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "voice.script",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "subtitles.script",
+          "max_rounds": null
+        },
+        {
+          "from": "voice.audio",
+          "to": "subtitles.audio",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "motion.script",
+          "max_rounds": null
+        },
+        {
+          "from": "keyframes.images",
+          "to": "motion.images",
+          "max_rounds": null
+        },
+        {
+          "from": "depth.depth",
+          "to": "motion.depth",
+          "max_rounds": null
+        },
+        {
+          "from": "voice.audio",
+          "to": "motion.audio",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "assemble.script",
+          "max_rounds": null
+        },
+        {
+          "from": "motion.clips",
+          "to": "assemble.clips",
+          "max_rounds": null
+        },
+        {
+          "from": "voice.audio",
+          "to": "assemble.audio",
+          "max_rounds": null
+        },
+        {
+          "from": "subtitles.words",
+          "to": "assemble.words",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "voice-2.script",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "keyframes-2.script",
+          "max_rounds": null
+        }
+      ]
+    },
+    "check": {
+      "problems": [],
+      "peak": {
+        "node": "keyframes",
+        "gb": 10.7
+      },
+      "limit_gb": 11.0,
+      "unmeasured": [],
+      "unused": ["voice-2", "keyframes-2"]
+    },
+    "arrows": [
+      ["keyframes-2", "depth"],
+      ["keyframes-2", "motion"],
+      ["voice-2", "assemble"],
+      ["voice-2", "motion"],
+      ["voice-2", "subtitles"]
+    ]
+  },
+  {
+    "name": "no voice",
+    "workflow": {
+      "version": 1,
+      "name": "Explainer reel",
+      "nodes": [
+        {
+          "id": "topic",
+          "type": "topic",
+          "params": {
+            "text": ""
+          },
+          "position": {
+            "x": 0.0,
+            "y": 200.0
+          }
+        },
+        {
+          "id": "script",
+          "type": "script",
+          "params": {
+            "provider": "ollama"
+          },
+          "position": {
+            "x": 240.0,
+            "y": 200.0
+          }
+        },
+        {
+          "id": "keyframes",
+          "type": "keyframes",
+          "params": {
+            "provider": "mflux"
+          },
+          "position": {
+            "x": 480.0,
+            "y": 80.0
+          }
+        },
+        {
+          "id": "depth",
+          "type": "depth",
+          "params": {
+            "provider": "depth-anything"
+          },
+          "position": {
+            "x": 720.0,
+            "y": 80.0
+          }
+        },
+        {
+          "id": "subtitles",
+          "type": "subtitles",
+          "params": {
+            "provider": "whisper"
+          },
+          "position": {
+            "x": 720.0,
+            "y": 320.0
+          }
+        },
+        {
+          "id": "motion",
+          "type": "motion",
+          "params": {
+            "provider": "parallax",
+            "video": false
+          },
+          "position": {
+            "x": 960.0,
+            "y": 80.0
+          }
+        },
+        {
+          "id": "assemble",
+          "type": "assemble",
+          "params": {},
+          "position": {
+            "x": 1200.0,
+            "y": 200.0
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "topic.topic",
+          "to": "script.topic",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "keyframes.script",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "depth.script",
+          "max_rounds": null
+        },
+        {
+          "from": "keyframes.images",
+          "to": "depth.images",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "subtitles.script",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "motion.script",
+          "max_rounds": null
+        },
+        {
+          "from": "keyframes.images",
+          "to": "motion.images",
+          "max_rounds": null
+        },
+        {
+          "from": "depth.depth",
+          "to": "motion.depth",
+          "max_rounds": null
+        },
+        {
+          "from": "script.script",
+          "to": "assemble.script",
+          "max_rounds": null
+        },
+        {
+          "from": "motion.clips",
+          "to": "assemble.clips",
+          "max_rounds": null
+        },
+        {
+          "from": "subtitles.words",
+          "to": "assemble.words",
+          "max_rounds": null
+        }
+      ]
+    },
+    "check": {
+      "problems": [
+        {
+          "message": "Input subtitles.audio (Audio) is not connected; add an edge from a Audio output.",
+          "node": "subtitles",
+          "port": "audio"
+        },
+        {
+          "message": "Input motion.audio (Audio) is not connected; add an edge from a Audio output.",
+          "node": "motion",
+          "port": "audio"
+        },
+        {
+          "message": "Input assemble.audio (Audio) is not connected; add an edge from a Audio output.",
+          "node": "assemble",
+          "port": "audio"
+        }
+      ],
+      "peak": {
+        "node": "keyframes",
+        "gb": 10.7
+      },
+      "limit_gb": 11.0,
+      "unmeasured": [],
+      "unused": []
+    },
+    "arrows": []
+  },
+  {
+    "name": "only script and motion",
+    "workflow": {
+      "version": 1,
+      "name": "Explainer reel",
+      "nodes": [
+        {
+          "id": "script",
+          "type": "script",
+          "params": {
+            "provider": "ollama"
+          },
+          "position": {
+            "x": 240.0,
+            "y": 200.0
+          }
+        },
+        {
+          "id": "motion",
+          "type": "motion",
+          "params": {
+            "provider": "parallax",
+            "video": false
+          },
+          "position": {
+            "x": 960.0,
+            "y": 80.0
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "script.script",
+          "to": "motion.script",
+          "max_rounds": null
+        }
+      ]
+    },
+    "check": {
+      "problems": [
+        {
+          "message": "Input script.topic (Topic) is not connected; add an edge from a Topic output.",
+          "node": "script",
+          "port": "topic"
+        },
+        {
+          "message": "Input motion.images (Images) is not connected; add an edge from a Images output.",
+          "node": "motion",
+          "port": "images"
+        },
+        {
+          "message": "Input motion.depth (Depth) is not connected; add an edge from a Depth output.",
+          "node": "motion",
+          "port": "depth"
+        },
+        {
+          "message": "Input motion.audio (Audio) is not connected; add an edge from a Audio output.",
+          "node": "motion",
+          "port": "audio"
+        }
+      ],
+      "peak": {
+        "node": "script",
+        "gb": 6.1
+      },
+      "limit_gb": 11.0,
+      "unmeasured": [],
+      "unused": ["motion"]
+    },
+    "arrows": []
+  },
+  {
+    "name": "no steps",
+    "workflow": {
+      "version": 1,
+      "name": "Explainer reel",
+      "nodes": [],
+      "edges": []
+    },
+    "check": {
+      "problems": [
+        {
+          "message": "The workflow has no steps. Add one.",
+          "node": null,
+          "port": null
+        }
+      ],
+      "peak": null,
+      "limit_gb": 11.0,
+      "unmeasured": [],
+      "unused": []
+    },
+    "arrows": []
+  }
+]

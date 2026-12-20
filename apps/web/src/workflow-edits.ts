@@ -62,7 +62,8 @@ function runsTheSame(a: Workflow, b: Workflow): boolean {
   return meaning(a) === meaning(b);
 }
 
-function meaning({ nodes, edges }: Workflow): string {
+/** What a run depends on, as text: equal for workflows that run the same. */
+export function meaning({ nodes, edges }: Workflow): string {
   const steps = nodes.map(({ id, type, params }) => {
     const set = Object.entries(params).filter(([name]) => type !== 'topic' || name !== 'text');
     return JSON.stringify([id, type, set.sort(([x], [y]) => x.localeCompare(y))]);

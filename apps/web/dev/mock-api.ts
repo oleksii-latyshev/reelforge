@@ -10,7 +10,7 @@ import type { Job, JobStatus, Step, Workflow } from '../src/api.js';
 import { readBody, send, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
 import { refusal } from './mock-regenerate.js';
-import { stepsOf, workflowRoute } from './mock-workflow.js';
+import { check, stepsOf, workflowRoute } from './mock-workflow.js';
 
 const TICK_MS = 300;
 const SCENES = 6;
@@ -47,21 +47,23 @@ export function mockApi(): Plugin {
     },
   };
 
-  function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const path = new URL(req.url ?? '/', 'http://mock').pathname;
     const [, resource, id, ...rest] = path.split('/');
     if (resource === 'jobs' && !id && req.method === 'POST') return create(req, res);
+    if (path === '/workflows/check') {
+      const body = JSON.parse(await readBody(req)) as Workflow;
+      return send(res, 200, check(body));
+    }
     const mock = resource === 'jobs' && id ? jobs.get(id) : undefined;
     const workflow = workflowRoute(path, mock?.job, mock?.workflow);
     if (workflow) {
-      send(res, 200, workflow);
-      return Promise.resolve();
+      return send(res, 200, workflow);
     }
     if (mock) return jobRoute(mock, req, res, rest);
     send(res, 404, {
       detail: 'This job does not exist. It may be from before the mock restarted.',
     });
-    return Promise.resolve();
   }
 
   async function jobRoute(

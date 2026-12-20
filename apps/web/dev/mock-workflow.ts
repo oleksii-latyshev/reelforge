@@ -2,7 +2,8 @@
 // `GET /api/nodes` and `GET /api/workflows/templates` with no cloud key set; save it again when
 // the registry or the template changes.
 
-import type { Job, NodeType, Workflow, WorkflowNode } from '../src/api.js';
+import type { Job, NodeType, Workflow, WorkflowCheck, WorkflowNode } from '../src/api.js';
+import { inputsOf } from '../src/graph-edits.js';
 import { tidyUp } from '../src/tidy-up.js';
 import recorded from './mock-workflow.json' with { type: 'json' };
 
@@ -34,6 +35,50 @@ export function stepsOf(workflow: Workflow = defaultWorkflow()): WorkflowNode[] 
   return tidyUp(workflow)
     .nodes.filter((node) => node.type !== 'topic')
     .sort((a, b) => a.position.x - b.position.x);
+}
+
+/** The measured peaks of reelforge/workflow/check.py, by model or step type. */
+const MEASURED_GB: Record<string, number> = {
+  topic: 0,
+  ollama: 6.1,
+  mflux: 10.7,
+  'depth-anything': 1.6,
+  kokoro: 4.2,
+  whisper: 3.2,
+  parallax: 1.4,
+  assemble: 0.6,
+};
+
+/** A stand-in for `POST /api/workflows/check`: missing inputs, peak memory and unused steps. */
+export function check(workflow: Workflow): WorkflowCheck {
+  const problems: WorkflowCheck['problems'] = workflow.nodes.flatMap(({ id }) =>
+    inputsOf(workflow, nodeTypes, id)
+      .filter((input) => input.from === null)
+      .map(({ ref, kind }) => ({
+        message: `Input ${ref} (${kind}) is not connected; add an edge from a ${kind} output.`,
+        node: id,
+        port: ref.split('.')[1] ?? null,
+      })),
+  );
+  if (workflow.nodes.length === 0) {
+    const message = 'The workflow has no steps. Add one.';
+    problems.push({ message, node: null, port: null });
+  }
+  const peaks = workflow.nodes.map(({ id, type, params }) => ({
+    node: id,
+    gb: MEASURED_GB[typeof params.provider === 'string' ? params.provider : type],
+  }));
+  const measured = peaks.flatMap(({ node, gb }) => (gb === undefined ? [] : [{ node, gb }]));
+  const taken = new Set(workflow.edges.map((edge) => edge.from.split('.')[0]));
+  return {
+    problems,
+    peak: measured.sort((a, b) => b.gb - a.gb)[0] ?? null,
+    limit_gb: 11,
+    unmeasured: peaks.filter(({ gb }) => gb === undefined).map(({ node }) => node),
+    unused: workflow.nodes
+      .filter(({ id, type }) => type !== 'assemble' && !taken.has(id))
+      .map(({ id }) => id),
+  };
 }
 
 /** The answer to a GET about workflows, or null for any other path. */

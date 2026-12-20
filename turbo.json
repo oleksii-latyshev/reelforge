@@ -13,6 +13,10 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@reelforge/web#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/api/tests/fixtures/workflow-checks.json"]
+    },
     "lint": {},
     "dev": {
       "cache": false,

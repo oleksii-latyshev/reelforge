@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import type { Workflow } from './api.js';
-import { problemLine } from './graph-edits.js';
+import type { Workflow, WorkflowCheck } from './api.js';
+import { missing, problemLine } from './graph-edits.js';
+import { useCheck } from './use-check.js';
 import type { LoadedWorkflow } from './use-workflow.js';
 import {
   change,
@@ -13,6 +14,8 @@ import {
   undo,
 } from './workflow-edits.js';
 
+const NONE: string[] = [];
+
 export type WorkflowState = {
   /** The workflow as it is on the canvas; null until it is loaded. */
   loaded: LoadedWorkflow | null;
@@ -23,6 +26,12 @@ export type WorkflowState = {
   edited: boolean;
   /** Why it cannot run: "Motion needs Depth." */
   problem: string | null;
+  /** The first step that keeps it from running. */
+  unready: string | null;
+  /** The steps whose result nothing uses. */
+  unused: string[];
+  /** The API's last check; null until the first answer. */
+  check: WorkflowCheck | null;
   /** The steps that run in the cloud. */
   note: string | null;
   setTopic: (topic: string) => void;
@@ -42,12 +51,19 @@ export function useEdits(own: LoadedWorkflow | null, jobTopic: string | null): W
     () => own && { ...own, workflow: edited(own.workflow, edits) },
     [own, edits],
   );
+  const { current, last } = useCheck(loaded?.workflow ?? null);
+  // An input that nothing is joined to shows at once; the API finds the rest.
+  const problem =
+    loaded && (problemLine(loaded.workflow, loaded.types) ?? current?.problems[0]?.message ?? null);
   return {
     loaded,
     topic: edits.topic ?? jobTopic ?? '',
     changed: isChanged(edits, own?.workflow ?? null, jobTopic),
     edited: edits.workflow !== null,
-    problem: loaded && problemLine(loaded.workflow, loaded.types),
+    problem,
+    unready: loaded && (firstMissing(loaded) ?? current?.problems[0]?.node ?? null),
+    unused: last?.unused ?? NONE,
+    check: last,
     note: loaded && cloudNote(loaded.workflow, loaded.types),
     setTopic: (topic) => setEdits((current) => ({ ...current, topic })),
     change: (workflow, key) => setEdits((current) => change(current, workflow, key)),
@@ -60,4 +76,9 @@ export function useEdits(own: LoadedWorkflow | null, jobTopic: string | null): W
       })),
     clear: () => setEdits(NO_EDITS),
   };
+}
+
+function firstMissing({ workflow, types }: LoadedWorkflow): string | undefined {
+  const needs = missing(workflow, types);
+  return workflow.nodes.find(({ id }) => needs.has(id))?.id;
 }

@@ -93,6 +93,26 @@ limit.
 The script peak is higher than Qwen3 alone (5.4 GB) because it adds the pipeline's own process
 to Ollama's.
 
+## Peak memory by step
+
+The highest peak of each step over the real runs on the same machine: the full run above, the four
+README examples (2026-12-12) and a run of topic, script, two voices and subtitles (2026-12-20).
+The check before a run uses these numbers (`apps/api/src/reelforge/workflow/check.py`).
+
+| Step | Model | Highest peak (GB) |
+| --- | --- | --- |
+| topic | None | 0.0 |
+| script | Ollama, Qwen3 8B | 6.1 |
+| keyframes | mflux, FLUX.1 schnell | 10.7 |
+| depth | Depth Anything V2 Small | 1.6 |
+| voice | Kokoro | 4.2 |
+| subtitles | mlx-whisper | 3.2 |
+| motion | None, depth parallax | 1.4 |
+| motion with `video` | LTX-Video in ComfyUI | 9.7 |
+| assemble | None | 0.6 |
+
+Not measured: steps that run on a cloud provider.
+
 ## LTX-Video
 
 The `motion` step alone with `--video` on the job above, with scenes 2 and 4 set to

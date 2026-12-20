@@ -85,6 +85,19 @@ export type Workflow = {
   edges: WorkflowEdge[];
 };
 
+/** What a run would meet, found without running it. */
+export type WorkflowCheck = {
+  /** `port` is set on an input of `node` that nothing is joined to. */
+  problems: { message: string; node: string | null; port: string | null }[];
+  /** The heaviest measured step, or null when none is measured. */
+  peak: { node: string; gb: number } | null;
+  limit_gb: number;
+  /** Steps whose memory was never measured. */
+  unmeasured: string[];
+  /** Steps that run although nothing uses their result. */
+  unused: string[];
+};
+
 export type JobEvent =
   | { type: 'step'; step: Step }
   | { type: 'scene'; scene: Scene }
@@ -124,6 +137,14 @@ export async function getWorkflow(jobId: string | null): Promise<Workflow> {
   const standard = templates[0];
   if (!standard) throw new ApiError('The API has no workflow template. Update it and try again.');
   return standard.workflow;
+}
+
+export function checkWorkflow(workflow: Workflow): Promise<WorkflowCheck> {
+  return request('/api/workflows/check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(workflow),
+  });
 }
 
 export function getNodeTypes(): Promise<NodeType[]> {

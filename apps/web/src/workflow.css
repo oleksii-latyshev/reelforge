@@ -28,6 +28,10 @@
   margin-block-end: 4px;
 }
 
+.workflow-header [data-warning="true"] {
+  color: var(--destructive);
+}
+
 .workflow-header .failure {
   margin-block-start: 12px;
 }
@@ -45,6 +49,12 @@
   border-radius: 20px;
   overflow: clip;
   background: var(--ground);
+
+  /* The keyboard focus lands here after a step is deleted. */
+  &:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--action) 50%, transparent);
+    outline-offset: 2px;
+  }
 }
 
 .canvas .react-flow {
@@ -116,6 +126,11 @@
       0 2px 6px rgb(0 0 0 / 0.05);
   }
 
+  &[data-unused="true"] {
+    box-shadow: none;
+    outline: 1px dashed var(--edge);
+  }
+
   &[data-status="running"] {
     --status: var(--link);
 
@@ -149,6 +164,7 @@
 
 .canvas-step-model,
 .canvas-step-needs,
+.canvas-step-unused,
 .canvas-step-run {
   font-size: 11px;
   color: var(--secondary);
