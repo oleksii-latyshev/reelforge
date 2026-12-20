@@ -33,7 +33,7 @@ there is nothing to gain from running jobs in parallel.
    one `pending` node run per node, and returns the job's id. A job is one run of a workflow.
 2. The worker claims the oldest `queued` job and sets it to `running`.
 3. For each node in [scheduler order](pipeline.md#scheduler) the worker skips nodes that are
-   [cache](pipeline.md#cache) hits, loads the node's model, processes every scene, writes
+   [cache](pipeline.md#cache) hits, loads the node's model, processes every scene (storing the count after each), writes
    artifacts, unloads the model and records time and peak memory.
 4. The API streams node and step changes to the client over SSE.
 5. After assembly the job is `done` and the video is served from `jobs/<job-id>/assemble/`. A job
@@ -142,9 +142,9 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
 | Job | `id`, `topic`, `status` (job status), `steps` (every node but `topic`, in [scheduler order](pipeline.md#scheduler); the template's seven), `scenes`, `video` (path under `files/` of the last node with a Video output, e.g. `assemble/final.mp4`, or `null` until `done`) |
 | Job summary | `id`, `topic`, `status`, `video` (as in Job), `created_at` (UTC, ISO 8601) |
 | Scene | `number` (from 1), `narration`, `image_prompt`, `keyframe` (path under `files/`, e.g. `keyframes/scene-01.png`, or `null` until drawn), `keyframe_version` (an integer that changes whenever the keyframe file is rewritten, `null` without a keyframe) |
-| Step | `name` (the node id), `status` (step status), `scenes_done`, `scenes_total` (`null` for nodes that are not per scene), `seconds` and `peak_memory_mb` (`null` until measured), `error` (`null` unless `failed`) |
+| Step | `name` (the node id), `status` (step status), `scenes_done` (updated after every scene while the step runs), `scenes_total` (`null` for nodes that are not per scene), `seconds` and `peak_memory_mb` (`null` until measured), `error` (`null` unless `failed`) |
 | Node | `id`, `type`, and the Step fields after `name`; the `topic` node included |
-| Node type | `type`, `title`, `description`, `inputs` and `outputs` (port name → port type), `params` (JSON Schema), `providers` (`id`, `title`, `local`, `key`: the env variable a cloud one needs, `available`: local or its key set) |
+| Node type | `type`, `title`, `description`, `inputs` and `outputs` (port name → port type), `params` (JSON Schema), `providers` (`id`, `title`, `local`, `key`: the env variable a cloud one needs, `available`: local or its key set, `live`: a cloud one really called, not only [tested on recorded responses](providers.md#provider-status)) |
 
 - `POST /api/jobs` takes `{ "topic": "…", "providers": { "voice": "kokoro" } }` and answers `201`
   with the job. The topic is 1–200 characters after trimming. `providers` is optional and only

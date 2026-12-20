@@ -10,7 +10,7 @@ import {
   useReactFlow,
   useViewportStore,
 } from '@xyflow/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import '@xyflow/react/dist/base.css';
 import './workflow.css';
 import type { NodeType, Step, Workflow } from './api.js';
@@ -18,6 +18,8 @@ import {
   canvasSteps,
   connections,
   fitViewport,
+  freeArea,
+  reveal,
   STEP_HEIGHT,
   STEP_WIDTH,
   stepLabel,
@@ -29,14 +31,14 @@ type Props = {
   types: NodeType[];
   /** The steps of the job that runs the workflow; empty before a job. */
   steps: Step[];
+  selected: string | null;
+  onSelect: (id: string | null) => void;
 };
 
 const NODE_TYPES = { step: WorkflowStep };
 const LABELS: Partial<AriaLabelConfig> = {
-  'node.a11yDescription.default':
-    'Press Enter to show every connection of this step, Escape to hide them.',
-  'node.a11yDescription.keyboardDisabled':
-    'Press Enter to show every connection of this step, Escape to hide them.',
+  'node.a11yDescription.default': 'Press Enter to open this step, Escape to close it.',
+  'node.a11yDescription.keyboardDisabled': 'Press Enter to open this step, Escape to close it.',
 };
 
 export function WorkflowCanvas(props: Props) {
@@ -47,8 +49,7 @@ export function WorkflowCanvas(props: Props) {
   );
 }
 
-function Canvas({ workflow, types, steps }: Props) {
-  const [selected, setSelected] = useState<string | null>(null);
+function Canvas({ workflow, types, steps, selected, onSelect }: Props) {
   const height = steps.length > 0 ? STEP_HEIGHT.run : STEP_HEIGHT.idle;
 
   const nodes = useMemo(
@@ -90,7 +91,7 @@ function Canvas({ workflow, types, steps }: Props) {
       if (change.selected) next = change.id;
       else if (next === change.id) next = null;
     }
-    setSelected(next);
+    if (next !== selected) onSelect(next);
   }
 
   return (
@@ -111,13 +112,15 @@ function Canvas({ workflow, types, steps }: Props) {
       panOnScroll
     >
       <Background gap={20} size={1.5} color="var(--canvas-dot)" />
-      <ZoomBar nodes={nodes} height={height} />
+      <ZoomBar nodes={nodes} height={height} selected={selected} />
     </ReactFlow>
   );
 }
 
-function ZoomBar({ nodes, height }: { nodes: StepNode[]; height: number }) {
-  const { zoomIn, zoomOut, setViewport } = useReactFlow();
+type ZoomBarProps = { nodes: StepNode[]; height: number; selected: string | null };
+
+function ZoomBar({ nodes, height, selected }: ZoomBarProps) {
+  const { zoomIn, zoomOut, getViewport, setViewport } = useReactFlow();
   const zoom = useViewportStore((state) => state.transform[2]);
   const canvasWidth = useViewportStore((state) => state.width);
   const canvasHeight = useViewportStore((state) => state.height);
@@ -131,6 +134,15 @@ function ZoomBar({ nodes, height }: { nodes: StepNode[]; height: number }) {
   useEffect(() => {
     if (canvasWidth > 0 && canvasHeight > 0) showAll();
   }, [canvasWidth, canvasHeight]);
+
+  // The panel opens over the graph, so the step it belongs to is moved out from under it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new selection moves the graph.
+  useEffect(() => {
+    const step = nodes.find((node) => node.id === selected);
+    if (!step || canvasWidth === 0) return;
+    const free = freeArea({ width: canvasWidth, height: canvasHeight });
+    void setViewport(reveal(step.position, height, getViewport(), free), { duration: 200 });
+  }, [selected]);
 
   return (
     <Panel position="bottom-left" className="zoom-bar">

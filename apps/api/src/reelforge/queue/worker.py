@@ -72,10 +72,13 @@ def run_next(db: sqlite3.Connection, jobs: Path, providers: Providers | None = N
         else:
             mark_done(db, job_id, job_dir, workflow, node_id, metrics.seconds, metrics.peak_bytes)
 
+    def on_scenes(node_id: str, done: int) -> None:
+        store.update_node(db, job_id, node_id, scenes_done=done)
+
     log.info("Job %s started: %s", job_id, topic)
     try:
         # The engine skips the nodes whose outputs are current (a restart, a retry, a regenerate).
-        run_workflow(workflow, job_dir, providers, log.info, on_node)
+        run_workflow(workflow, job_dir, providers, log.info, on_node, on_scenes)
     except Exception as error:
         if not isinstance(error, STEP_ERRORS):
             log.exception("Job %s failed unexpectedly", job_id)

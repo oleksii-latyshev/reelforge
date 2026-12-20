@@ -105,7 +105,7 @@ The web app shows the workflow as a canvas (`@xyflow/react`) and lets the user c
 1. **Read-only canvas:** the workflow of a job, or the default one, with live status, time and peak
    memory. Needs `GET /api/jobs/{id}/workflow`.
 2. **Step panel and Run:** choose a step's local or cloud model and run the changed workflow. The
-   worker reports progress by scene while a step runs; until then it does so only when the step ends.
+   worker reports progress by scene while a step runs.
 3. **Editing the graph:** add a step from the library, connect compatible ports, move, delete, undo.
 4. **Checks before a run:** the API validates a workflow without running it and gives its peak
    memory (the heaviest step, from measured runs); the editor warns above the limit.

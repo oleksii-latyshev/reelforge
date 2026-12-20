@@ -116,7 +116,7 @@ not built before it.
 | Card | `surface`, 14 px radius, hairline border and a small shadow; 2 px `action` ring when selected or running, `destructive` when failed |
 | Name | 24 px icon tile and the node type's title from the API |
 | Model | The provider's title, or the topic on the Topic step; "Cloud ·" in `link` before a cloud provider |
-| Status | Only in a job. Waiting, Running, Skipped or Failed; once done, the measured time and peak memory ("9 min 25 s · 10.6 GB") |
+| Status | Only in a job. Waiting, Running ("Scene 3 of 7" on a per-scene step), Skipped or Failed; once done, the measured time and peak memory ("9 min 25 s · 10.6 GB") |
 
 The icon's colour says what kind of work a step does. It never carries status.
 
@@ -128,15 +128,15 @@ The icon's colour says what kind of work a step does. It never carries status.
 | Sound | Voice, Subtitles | `#C0306A` on `#FCE9F0` |
 | Video | Motion, Assemble | `#0E7C86` on `#E2F3F5` |
 
-Every step is reachable with Tab and read out with its model and status. Enter selects it, Escape
-clears the selection. The running dot pulses unless the system asks for reduced motion.
+Every step is reachable with Tab and read out with its model and status. Enter opens its
+panel and moves the focus there, Escape closes it and gives the focus back. The running dot pulses unless the system asks for reduced motion.
 
 ### Editing
 
 | Part | Behaviour | Pull request |
 | --- | --- | --- |
-| Step panel | 320 px at the right, over the canvas on a phone: what the step does, This Mac / Cloud, the models with their status badge, the step's settings. A cloud model without its key says which key it needs | 2 |
-| Run | The one blue button; runs the workflow as it is on the canvas | 2 |
+| Step panel | 320 px at the right, over the canvas on a phone: what the step does, its models under This Mac and Cloud with their [status badge](../architecture/providers.md#provider-status), the measured time and peak memory, the error. A cloud model without its key cannot be chosen and says which key it needs. The Topic step has the topic. Locked while the job runs. Other settings come with 5 | 2 |
+| Run | The one blue button; starts a new job with the workflow as it is on the canvas. Without a topic it opens the Topic step. A changed workflow shows no times of the old job, has Undo changes, and a line names the steps that run in the cloud | 2 |
 | Add step | A searchable list grouped by kind; also a + on an arrow, which puts the step there | 3 |
 | Connect | Drag from port to port; only ports of the same type accept the arrow | 3 |
 | Move, delete, Undo, Tidy up | Drag a step; Undo takes back any change to the graph; Tidy up lays it out again | 3 |

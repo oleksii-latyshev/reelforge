@@ -7,7 +7,16 @@
 .workflow {
   min-inline-size: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px;
+
+  & > .actions {
+    align-self: end;
+  }
+
+  @media (width < 780px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .workflow-header {
@@ -15,11 +24,19 @@
   gap: 4px;
 }
 
+.workflow-header .callout {
+  margin-block-end: 4px;
+}
+
 .workflow-header .failure {
   margin-block-start: 12px;
 }
 
 .canvas {
+  grid-column: 1 / -1;
+  position: relative;
+  container: canvas / size;
+
   --edge: #8e8e93;
   --canvas-dot: #d6d6db;
 

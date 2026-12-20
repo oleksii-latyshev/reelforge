@@ -5,7 +5,13 @@
 import type { Job, NodeType, Workflow } from '../src/api.js';
 import recorded from './mock-workflow.json' with { type: 'json' };
 
-export const nodeTypes: NodeType[] = recorded.nodes;
+/** As recorded, but with an ElevenLabs key, so choosing a cloud model can be clicked through. */
+export const nodeTypes: NodeType[] = recorded.nodes.map((node) => ({
+  ...node,
+  providers: node.providers.map((provider) =>
+    provider.id === 'elevenlabs' ? { ...provider, available: true } : provider,
+  ),
+}));
 const templates: { id: string; workflow: Workflow }[] = recorded.templates;
 
 export function defaultWorkflow(): Workflow {
@@ -14,8 +20,8 @@ export function defaultWorkflow(): Workflow {
   return standard.workflow;
 }
 
-export function jobWorkflow(topic: string): Workflow {
-  const workflow = defaultWorkflow();
+/** The workflow a job runs, with its topic: the one it was created with, or the default. */
+export function jobWorkflow(topic: string, workflow: Workflow = defaultWorkflow()): Workflow {
   const nodes = workflow.nodes.map((node) =>
     node.type === 'topic' ? { ...node, params: { text: topic } } : node,
   );
@@ -23,9 +29,13 @@ export function jobWorkflow(topic: string): Workflow {
 }
 
 /** The answer to a GET about workflows, or null for any other path. */
-export function workflowRoute(path: string, job: Job | undefined): unknown {
+export function workflowRoute(
+  path: string,
+  job: Job | undefined,
+  workflow: Workflow | undefined,
+): unknown {
   if (path === '/nodes') return nodeTypes;
   if (path === '/workflows/templates') return templates;
-  if (job && path === `/jobs/${job.id}/workflow`) return jobWorkflow(job.topic);
+  if (job && path === `/jobs/${job.id}/workflow`) return jobWorkflow(job.topic, workflow);
   return null;
 }

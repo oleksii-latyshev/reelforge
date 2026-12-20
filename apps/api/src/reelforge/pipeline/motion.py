@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from reelforge.pipeline.depth import depth_path
-from reelforge.pipeline.files import atomic_path
+from reelforge.pipeline.files import OnScene, atomic_path, no_progress
 from reelforge.pipeline.keyframes import keyframe_path
 from reelforge.pipeline.script import read_script
 from reelforge.pipeline.voice import wav_path
@@ -44,6 +44,7 @@ def run(
     motion: MotionProvider,
     seconds: Sequence[float] | None = None,
     video: MotionProvider | None = None,
+    on_scene: OnScene = no_progress,
 ) -> list[Path]:
     """Render every scene that has no clip yet; `seconds` overrides the voice WAVs' lengths.
 
@@ -77,4 +78,5 @@ def run(
                 lengths[number],
                 temporary,
             )
+        on_scene()
     return paths

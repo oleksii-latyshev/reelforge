@@ -16,7 +16,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from reelforge.pipeline import assemble, depth, keyframes, motion, script, subtitles, voice
-from reelforge.pipeline.files import write_atomic
+from reelforge.pipeline.files import OnScene, write_atomic
 
 PortType = Literal["Topic", "Script", "Images", "Depth", "Audio", "Words", "Clips", "Video"]
 # Ports holding one `scene-NN.*` file per scene; a scene's slice of such an input is that file.
@@ -31,6 +31,9 @@ class Provider:
     title: str
     make: Callable[[], Any]
     key: str | None = None
+    # A cloud provider called for real, not only tested on recorded responses
+    # (docs/architecture/providers.md › Provider status).
+    live: bool = False
 
     @property
     def local(self) -> bool:
@@ -119,7 +122,7 @@ PROVIDERS: dict[str, Provider] = {
     "replicate-flux": Provider("Replicate, FLUX.1 schnell", _replicate_flux, "REPLICATE_API_TOKEN"),
     "depth-anything": Provider("Depth Anything V2 Small", _depth_anything),
     "kokoro": Provider("Kokoro", _kokoro),
-    "elevenlabs": Provider("ElevenLabs", _elevenlabs, "ELEVENLABS_API_KEY"),
+    "elevenlabs": Provider("ElevenLabs", _elevenlabs, "ELEVENLABS_API_KEY", live=True),
     "whisper": Provider("mlx-whisper", _whisper),
     "parallax": Provider("Depth parallax, ffmpeg", _parallax),
     "fal-kling": Provider("fal, Kling O3", _fal_motion("kling"), "FAL_KEY"),
@@ -198,6 +201,8 @@ class NodeContext:
     inputs: Mapping[str, Path]
     params: Any
     providers: Mapping[str, Callable[[], Any]]
+    # A per-scene node calls it after each scene it writes.
+    on_scene: OnScene
 
 
 @dataclass(frozen=True)
@@ -239,6 +244,7 @@ def _motion(context: NodeContext, video: Any) -> object:
         folder=context.folder,
         motion=context.providers[params.provider](),
         video=video if params.video else None,
+        on_scene=context.on_scene,
     )
 
 
@@ -274,7 +280,7 @@ NODE_TYPES: dict[str, NodeType] = {
         {"images": "Images"},
         KeyframesParams,
         _provider,
-        lambda c, images: keyframes.run(c.inputs["script"], c.folder, images),
+        lambda c, images: keyframes.run(c.inputs["script"], c.folder, images, c.on_scene),
         suffix=".png",
     ),
     "depth": NodeType(
@@ -284,7 +290,9 @@ NODE_TYPES: dict[str, NodeType] = {
         {"depth": "Depth"},
         DepthParams,
         _provider,
-        lambda c, model: depth.run(c.inputs["script"], c.inputs["images"], c.folder, model),
+        lambda c, model: depth.run(
+            c.inputs["script"], c.inputs["images"], c.folder, model, c.on_scene
+        ),
         suffix=".png",
     ),
     "voice": NodeType(
@@ -294,7 +302,7 @@ NODE_TYPES: dict[str, NodeType] = {
         {"audio": "Audio"},
         VoiceParams,
         _provider,
-        lambda c, model: voice.run(c.inputs["script"], c.folder, model),
+        lambda c, model: voice.run(c.inputs["script"], c.folder, model, c.on_scene),
         suffix=".wav",
     ),
     "subtitles": NodeType(
@@ -304,7 +312,9 @@ NODE_TYPES: dict[str, NodeType] = {
         {"words": "Words"},
         SubtitlesParams,
         _provider,
-        lambda c, model: subtitles.run(c.inputs["script"], c.inputs["audio"], c.folder, model),
+        lambda c, model: subtitles.run(
+            c.inputs["script"], c.inputs["audio"], c.folder, model, c.on_scene
+        ),
         suffix=".json",
     ),
     "motion": NodeType(

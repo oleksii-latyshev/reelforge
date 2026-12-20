@@ -107,6 +107,8 @@ class ProviderModel(BaseModel):
     key: str | None
     # Local, or a cloud provider whose key is set in the API's environment.
     available: bool
+    # Called for real; a cloud provider that is not was only tested on recorded responses.
+    live: bool
 
 
 class NodeTypeModel(BaseModel):
@@ -252,6 +254,7 @@ def node_types() -> list[NodeTypeModel]:
                     key=PROVIDERS[provider].key,
                     available=PROVIDERS[provider].local
                     or bool(os.environ.get(PROVIDERS[provider].key or "")),
+                    live=PROVIDERS[provider].live,
                 )
                 for provider in provider_choices(kind.params)
             ],

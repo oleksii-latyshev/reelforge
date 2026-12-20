@@ -5,9 +5,16 @@ resume (`pipeline/job.py`) would take for finished.
 """
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+
+# Called by a per-scene step after it has written a scene, so a run can show its progress.
+OnScene = Callable[[], None]
+
+
+def no_progress() -> None:
+    """The `OnScene` of a step nobody follows."""
 
 
 @contextmanager

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { readAddress, type Tab, writeAddress } from './address.js';
 import {
   createJob,
@@ -15,6 +15,15 @@ import { JobView } from './job-view.js';
 import { messageOf } from './message-of.js';
 import { TabSwitch } from './tab-switch.js';
 import { TopicForm } from './topic-form.js';
+import { useWorkflow } from './use-workflow.js';
+import {
+  chooseProvider,
+  cloudNote,
+  type Edits,
+  isChanged,
+  NO_EDITS,
+  withEdits,
+} from './workflow-edits.js';
 import { WorkflowView } from './workflow-view.js';
 
 type View =
@@ -24,6 +33,7 @@ type View =
 
 export function App() {
   const [tab, setTab] = useState<Tab>(() => readAddress(window.location.search).tab);
+  const [edits, setEdits] = useState<Edits>(NO_EDITS);
   const [view, setView] = useState<View>(() =>
     readAddress(window.location.search).job ? { kind: 'loading' } : { kind: 'form', error: null },
   );
@@ -39,7 +49,15 @@ export function App() {
     );
   }, []);
 
-  const jobId = view.kind === 'job' ? view.job.id : null;
+  const job = view.kind === 'job' ? view.job : null;
+  const jobId = job?.id ?? null;
+  const { loaded: own, error: workflowError } = useWorkflow(jobId, view.kind !== 'loading');
+  const loaded = useMemo(
+    () => own && { ...own, workflow: withEdits(own.workflow, edits) },
+    [own, edits],
+  );
+  const note = loaded && cloudNote(loaded.workflow, loaded.types);
+  const topic = edits.topic ?? job?.topic ?? '';
   const following = view.kind === 'job' && !isFinal(view.job.status);
 
   // While a job loads, the address already names it.
@@ -66,12 +84,16 @@ export function App() {
     );
   }, [jobId, following]);
 
-  async function start(topic: string): Promise<void> {
+  async function start(newTopic: string): Promise<void> {
+    // The default workflow is the API's to fill in; any other one is sent.
+    const sent = job || Object.keys(edits.providers).length > 0 ? (loaded?.workflow ?? null) : null;
     try {
-      const job = await createJob(topic);
-      setView({ kind: 'job', job, notice: null });
+      const created = await createJob(newTopic, sent);
+      setEdits(NO_EDITS);
+      setView({ kind: 'job', job: created, notice: null });
     } catch (error) {
-      setView({ kind: 'form', error: messageOf(error) });
+      const problem = messageOf(error);
+      setView(job ? { kind: 'job', job, notice: problem } : { kind: 'form', error: problem });
     }
   }
 
@@ -95,8 +117,13 @@ export function App() {
     }
   }
 
+  function changeTopic(value: string): void {
+    setEdits((current) => ({ ...current, topic: value }));
+  }
+
   function startOver(): void {
     setTab('video');
+    setEdits(NO_EDITS);
     setView({ kind: 'form', error: null });
   }
 
@@ -113,13 +140,32 @@ export function App() {
       )}
       {view.kind !== 'loading' && tab === 'workflow' && (
         <WorkflowView
-          job={view.kind === 'job' ? view.job : null}
+          job={job}
+          loaded={loaded}
+          error={workflowError}
           notice={view.kind === 'job' ? view.notice : view.error}
-          onRetry={() => view.kind === 'job' && void retry(view.job)}
+          topic={topic}
+          changed={isChanged(edits, job?.topic ?? null)}
+          note={note}
+          onTopic={changeTopic}
+          onProvider={(nodeId, provider) =>
+            own && setEdits(chooseProvider(edits, own.workflow, nodeId, provider))
+          }
+          onDiscard={() => setEdits(job ? NO_EDITS : { ...edits, providers: {} })}
+          onRun={() => start(topic.trim())}
+          onRetry={() => job && void retry(job)}
           onNewVideo={startOver}
         />
       )}
-      {view.kind === 'form' && tab === 'video' && <TopicForm error={view.error} onSubmit={start} />}
+      {view.kind === 'form' && tab === 'video' && (
+        <TopicForm
+          topic={topic}
+          onTopic={changeTopic}
+          cloudNote={note}
+          error={view.error}
+          onSubmit={start}
+        />
+      )}
       {view.kind === 'job' && tab === 'video' && (
         <JobView
           job={view.job}

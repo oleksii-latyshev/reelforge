@@ -6,7 +6,7 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import { type Job, type JobStatus, STEP_NAMES, type Step } from '../src/api.js';
+import { type Job, type JobStatus, STEP_NAMES, type Step, type Workflow } from '../src/api.js';
 import { readBody, send, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
 import { refusal } from './mock-regenerate.js';
@@ -21,6 +21,8 @@ const VOICE_ERROR =
 
 type MockJob = {
   job: Job;
+  /** As posted; undefined for the default one. */
+  workflow: Workflow | undefined;
   failOnce: boolean;
   streams: Set<ServerResponse>;
   timer: NodeJS.Timeout | null;
@@ -50,7 +52,7 @@ export function mockApi(): Plugin {
     const [, resource, id, ...rest] = path.split('/');
     if (resource === 'jobs' && !id && req.method === 'POST') return create(req, res);
     const mock = resource === 'jobs' && id ? jobs.get(id) : undefined;
-    const workflow = workflowRoute(path, mock?.job);
+    const workflow = workflowRoute(path, mock?.job, mock?.workflow);
     if (workflow) {
       send(res, 200, workflow);
       return Promise.resolve();
@@ -84,12 +86,12 @@ export function mockApi(): Plugin {
   }
 
   async function create(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const body = JSON.parse(await readBody(req)) as { topic?: unknown };
+    const body = JSON.parse(await readBody(req)) as { topic?: unknown; workflow?: Workflow };
     const topic = typeof body.topic === 'string' ? body.topic.trim() : '';
     if (!topic) {
       return send(res, 422, { detail: 'The topic is empty. Enter a topic and try again.' });
     }
-    const mock = newJob(topic);
+    const mock = newJob(topic, body.workflow);
     jobs.set(mock.job.id, mock);
     run(mock);
     send(res, 201, mock.job);
@@ -140,7 +142,7 @@ export function mockApi(): Plugin {
     send(res, 202, job);
   }
 
-  function newJob(topic: string): MockJob {
+  function newJob(topic: string, workflow: Workflow | undefined): MockJob {
     const steps: Step[] = STEP_NAMES.map((name) => ({
       name,
       status: 'pending',
@@ -160,6 +162,7 @@ export function mockApi(): Plugin {
     };
     return {
       job,
+      workflow,
       failOnce: topic.toLowerCase().includes('fail'),
       streams: new Set(),
       timer: null,

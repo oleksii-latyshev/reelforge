@@ -7,7 +7,7 @@ character's look closer across scenes, and a rerun of the same script draws the 
 
 from pathlib import Path
 
-from reelforge.pipeline.files import write_atomic
+from reelforge.pipeline.files import OnScene, no_progress, write_atomic
 from reelforge.pipeline.script import Scene, Script, read_script
 from reelforge.providers.image import ImageProvider, ImageRequest
 
@@ -26,7 +26,9 @@ def keyframe_path(folder: Path, number: int) -> Path:
     return folder / f"scene-{number:02d}.png"
 
 
-def run(script: Path, folder: Path, images: ImageProvider) -> list[Path]:
+def run(
+    script: Path, folder: Path, images: ImageProvider, on_scene: OnScene = no_progress
+) -> list[Path]:
     """Draw the keyframes that do not exist yet.
 
     Each keyframe is written as soon as it is drawn, so a rerun after a crash draws only the rest.
@@ -42,4 +44,5 @@ def run(script: Path, folder: Path, images: ImageProvider) -> list[Path]:
         drawn = images.draw([request for _, request in missing], WIDTH, HEIGHT)
         for (path, _), png in zip(missing, drawn, strict=True):
             write_atomic(path, png)
+            on_scene()
     return paths

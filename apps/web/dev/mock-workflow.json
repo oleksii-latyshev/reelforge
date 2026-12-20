@@ -53,7 +53,8 @@
           "title": "Ollama, Qwen3 8B",
           "local": true,
           "key": null,
-          "available": true
+          "available": true,
+          "live": false
         }
       ]
     },
@@ -86,21 +87,24 @@
           "title": "mflux, FLUX.1 schnell",
           "local": true,
           "key": null,
-          "available": true
+          "available": true,
+          "live": false
         },
         {
           "id": "fal-flux",
           "title": "fal, FLUX.1 schnell",
           "local": false,
           "key": "FAL_KEY",
-          "available": false
+          "available": false,
+          "live": false
         },
         {
           "id": "replicate-flux",
           "title": "Replicate, FLUX.1 schnell",
           "local": false,
           "key": "REPLICATE_API_TOKEN",
-          "available": false
+          "available": false,
+          "live": false
         }
       ]
     },
@@ -134,7 +138,8 @@
           "title": "Depth Anything V2 Small",
           "local": true,
           "key": null,
-          "available": true
+          "available": true,
+          "live": false
         }
       ]
     },
@@ -167,14 +172,16 @@
           "title": "Kokoro",
           "local": true,
           "key": null,
-          "available": true
+          "available": true,
+          "live": false
         },
         {
           "id": "elevenlabs",
           "title": "ElevenLabs",
           "local": false,
           "key": "ELEVENLABS_API_KEY",
-          "available": false
+          "available": false,
+          "live": true
         }
       ]
     },
@@ -208,7 +215,8 @@
           "title": "mlx-whisper",
           "local": true,
           "key": null,
-          "available": true
+          "available": true,
+          "live": false
         }
       ]
     },
@@ -250,28 +258,32 @@
           "title": "Depth parallax, ffmpeg",
           "local": true,
           "key": null,
-          "available": true
+          "available": true,
+          "live": false
         },
         {
           "id": "fal-kling",
           "title": "fal, Kling O3",
           "local": false,
           "key": "FAL_KEY",
-          "available": false
+          "available": false,
+          "live": false
         },
         {
           "id": "fal-veo",
           "title": "fal, Veo 3 Fast",
           "local": false,
           "key": "FAL_KEY",
-          "available": false
+          "available": false,
+          "live": false
         },
         {
           "id": "replicate-kling",
           "title": "Replicate, Kling 2.6",
           "local": false,
           "key": "REPLICATE_API_TOKEN",
-          "available": false
+          "available": false,
+          "live": false
         }
       ]
     },
