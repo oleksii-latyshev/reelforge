@@ -111,7 +111,8 @@ export function formatMemory(megabytes: number): string {
   return megabytes < 1024 ? `${Math.round(megabytes)} MB` : `${(megabytes / 1024).toFixed(1)} GB`;
 }
 
-function sceneText(step: Step): string | null {
+/** "scene 3 of 7" for a running step that works scene by scene. */
+export function sceneText(step: Step): string | null {
   if (!step.scenes_total) return null;
   const current = Math.min(step.scenes_done + 1, step.scenes_total);
   return `scene ${current} of ${step.scenes_total}`;

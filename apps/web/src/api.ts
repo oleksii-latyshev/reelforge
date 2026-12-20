@@ -53,6 +53,8 @@ export type Provider = {
   /** The environment variable a cloud provider needs. */
   key: string | null;
   available: boolean;
+  /** Called for real; a cloud provider that is not was only tested on recorded responses. */
+  live: boolean;
 };
 
 export type NodeType = {
@@ -100,11 +102,12 @@ export function isFinal(status: JobStatus): boolean {
   return status === 'done' || status === 'failed';
 }
 
-export function createJob(topic: string): Promise<Job> {
+/** Starts a job with the given workflow or, with null, the API's default one. */
+export function createJob(topic: string, workflow: Workflow | null = null): Promise<Job> {
   return request('/api/jobs', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topic }),
+    body: JSON.stringify(workflow ? { topic, workflow } : { topic }),
   });
 }
 

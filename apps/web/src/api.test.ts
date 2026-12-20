@@ -105,6 +105,16 @@ describe('requests', () => {
     });
   });
 
+  it('sends the workflow only when it is given one', async () => {
+    const fetch = stubFetch(Response.json(job, { status: 201 }));
+    const workflow = { version: 1, name: 'Mine', nodes: [], edges: [] };
+    await createJob('Tides', workflow);
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/jobs',
+      expect.objectContaining({ body: JSON.stringify({ topic: 'Tides', workflow }) }),
+    );
+  });
+
   it('gets and retries a job by its id', async () => {
     const fetch = stubFetch(Response.json(job));
     await getJob('a b');

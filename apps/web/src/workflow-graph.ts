@@ -1,12 +1,15 @@
 // From the API's workflow to what the canvas draws. Pure, so it is tested without a browser.
 
 import type { NodeType, Step, StepStatus, Workflow, WorkflowEdge } from './api.js';
-import { formatMemory, formatSeconds } from './job-state.js';
+import { formatMemory, formatSeconds, sceneText } from './job-state.js';
 
 export const STEP_WIDTH = 176;
 /** Without and with the status line that a job adds. */
 export const STEP_HEIGHT = { idle: 72, run: 96 };
 const MARGIN = 32;
+const EDGE = 16;
+/** The same sizes as step-panel.css. */
+const PANEL = { width: 320, sheetBelow: 640, sheetShare: 0.6 };
 /** Below this the step names are too small to read, so a wide graph is panned instead. */
 export const MIN_READABLE_ZOOM = 0.7;
 
@@ -20,6 +23,9 @@ export type CanvasStep = {
   position: { x: number; y: number };
   run: { status: StepStatus; detail: string } | null;
 };
+
+type Size = { width: number; height: number };
+type Viewport = { x: number; y: number; zoom: number };
 
 export type Connection = { id: string; source: string; target: string };
 
@@ -48,7 +54,7 @@ export function runDetail(step: Step): string {
     case 'pending':
       return 'Waiting';
     case 'running':
-      return 'Running';
+      return capitalize(sceneText(step) ?? 'running');
     case 'skipped':
       return 'Skipped';
     case 'failed':
@@ -61,6 +67,10 @@ export function runDetail(step: Step): string {
       return measured.join(' · ') || 'Done';
     }
   }
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** What a screen reader says for a step. */
@@ -115,12 +125,38 @@ function reaches(next: Map<string, string[]>, start: string, goal: string): bool
   return false;
 }
 
+/** The part of the canvas the step panel leaves free: beside it, or above it on a phone. */
+export function freeArea(canvas: Size): Size {
+  return canvas.width < PANEL.sheetBelow
+    ? { width: canvas.width, height: canvas.height * (1 - PANEL.sheetShare) }
+    : { width: canvas.width - PANEL.width, height: canvas.height };
+}
+
+/** The viewport moved as little as needed to show a step in the free area. */
+export function reveal(
+  position: { x: number; y: number },
+  stepHeight: number,
+  viewport: Viewport,
+  free: Size,
+): Viewport {
+  const shift = (start: number, size: number, room: number) => {
+    const end = Math.min(0, room - EDGE - (start + size));
+    return start + end < EDGE ? EDGE - start : end;
+  };
+  const { x, y, zoom } = viewport;
+  return {
+    x: x + shift(x + position.x * zoom, STEP_WIDTH * zoom, free.width),
+    y: y + shift(y + position.y * zoom, stepHeight * zoom, free.height),
+    zoom,
+  };
+}
+
 /** The whole graph in the middle or, when that is too small to read, its start at the left. */
 export function fitViewport(
   steps: Pick<CanvasStep, 'position'>[],
   stepHeight: number,
-  canvas: { width: number; height: number },
-): { x: number; y: number; zoom: number } {
+  canvas: Size,
+): Viewport {
   if (steps.length === 0) return { x: 0, y: 0, zoom: 1 };
   const xs = steps.map((step) => step.position.x);
   const ys = steps.map((step) => step.position.y);

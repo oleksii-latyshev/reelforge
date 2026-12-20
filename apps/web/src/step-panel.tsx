@@ -1,0 +1,155 @@
+import { useEffect, useRef } from 'react';
+import './step-panel.css';
+import type { NodeType, Provider, Step, WorkflowNode } from './api.js';
+import { formatMemory, formatSeconds } from './job-state.js';
+import { TOPIC_MAX_LENGTH } from './topic-form.js';
+
+type Props = {
+  node: WorkflowNode;
+  type: NodeType | undefined;
+  /** How the step went in the job on screen; undefined before a run. */
+  step: Step | undefined;
+  /** Why nothing can be changed now, or null when it can. */
+  locked: string | null;
+  topic: string;
+  topicMissing: boolean;
+  /** Moves the focus into the panel: it was opened from the keyboard or needs an answer. */
+  takeFocus: boolean;
+  onTopic: (topic: string) => void;
+  onProvider: (id: string) => void;
+  onClose: () => void;
+};
+
+export function StepPanel(props: Props) {
+  const { node, type, step, locked, takeFocus, onProvider, onClose } = props;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const local = type?.providers.filter((provider) => provider.local) ?? [];
+  const cloud = type?.providers.filter((provider) => !provider.local) ?? [];
+  const choice = { name: node.id, chosen: node.params.provider, locked, onProvider };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new step takes the focus again.
+  useEffect(() => {
+    if (takeFocus && node.type !== 'topic') heading.current?.focus();
+  }, [takeFocus, node.id]);
+
+  return (
+    <section
+      className="step-panel"
+      aria-labelledby="step-panel-title"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onClose();
+      }}
+    >
+      <div className="step-panel-head">
+        <h3 id="step-panel-title" className="title" ref={heading} tabIndex={-1}>
+          {type?.title ?? node.type}
+        </h3>
+        <button type="button" className="step-panel-close" aria-label="Close" onClick={onClose}>
+          ×
+        </button>
+      </div>
+      <p className="footnote">{type?.description}</p>
+      {step?.error && <p className="callout-error">{step.error}</p>}
+      {node.type === 'topic' && <TopicField {...props} />}
+      {local.length > 0 && <Choices title="This Mac" providers={local} {...choice} />}
+      {cloud.length > 0 && <Choices title="Cloud" providers={cloud} {...choice} />}
+      {locked && type && (type.providers.length > 1 || node.type === 'topic') && (
+        <p className="footnote">{locked}</p>
+      )}
+      {step && <Measured step={step} />}
+    </section>
+  );
+}
+
+function TopicField({ topic, topicMissing, locked, takeFocus, onTopic }: Props) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (takeFocus) field.current?.focus();
+  }, [takeFocus]);
+  return (
+    <div className="step-panel-field">
+      <label className="subhead" htmlFor="step-topic">
+        What the video explains
+      </label>
+      <textarea
+        id="step-topic"
+        ref={field}
+        className="field"
+        rows={3}
+        maxLength={TOPIC_MAX_LENGTH}
+        value={topic}
+        readOnly={locked !== null}
+        placeholder="Why octopuses have three hearts"
+        aria-invalid={topicMissing}
+        aria-describedby={topicMissing ? 'step-topic-empty' : undefined}
+        onChange={(event) => onTopic(event.target.value)}
+      />
+      {topicMissing && (
+        <p id="step-topic-empty" className="field-error">
+          Enter a topic, then press Run.
+        </p>
+      )}
+    </div>
+  );
+}
+
+type ChoicesProps = {
+  title: string;
+  providers: Provider[];
+  name: string;
+  chosen: unknown;
+  locked: string | null;
+  onProvider: (id: string) => void;
+};
+
+function Choices({ title, providers, name, chosen, locked, onProvider }: ChoicesProps) {
+  return (
+    <fieldset className="choices">
+      <legend className="subhead">{title}</legend>
+      {providers.map((provider) => (
+        <label key={provider.id} className="choice">
+          <input
+            type="radio"
+            name={`provider-${name}`}
+            checked={provider.id === chosen}
+            disabled={locked !== null || !provider.available}
+            onChange={() => onProvider(provider.id)}
+          />
+          <span>{provider.title}</span>
+          <Badge provider={provider} />
+          {!provider.available && (
+            <span className="choice-note">
+              Needs {provider.key}. Add it to .env and restart Reelforge.
+            </span>
+          )}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function Badge({ provider }: { provider: Provider }) {
+  if (provider.local) return <span className="badge badge-local">Local</span>;
+  if (provider.live) return <span className="badge badge-live">Verified live</span>;
+  return <span className="badge">Ready to connect</span>;
+}
+
+function Measured({ step }: { step: Step }) {
+  if (step.seconds === null && step.peak_memory_mb === null) return null;
+  return (
+    <dl className="measured">
+      {step.seconds !== null && (
+        <div>
+          <dt>Time</dt>
+          <dd>{formatSeconds(step.seconds)}</dd>
+        </div>
+      )}
+      {step.peak_memory_mb !== null && (
+        <div>
+          <dt>Peak memory</dt>
+          <dd>{formatMemory(step.peak_memory_mb)}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}

@@ -18,6 +18,7 @@ from reelforge.pipeline.script import Scene, Script, read_script, write_script
 from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
 from reelforge.queue import store
 from reelforge.workflow.model import parse, template
+from reelforge.workflow.nodes import PROVIDERS
 
 TOPIC = "Why octopuses have three hearts"
 # The steps of a job that runs the `explainer-reel` template.
@@ -636,10 +637,21 @@ def test_nodes_lists_every_node_type_with_its_ports_and_params(client: TestClien
     assert keyframes["params"]["properties"]["provider"]["default"] == "mflux"
     providers = {provider["id"]: provider for provider in keyframes["providers"]}
     assert providers["mflux"] | {"title": ""} == {
-        "id": "mflux", "title": "", "local": True, "key": None, "available": True,
+        "id": "mflux", "title": "", "local": True, "key": None, "available": True, "live": False,
     }  # fmt: skip
     assert (providers["fal-flux"]["key"], providers["fal-flux"]["available"]) == ("FAL_KEY", False)
+    assert not providers["fal-flux"]["live"]
+    voices = {provider["id"]: provider["live"] for provider in nodes["voice"]["providers"]}
+    assert voices == {"kokoro": False, "elevenlabs": True}
     assert nodes["assemble"]["providers"] == []
+
+
+def test_turborepo_passes_every_cloud_key_to_the_api_and_the_worker() -> None:
+    turbo = json.loads((Path(__file__).parents[3] / "turbo.json").read_text())
+    keys = {provider.key for provider in PROVIDERS.values() if provider.key}
+
+    for task in ("dev", "worker"):
+        assert keys <= set(turbo["tasks"][task]["passThroughEnv"])
 
 
 def test_templates_lists_the_explainer_reel(client: TestClient) -> None:

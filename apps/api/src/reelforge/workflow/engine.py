@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from reelforge.pipeline.files import write_atomic
+from reelforge.pipeline.files import OnScene, no_progress, write_atomic
 from reelforge.pipeline.manager import (
     GB,
     PEAK_LIMIT,
@@ -169,12 +169,15 @@ def run_workflow(
     providers: Providers | None = None,
     report: Callable[[str], None] = print,
     on_node: Callable[[str, StepMetrics | None], None] = lambda node_id, metrics: None,
+    on_scenes: Callable[[str, int], None] = lambda node_id, done: None,
 ) -> Path | None:
     """Run every node that is not finished; return the final video, if the workflow makes one.
 
     `on_node` is called as a node that runs starts (no metrics) and ends. A finished node is
     skipped without loading its model; `on_node` gets its recorded metrics once, since a node can
     turn out finished only after an earlier node ran (a job from before workflows gains `topic`).
+    `on_scenes` gets the number of finished scenes of a per-scene node as it starts, which is not 0
+    for a resumed one, and after every scene.
     """
     back = [edge for edge in workflow.edges if edge.max_rounds is not None]
     if back:
@@ -208,7 +211,10 @@ def run_workflow(
             report(prefix)
             on_node(node.id, None)
             prepare(workflow, node, job_dir, state.scenes, hasher)
-            metrics = run_step(node_step(workflow, node, job_dir, factories), job_dir, loaded)
+            on_scene = scene_counter(node, job_dir, state.scenes, on_scenes)
+            on_scene()
+            step = node_step(workflow, node, job_dir, factories, on_scene)
+            metrics = run_step(step, job_dir, loaded)
             annotate(job_dir, node.id, key=state.key)
             on_node(node.id, metrics)
             report(
@@ -221,14 +227,28 @@ def run_workflow(
     return video_file(workflow, job_dir)
 
 
+def scene_counter(
+    node: Node, job_dir: Path, scenes: int, on_scenes: Callable[[str, int], None]
+) -> OnScene:
+    """Reports how many of the node's scenes are on disk; nothing for a node without scenes."""
+    if NODE_TYPES[node.type].suffix is None:
+        return no_progress
+    files = [job_dir / node.id / name for name in NODE_TYPES[node.type].outputs_for(scenes)]
+    return lambda: on_scenes(node.id, sum(file.exists() for file in files))
+
+
 def node_step(
-    workflow: Workflow, node: Node, job_dir: Path, factories: Mapping[str, Callable[[], Any]]
+    workflow: Workflow,
+    node: Node,
+    job_dir: Path,
+    factories: Mapping[str, Callable[[], Any]],
+    on_scene: OnScene,
 ) -> Step[Any]:
     kind = NODE_TYPES[node.type]
     params = kind.params.model_validate(node.params)
     model = kind.model(params)
     context = NodeContext(
-        job_dir / node.id, input_folders(workflow, node, job_dir), params, factories
+        job_dir / node.id, input_folders(workflow, node, job_dir), params, factories, on_scene
     )
     return Step(
         node.id,

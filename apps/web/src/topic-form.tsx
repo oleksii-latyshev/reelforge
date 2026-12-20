@@ -1,14 +1,17 @@
 import { type FormEvent, useRef, useState } from 'react';
 
-const TOPIC_MAX_LENGTH = 200;
+export const TOPIC_MAX_LENGTH = 200;
 
 type Props = {
+  topic: string;
+  onTopic: (topic: string) => void;
+  /** The steps the user moved to the cloud, if any. */
+  cloudNote: string | null;
   error: string | null;
   onSubmit: (topic: string) => Promise<void>;
 };
 
-export function TopicForm({ error, onSubmit }: Props) {
-  const [topic, setTopic] = useState('');
+export function TopicForm({ topic, onTopic, cloudNote, error, onSubmit }: Props) {
   const [submitting, setSubmitting] = useState(false);
   // Mirrors :user-invalid for screen readers: set after a blur or a submit with an empty field.
   const [emptyShown, setEmptyShown] = useState(false);
@@ -51,7 +54,7 @@ export function TopicForm({ error, onSubmit }: Props) {
         aria-invalid={emptyShown}
         aria-describedby={describedBy}
         onChange={(event) => {
-          setTopic(event.target.value);
+          onTopic(event.target.value);
           if (event.target.value.trim()) setEmptyShown(false);
         }}
         onKeyDown={(event) => {
@@ -66,8 +69,8 @@ export function TopicForm({ error, onSubmit }: Props) {
         }}
       />
       <p id="topic-hint" className="footnote">
-        One sentence is enough. Reelforge writes the script, draws the scenes and voices them on
-        this Mac.
+        One sentence is enough. Reelforge writes the script, draws the scenes and voices them
+        {cloudNote ? '.' : ' on this Mac.'} {cloudNote}
       </p>
       {emptyShown && (
         <p id="topic-empty" className="field-error">

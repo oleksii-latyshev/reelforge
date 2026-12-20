@@ -16,11 +16,13 @@
     "lint": {},
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": ["ELEVENLABS_API_KEY", "FAL_KEY", "REPLICATE_API_TOKEN"]
     },
     "worker": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": ["ELEVENLABS_API_KEY", "FAL_KEY", "REPLICATE_API_TOKEN", "REELFORGE_*"]
     }
   },
   "globalDependencies": ["tsconfig.base.json", "pyproject.toml", "uv.lock"]

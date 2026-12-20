@@ -116,6 +116,35 @@ def test_a_restarted_worker_resumes_the_running_job_without_redoing_finished_ste
     assert job_steps(db, interrupted)[0]["seconds"] == script_seconds
 
 
+@needs_ffmpeg
+def test_scene_progress_is_stored_while_a_step_runs(
+    db: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, list[int]] = {name: [] for name in SCENE_STEPS}
+    update = store.update_node
+
+    def follow(db: sqlite3.Connection, job_id: str, node_id: str, **fields: Any) -> None:
+        update(db, job_id, node_id, **fields)
+        row = next((row for row in job_steps(db, job_id) if row["name"] == node_id), None)
+        if row and row["status"] == "running" and "scenes_done" in fields:
+            assert row["scenes_total"] == SCENES
+            seen[node_id].append(row["scenes_done"])
+
+    monkeypatch.setattr(store, "update_node", follow)
+    store.create_job(db, TOPIC)
+    with pytest.raises(KeyboardInterrupt):  # killed while the voice step speaks scene 3
+        run_next(db, tmp_path, fakes(Models(), kill_voice_at=3))
+    assert seen["keyframes"] == list(range(SCENES + 1))
+    assert seen["voice"] == [0, 1, 2]
+
+    assert run_next(db, tmp_path, fakes(Models()))
+
+    # The resumed step starts from the scenes it already has.
+    assert seen["voice"] == [0, 1, 2, *range(2, SCENES + 1)]
+    for name in ("depth", "subtitles", "motion"):
+        assert seen[name] == list(range(SCENES + 1))
+
+
 class OllamaDown:
     def generate_json(self, system: str, prompt: str, schema: dict[str, Any]) -> str:
         raise LLMError("Ollama is not running. Start it and press Retry.")

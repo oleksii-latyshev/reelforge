@@ -4,7 +4,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from reelforge.pipeline.files import write_atomic
+from reelforge.pipeline.files import OnScene, no_progress, write_atomic
 from reelforge.pipeline.script import read_script
 from reelforge.pipeline.voice import wav_path
 from reelforge.providers.transcribe import TranscribeProvider, Word
@@ -21,7 +21,10 @@ class Subtitles(BaseModel):
 
 
 def transcribe_scenes(
-    wavs: list[Path], folder: Path, transcriber: TranscribeProvider
+    wavs: list[Path],
+    folder: Path,
+    transcriber: TranscribeProvider,
+    on_scene: OnScene = no_progress,
 ) -> list[Path]:
     """Time the words of every WAV that has no subtitles yet."""
     missing = [wav.name for wav in wavs if not wav.exists()]
@@ -34,6 +37,7 @@ def transcribe_scenes(
         path = subtitles_path(folder, number)
         if not path.exists():
             write_subtitles(Subtitles(words=transcriber.transcribe(wav)), path)
+            on_scene()
         paths.append(path)
     return paths
 
@@ -47,7 +51,13 @@ def write_subtitles(subtitles: Subtitles, path: Path) -> Path:
     return write_atomic(path, subtitles.model_dump_json(indent=2) + "\n")
 
 
-def run(script: Path, voice: Path, folder: Path, transcriber: TranscribeProvider) -> list[Path]:
+def run(
+    script: Path,
+    voice: Path,
+    folder: Path,
+    transcriber: TranscribeProvider,
+    on_scene: OnScene = no_progress,
+) -> list[Path]:
     count = len(read_script(script).scenes)
     wavs = [wav_path(voice, number) for number in range(1, count + 1)]
-    return transcribe_scenes(wavs, folder, transcriber)
+    return transcribe_scenes(wavs, folder, transcriber, on_scene)

@@ -56,7 +56,7 @@ Known limits, from the API references:
 - Video models accept fixed durations (Kling O3 3–15 s, Veo 3 Fast 4, 6 or 8 s, Kling 2.6 on
   Replicate 5 or 10 s). A clip is rounded up to the next one, and a scene longer than the maximum
   fails with a message. The depth map is unused: the model moves the camera itself.
-- Progress is not reported to the step yet; the step sees one result per scene.
+- Progress inside a generation is not reported; the step sees one result per scene.
 
 ### ElevenLabs
 
@@ -94,7 +94,8 @@ fails [validation](pipeline.md#format) with one line naming the variable. fal an
 "Ready to connect" until they really run.
 
 Cloud keys come from environment variables (`ELEVENLABS_API_KEY`, `FAL_KEY`,
-`REPLICATE_API_TOKEN`) loaded from a git-ignored `.env`; `.env.example` lists the names with empty
-values. A job that selects a cloud provider without its key fails at creation, not mid-run: the API
+`REPLICATE_API_TOKEN`) loaded from a git-ignored `.env` by `bun run start`. `turbo.json` lists
+them under `passThroughEnv`, because Turborepo hides any other variable from a task. `.env.example`
+has the names with empty values. A job that selects a cloud provider without its key fails at creation, not mid-run: the API
 answers `422` when `ELEVENLABS_API_KEY` is not in its environment. The worker is a separate process
 and calls the provider, so it needs the key in its environment too.
