@@ -1,50 +1,73 @@
 import { describe, expect, it } from 'vitest';
 import { defaultWorkflow, jobWorkflow, nodeTypes } from '../dev/mock-workflow.js';
-import { chooseProvider, cloudNote, isChanged, NO_EDITS, withEdits } from './workflow-edits.js';
+import { addStep, chooseProvider, deleteStep, moveStep } from './graph-edits.js';
+import { change, cloudNote, edited, isChanged, NO_EDITS, redo, undo } from './workflow-edits.js';
 
-const eleven = chooseProvider(NO_EDITS, defaultWorkflow(), 'voice', 'elevenlabs');
+const own = defaultWorkflow();
+const cloud = chooseProvider(own, 'voice', 'elevenlabs');
+const shorter = deleteStep(cloud, 'motion');
 
-describe('chooseProvider', () => {
-  it('keeps the choice of one step and of several', () => {
-    const both = chooseProvider(eleven, defaultWorkflow(), 'keyframes', 'fal-flux');
-    expect(both.providers).toEqual({ voice: 'elevenlabs', keyframes: 'fal-flux' });
+describe('undo and redo', () => {
+  const edits = change(change(NO_EDITS, cloud), shorter);
+
+  it('take back and repeat every change in order', () => {
+    expect(undo(edits).workflow).toBe(cloud);
+    expect(undo(undo(edits)).workflow).toBeNull();
+    expect(redo(undo(edits)).workflow).toBe(shorter);
+    expect(redo(redo(undo(undo(edits)))).workflow).toBe(shorter);
   });
 
-  it('takes the change back when the workflow’s own model is chosen again', () => {
-    expect(chooseProvider(eleven, defaultWorkflow(), 'voice', 'kokoro')).toEqual(NO_EDITS);
+  it('do nothing at the ends, and a new change drops what was taken back', () => {
+    expect(undo(NO_EDITS)).toBe(NO_EDITS);
+    expect(redo(edits)).toBe(edits);
+    expect(change(undo(edits), own).future).toEqual([]);
+  });
+
+  it('take a row of changes with one key as one, until something else happens', () => {
+    const at = (x: number) => moveStep(own, 'voice', { x, y: 0 });
+    const moved = change(change(change(NO_EDITS, cloud), at(20), 'move'), at(40), 'move');
+    expect(undo(moved).workflow).toBe(cloud);
+    expect(change(undo(redo(undo(moved))), at(60), 'move').past).toHaveLength(2);
+  });
+
+  it('leave the topic alone', () => {
+    expect(undo({ ...edits, topic: 'Moons' }).topic).toBe('Moons');
   });
 });
 
 describe('isChanged', () => {
-  it('is true for another model or another topic than the job ran', () => {
-    expect(isChanged(NO_EDITS, 'Tides')).toBe(false);
-    expect(isChanged(eleven, null)).toBe(true);
-    expect(isChanged({ ...NO_EDITS, topic: 'Moons' }, 'Tides')).toBe(true);
-    expect(isChanged({ ...NO_EDITS, topic: 'Tides ' }, 'Tides')).toBe(false);
+  it('is true for another model, graph or topic than the job ran', () => {
+    expect(isChanged(NO_EDITS, own, 'Tides')).toBe(false);
+    expect(isChanged(change(NO_EDITS, cloud), own, null)).toBe(true);
+    expect(isChanged(change(NO_EDITS, deleteStep(own, 'depth')), own, null)).toBe(true);
+    expect(isChanged({ ...NO_EDITS, topic: 'Moons' }, own, 'Tides')).toBe(true);
+    expect(isChanged({ ...NO_EDITS, topic: 'Tides ' }, own, 'Tides')).toBe(false);
   });
 
-  it('does not count the topic of a new video as a change of the workflow', () => {
-    expect(isChanged({ ...NO_EDITS, topic: 'Moons' }, null)).toBe(false);
+  it('is false for a moved step, a step put back and the topic of a new video', () => {
+    const depth = nodeTypes.find(({ type }) => type === 'depth');
+    if (!depth) throw new Error('no depth');
+    const back = addStep(deleteStep(own, 'depth'), nodeTypes, depth, null).workflow;
+    expect(isChanged(change(NO_EDITS, back), own, null)).toBe(false);
+    const moved = moveStep(own, 'depth', { x: 0, y: 0 });
+    expect(isChanged(change(NO_EDITS, moved), own, null)).toBe(false);
+    expect(isChanged({ ...NO_EDITS, topic: 'Moons' }, own, null)).toBe(false);
   });
 });
 
-describe('withEdits', () => {
-  it('sets the chosen model and the topic and nothing else', () => {
-    const edited = withEdits(jobWorkflow('Tides'), { ...eleven, topic: ' Moons ' });
-    const before = jobWorkflow('Tides');
-    expect(edited.nodes.filter((node, index) => node !== before.nodes[index])).toHaveLength(2);
-    expect(edited.nodes[0]?.params).toEqual({ text: 'Moons' });
-    expect(edited.nodes.find(({ id }) => id === 'voice')?.params).toEqual({
-      provider: 'elevenlabs',
-    });
-    expect(edited.edges).toEqual(before.edges);
+describe('edited', () => {
+  it('puts the topic into the topic step of the changed workflow', () => {
+    const result = edited(jobWorkflow('Tides'), { ...change(NO_EDITS, cloud), topic: ' Moons ' });
+    expect(result.nodes[0]?.params).toEqual({ text: 'Moons' });
+    expect(result.nodes.slice(1)).toEqual(cloud.nodes.slice(1));
+    expect(edited(own, NO_EDITS)).toBe(own);
   });
 });
 
 describe('cloudNote', () => {
   it('is empty while every step is local and names the steps that are not', () => {
-    expect(cloudNote(defaultWorkflow(), nodeTypes)).toBeNull();
-    expect(cloudNote(withEdits(defaultWorkflow(), eleven), nodeTypes)).toBe(
+    expect(cloudNote(own, nodeTypes)).toBeNull();
+    expect(cloudNote(cloud, nodeTypes)).toBe(
       'In the cloud with your key: Voice (ElevenLabs). The rest runs on this Mac.',
     );
   });

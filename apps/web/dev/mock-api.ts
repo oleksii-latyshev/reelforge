@@ -6,11 +6,11 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import { type Job, type JobStatus, STEP_NAMES, type Step, type Workflow } from '../src/api.js';
+import type { Job, JobStatus, Step, Workflow } from '../src/api.js';
 import { readBody, send, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
 import { refusal } from './mock-regenerate.js';
-import { workflowRoute } from './mock-workflow.js';
+import { stepsOf, workflowRoute } from './mock-workflow.js';
 
 const TICK_MS = 300;
 const SCENES = 6;
@@ -143,11 +143,11 @@ export function mockApi(): Plugin {
   }
 
   function newJob(topic: string, workflow: Workflow | undefined): MockJob {
-    const steps: Step[] = STEP_NAMES.map((name) => ({
-      name,
+    const steps: Step[] = stepsOf(workflow).map(({ id, type }) => ({
+      name: id,
       status: 'pending',
       scenes_done: 0,
-      scenes_total: SCENE_STEPS.has(name) ? SCENES : null,
+      scenes_total: SCENE_STEPS.has(type) ? SCENES : null,
       seconds: null,
       peak_memory_mb: null,
       error: null,

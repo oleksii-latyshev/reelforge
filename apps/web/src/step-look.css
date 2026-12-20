@@ -1,0 +1,46 @@
+/* A step type's icon and the colours of its kind. */
+
+[data-tone="start"] {
+  --tint: #f0f0f3;
+  --ink: #3a3a3c;
+}
+
+[data-tone="story"] {
+  --tint: #eeeefc;
+  --ink: #4b49c8;
+}
+
+[data-tone="picture"] {
+  --tint: #fff0e0;
+  --ink: #c25e00;
+}
+
+[data-tone="sound"] {
+  --tint: #fce9f0;
+  --ink: #c0306a;
+}
+
+[data-tone="video"] {
+  --tint: #e2f3f5;
+  --ink: #0e7c86;
+}
+
+.canvas-step-icon {
+  inline-size: 24px;
+  block-size: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--tint);
+
+  & svg {
+    inline-size: 14px;
+    block-size: 14px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}

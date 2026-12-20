@@ -174,13 +174,13 @@ body {
   gap: 16px;
 }
 
-/* Step progress: seven equal bars, 6 px high. */
+/* Step progress: equal bars, 6 px high, in one row while they fit. */
 .steps {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 8px;
 
   @media (width < 780px) {

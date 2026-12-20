@@ -167,6 +167,10 @@ describe('reveal', () => {
     expect(reveal({ x: -50, y: 200 }, 96, viewport, free).x).toBe(66);
   });
 
+  it('keeps a step below the editing bar', () => {
+    expect(reveal({ x: 500, y: -100 }, 96, viewport, free).y).toBe(172);
+  });
+
   it('moves a step above the sheet on a phone', () => {
     const phone = freeArea({ width: 340, height: 500 });
     expect(phone).toEqual({ width: 340, height: 200 });

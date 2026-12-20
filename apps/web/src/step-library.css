@@ -1,0 +1,44 @@
+/* The list of steps to add; the panel around it is step-panel.css. */
+
+.library-search {
+  inline-size: 100%;
+  font-size: 15px;
+}
+
+.library-group {
+  display: grid;
+  gap: 4px;
+
+  & .subhead {
+    margin: 0 0 4px;
+  }
+}
+
+.library-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--separator);
+  border-radius: 14px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: start;
+  color: var(--label);
+  cursor: pointer;
+
+  & .choice-note {
+    display: block;
+    font-weight: 400;
+  }
+
+  &:hover {
+    background: var(--ground);
+  }
+
+  &:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--action) 50%, transparent);
+  }
+}
