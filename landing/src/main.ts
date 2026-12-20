@@ -1,8 +1,8 @@
 import { byId, setText } from './dom.js';
 import { playServices } from './services.js';
 import { makeSound } from './sound.js';
-import { makePage } from './story/page.js';
-import { playheadAt, progressAt } from './story/timeline.js';
+import { playStory } from './story/story.js';
+import { progressAt } from './story/timeline.js';
 
 const root = document.documentElement;
 const track = byId('track');
@@ -23,39 +23,8 @@ function showSections() {
   copies[6]?.append(sound.film);
 }
 
-/**
- * The text follows the scroll from the start. three.js and the pictures are heavy, so they load at
- * the reader's first move; until then the opening is a picture of the same scene.
- */
-function tellStory() {
-  const page = makePage(copies);
-  const progress = () => (scrollY - track.offsetTop) / (track.offsetHeight - innerHeight);
-  const drawPage = () => page.draw(playheadAt(progress()), 0);
-  const waiting = new AbortController();
-  const { signal } = waiting;
-
-  const start = async () => {
-    waiting.abort();
-    try {
-      const { playStory } = await import('./story/story.js');
-      playStory({ page, progress, sound });
-      removeEventListener('scroll', drawPage);
-    } catch (error) {
-      console.warn('No 3D: showing the story as sections', error);
-      removeEventListener('scroll', drawPage);
-      showSections();
-    }
-  };
-  for (const move of ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown', 'scroll']) {
-    addEventListener(move, start, { passive: true, signal });
-  }
-  addEventListener('scroll', drawPage, { passive: true });
-  drawPage();
-  if (scrollY > 0) void start();
-}
-
 if (isFlat()) showSections();
-else tellStory();
+else playStory(copies, sound, showSections);
 playServices();
 
 const showHow = () => {

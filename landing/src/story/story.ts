@@ -1,22 +1,10 @@
-import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { byId } from '../dom.js';
+import { voice } from '../recording.js';
 import type { Sound } from '../sound.js';
-import { makeBoard } from './board.js';
-import { makeCards } from './cards.js';
 import { makeFilm } from './film.js';
-import { makeMemory } from './memory.js';
-import { makeNarration } from './narration.js';
-import { type Act, mix, playheadAt } from './timeline.js';
-
-const DISTANCE = 2 / Math.tan((15 * Math.PI) / 180); // from here the view is 4 units high
-
-function makeScene() {
-  const scene = new Scene();
-  const sun = new DirectionalLight('#FFF', 2.3);
-  sun.position.set(-3, 5, 6);
-  scene.add(new HemisphereLight('#FFF', '#C8C8D8', 2.6), sun);
-  return { scene, camera: new PerspectiveCamera(30, 1, 0.1, 60) };
-}
+import type { FromScene, Size, State, ToScene } from './messages.js';
+import { makePage } from './page.js';
+import { mix, playheadAt, span } from './timeline.js';
 
 /** The pointer tilts the view a little; touch does not. */
 function trackPointer() {
@@ -33,63 +21,90 @@ function trackPointer() {
   return pointer;
 }
 
-export type StoryParts = { page: Act; progress: () => number; sound: Sound };
+/** Near enough to its target to stop there, so a still page has nothing to redraw. */
+const follow = (value: number, target: number, speed: number) =>
+  Math.abs(target - value) < 0.0005 ? target : mix(value, target, speed);
 
-/** One 3D scene played by the scroll position: `track` is tall, `stage` sticks to the screen. */
-export function playStory({ page, progress, sound }: StoryParts) {
+/**
+ * The story played by the scroll position: `track` is tall, `stage` sticks to the screen. The page
+ * owns the playhead, the text, the sound and the video; a worker draws the 3D scene for it.
+ */
+export function playStory(copies: HTMLElement[], sound: Sound, failed: () => void) {
+  const track = byId('track');
   const stage = byId('stage');
-  const canvas = byId<HTMLCanvasElement>('world');
-  const words = [...byId('words').querySelectorAll('span')];
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
-  const { scene, camera } = makeScene();
-  let ready = false;
-  const cards = makeCards(scene, () => {
-    ready = true;
-    stage.classList.add('ready');
-  });
-  const acts = [
-    page,
-    cards.act,
-    makeNarration(scene, cards.lead, words, sound.voice),
-    makeFilm(camera, sound.film, sound.silence),
-    makeMemory(scene),
-    makeBoard(scene),
-  ];
+  const drawPage = makePage(copies);
+  const drawFilm = makeFilm(sound);
+  const { voice: audio, film } = sound;
 
-  const resize = () => {
+  const measure = (): Size => {
     const { clientWidth: width, clientHeight: height } = stage;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, width < 780 ? 1.75 : 2));
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-    for (const act of acts) act.layout({ half: 2 * camera.aspect, tall: camera.aspect < 1 });
+    return { width, height, ratio: Math.min(devicePixelRatio, width < 780 ? 1.75 : 2) };
   };
-  new ResizeObserver(resize).observe(stage);
-  resize();
-
+  let size = measure();
+  const playhead = () =>
+    playheadAt((scrollY - track.offsetTop) / (track.offsetHeight - innerHeight));
   const pointer = trackPointer();
-  const tilt = { x: 0, y: 0 };
-  let t = playheadAt(progress());
-  let began = 0;
+  let state: State = { t: playhead(), tilt: { x: 0, y: 0 }, second: 0 };
+  drawPage(state);
 
-  const draw = (now: number) => {
-    // The scene stays at rest until it shows, exactly like the picture it replaces.
-    if (!ready) began = now;
-    const target = playheadAt(progress());
+  const worker = new Worker(new URL('./scene.worker.ts', import.meta.url), { type: 'module' });
+  const send = (message: ToScene) => worker.postMessage(message);
+  const canvas = byId<HTMLCanvasElement>('world').transferControlToOffscreen();
+  worker.postMessage({ type: 'start', canvas, size } satisfies ToScene, [canvas]);
+  send({ type: 'state', state });
+
+  const next = (): State => {
+    const target = playhead();
     // Follow the scroll softly, but jump when the reader jumped.
-    t = Math.abs(target - t) > 1.2 ? target : mix(t, target, 0.14);
-    tilt.x = mix(tilt.x, pointer.x, 0.06);
-    tilt.y = mix(tilt.y, pointer.y, 0.06);
-    camera.position.set(tilt.x * 0.7, -tilt.y * 0.4, DISTANCE);
-    camera.lookAt(0, 0, 0);
-    camera.updateMatrixWorld();
-    for (const act of acts) act.draw(t, now - began);
-    renderer.render(scene, camera);
+    const t = Math.abs(target - state.t) > 1.2 ? target : follow(state.t, target, 0.14);
+    const tilt = {
+      x: follow(state.tilt.x, pointer.x, 0.06),
+      y: follow(state.tilt.y, pointer.y, 0.06),
+    };
+    if ((t < 4.95 || t > 6) && !audio.paused) audio.pause();
+    const second = audio.paused ? span(t, 5.2, 5.84) * voice.seconds : audio.currentTime;
+    return { t, tilt, second };
+  };
+  const same = (a: State, b: State) =>
+    a.t === b.t && a.second === b.second && a.tilt.x === b.tilt.x && a.tilt.y === b.tilt.y;
+
+  let frame = 0;
+  const tick = () => {
+    frame = requestAnimationFrame(tick);
+    const now = next();
+    if (same(now, state)) return;
+    state = now;
+    drawPage(state);
+    drawFilm(state, size);
+    send({ type: 'state', state });
   };
 
+  const resizing = new ResizeObserver(() => {
+    size = measure();
+    send({ type: 'size', size });
+    drawFilm(state, size);
+  });
+  resizing.observe(stage);
   // Nothing is drawn while the story is off the screen.
-  new IntersectionObserver(([entry]) => {
-    renderer.setAnimationLoop(entry?.isIntersecting ? draw : null);
-    if (!entry?.isIntersecting && !sound.film.paused) sound.film.pause();
-  }).observe(byId('track'));
+  const watching = new IntersectionObserver(([entry]) => {
+    const active = entry?.isIntersecting ?? false;
+    cancelAnimationFrame(frame);
+    if (active) tick();
+    else if (!film.paused) film.pause();
+    send({ type: 'active', active });
+  });
+  watching.observe(track);
+
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    resizing.disconnect();
+    watching.disconnect();
+    worker.terminate();
+    failed();
+  };
+  worker.addEventListener('error', stop);
+  worker.addEventListener('message', ({ data }: MessageEvent<FromScene>) => {
+    if (data === 'ready') stage.classList.add('ready');
+    else stop();
+  });
 }

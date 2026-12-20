@@ -14,10 +14,9 @@ import {
   SpriteMaterial,
   Vector3,
 } from 'three';
-import { byId, setText } from '../dom.js';
-import { duration, type Step, steps, toneOf } from '../recording.js';
+import { type Step, steps, toneOf } from '../recording.js';
 import { FONT, labelTexture } from './materials.js';
-import { type Act, span, step } from './timeline.js';
+import { memoryAt, type SceneAct, step } from './timeline.js';
 
 const GB = 3.1 / 16; // the Mac's 16 GB is 3.1 units high
 const SIDE = 1.25;
@@ -47,11 +46,11 @@ function makeBlock(entry: Step) {
     transparent: true,
   });
   const mesh = new Mesh(new BoxGeometry(SIDE * 0.92, height, SIDE * 0.92), material);
-  return { entry, mesh, material, rest: height / 2 + 0.02 };
+  return { mesh, material, rest: height / 2 + 0.02 };
 }
 
 /** The memory as a glass box. Each step's model drops in at its measured peak and leaves again. */
-export function makeMemory(scene: Scene): Act {
+export function makeMemory(scene: Scene): SceneAct {
   const group = new Group();
   scene.add(group);
   const box = new BoxGeometry(SIDE, 16 * GB, SIDE);
@@ -75,8 +74,6 @@ export function makeMemory(scene: Scene): Act {
   const blocks = steps.map(makeBlock);
   group.add(body, edges, limit, ...labels, ...blocks.map((block) => block.mesh));
 
-  const amount = byId('gb');
-  const name = byId('who');
   let drop = 2.4;
 
   return {
@@ -85,7 +82,7 @@ export function makeMemory(scene: Scene): Act {
       group.scale.setScalar(tall ? 0.56 : 1);
       drop = tall ? 0.9 : 2.4;
     },
-    draw(t) {
+    draw({ t }) {
       const shown = step(t, 7.02, 7.12) * (1 - step(t, 7.92, 8));
       group.visible = shown > 0.01;
       if (!group.visible) return;
@@ -95,17 +92,12 @@ export function makeMemory(scene: Scene): Act {
       red.opacity = shown;
       for (const label of labels) label.material.opacity = shown;
 
-      const at = span(t, 7.12, 7.9) * steps.length;
-      const current = Math.min(steps.length - 1, Math.floor(at));
-      const leaves = current < steps.length - 1;
-      const loaded = step(at - current, 0, 0.3) * (leaves ? 1 - step(at - current, 0.8, 1) : 1);
-      blocks.forEach(({ entry, mesh, material, rest }, i) => {
-        mesh.visible = i === current && at > 0;
+      const { current, loaded, started } = memoryAt(t, steps.length);
+      blocks.forEach(({ mesh, material, rest }, i) => {
+        mesh.visible = i === current && started;
         if (!mesh.visible) return;
         mesh.position.y = rest + (1 - loaded) * drop;
         material.opacity = shown * loaded;
-        setText(amount, `${(entry.peak * loaded).toFixed(1)} GB`);
-        setText(name, `${entry.name}, ${entry.model}: ${duration(entry.seconds)}`);
       });
     },
   };

@@ -22,7 +22,7 @@
 }
 .ready .opening {
   visibility: hidden;
-  transition: visibility 0s 0.6s;
+  transition: visibility 0s 0.25s;
 }
 #world {
   position: absolute;
@@ -30,7 +30,7 @@
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 0.6s;
+  transition: opacity 0.25s;
 }
 .ready #world {
   opacity: 1;
@@ -42,6 +42,10 @@
   flex-direction: column;
   gap: 20px;
   pointer-events: none;
+}
+/* All chapters share one place. Until the script runs, only the opening is shown. */
+html:not(.flat) .copy:not([data-c="0"]) {
+  visibility: hidden;
 }
 .copy > * {
   max-width: 100%;

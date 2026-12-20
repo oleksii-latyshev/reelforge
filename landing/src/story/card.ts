@@ -3,9 +3,9 @@ import { scenes } from '../recording.js';
 import { canvasTexture, cardMaterial, FONT, loadTexture, shadowMaterial } from './materials.js';
 import type { Pose } from './timeline.js';
 
-const small = innerWidth < 780;
-// Fine enough for the depth map to bend it into a relief.
-const sheet = new PlaneGeometry(1, 16 / 9, small ? 90 : 144, small ? 160 : 256);
+/** Fine enough for the depth map to bend it into a relief. */
+export const makeSheet = (small: boolean) =>
+  new PlaneGeometry(1, 16 / 9, small ? 90 : 144, small ? 160 : 256);
 const shadowSheet = new PlaneGeometry(1.6, 16 / 9 + 0.6);
 const blank = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 blank.needsUpdate = true;
@@ -44,12 +44,17 @@ function scriptPage(index: number): Texture {
 export type Card = ReturnType<typeof makeCard>;
 
 /** A card shows a script page, a picture, or a relief made from the picture's depth map. */
-export function makeCard(scene: Scene, picture: string, page?: number, loaded?: () => void) {
+export function makeCard(
+  scene: Scene,
+  sheet: PlaneGeometry,
+  picture: string,
+  { page, first = false }: { page?: number; first?: boolean },
+) {
   const opacity = { value: 1 };
   const relief = { value: 0 };
   const uniforms = {
-    uPicture: { value: loadTexture(`story/${picture}.webp`, loaded) },
-    uDepth: { value: loadTexture(`story/${picture}-depth.webp`, loaded) },
+    uPicture: { value: loadTexture(`story/${picture}.webp`, first) },
+    uDepth: { value: loadTexture(`story/${picture}-depth.webp`, first) },
     uScript: { value: page === undefined ? blank : scriptPage(page) },
     uPage: { value: 0 },
     uScan: { value: 0 },

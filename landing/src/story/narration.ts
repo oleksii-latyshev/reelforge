@@ -9,10 +9,10 @@ import {
   PlaneGeometry,
   type Scene,
 } from 'three';
-import { voice } from '../recording.js';
+import { spokenAt, voice } from '../recording.js';
 import type { Card } from './card.js';
 import { FONT, labelTexture } from './materials.js';
-import { type Act, span, step } from './timeline.js';
+import { type SceneAct, step } from './timeline.js';
 
 const PLAYED = new Color('#FF5C93');
 const AHEAD = new Color('#4A4A52');
@@ -48,12 +48,7 @@ function captionOn(card: Card) {
 }
 
 /** The voice as a row of bars, played by the scroll or by the recording itself. */
-export function makeNarration(
-  scene: Scene,
-  lead: Card,
-  words: HTMLElement[],
-  audio: HTMLAudioElement,
-): Act {
+export function makeNarration(scene: Scene, lead: Card): SceneAct {
   const count = voice.peaks.length;
   const group = new Group();
   const material = new MeshBasicMaterial({ transparent: true });
@@ -82,11 +77,8 @@ export function makeNarration(
     material.opacity = talk;
   };
 
-  const drawWords = (second: number) => {
-    const spoken = second > 0 ? voice.words.filter((word) => second >= word.start).length : 0;
-    words.forEach((word, i) => {
-      word.classList.toggle('on', i < spoken);
-    });
+  const drawCaption = (second: number) => {
+    const spoken = spokenAt(second);
     const first = Math.floor((spoken - 1) / WORDS_PER_CAPTION) * WORDS_PER_CAPTION;
     const line = spoken ? voice.words.slice(first, first + WORDS_PER_CAPTION) : [];
     caption.write(line.map((word) => word.text).join(' '));
@@ -97,15 +89,13 @@ export function makeNarration(
       group.position.set(0, tall ? -1.66 : -1.42, 0.5);
       group.scale.set(half * 0.95, tall ? 0.5 : 0.8, 1);
     },
-    draw(t) {
+    draw({ t, second }) {
       const talk = step(t, 5.04, 5.2) * (1 - step(t, 5.88, 5.98));
       group.visible = talk > 0.01;
       caption.sheet.visible = talk > 0.4;
-      if ((t < 4.95 || t > 6) && !audio.paused) audio.pause();
       if (!group.visible) return;
-      const second = audio.paused ? span(t, 5.2, 5.84) * voice.seconds : audio.currentTime;
       drawBars(talk, second / voice.seconds);
-      drawWords(second);
+      drawCaption(second);
     },
   };
 }

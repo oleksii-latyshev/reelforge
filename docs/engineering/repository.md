@@ -55,8 +55,11 @@ The Python workspace's `package.json` scripts call `uv run --frozen` against the
 - The scroll position is the playhead of one 3D scene. Pictures, depth maps, narration, step times
   and memory come from the recorded gallery runs (`src/recording.json`, `src/voice.json`,
   `public/story/`).
-- The text is in the HTML. three.js and the pictures of the scene load at the reader's first move
-  (pointer, touch, key or scroll); until then the opening is a picture of the same frame,
+- The text is in the HTML, and CSS shows only the opening chapter until the script runs.
+- `src/story/scene.worker.ts` draws the 3D scene in a worker on an `OffscreenCanvas`, so three.js
+  never blocks the page. The page (`src/story/story.ts`) owns the playhead, the text, the sound and
+  the video, and sends the worker its state (`src/story/messages.ts`).
+- Until the scene has loaded, the opening is a picture of its first frame,
   `src/assets/opening-*.webp`. Take these pictures again when the opening pose, its pictures or the
   canvas size rules change, or the switch to the live scene becomes visible.
 - With reduced motion, without WebGL or without scripts the story is shown as ordinary sections.

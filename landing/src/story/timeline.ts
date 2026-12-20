@@ -1,3 +1,5 @@
+import type { State } from './messages.js';
+
 /**
  * The playhead `t`: its whole part is the chapter (0 opening … 8 editor), its fraction the place
  * inside the chapter.
@@ -78,8 +80,21 @@ export function poseAt(list: Key[], t: number): Pose {
 /** The size of the 3D view. It is always 4 units high; `half` is half its width. */
 export type View = { half: number; tall: boolean };
 
-/** A part of the scene that places itself on resize and draws itself for a playhead. */
-export type Act = {
+/** Where the single card stands in the chapters about depth, motion and the final video. */
+export const mainPlace = ({ half, tall }: View) =>
+  tall ? { x: 0, y: -0.72, z: 0, s: 1.16 } : { x: half * 0.42, y: -0.14, z: 0, s: 1.64 };
+
+/** The memory chapter: which step is in memory, and how far it is loaded, 0 to 1. */
+export function memoryAt(t: number, count: number) {
+  const at = span(t, 7.12, 7.9) * count;
+  const current = Math.min(count - 1, Math.floor(at));
+  const leaves = current < count - 1;
+  const loaded = step(at - current, 0, 0.3) * (leaves ? 1 - step(at - current, 0.8, 1) : 1);
+  return { current, loaded, started: at > 0 };
+}
+
+/** A part of the 3D scene: it places itself on resize and draws itself for a playhead. */
+export type SceneAct = {
   layout: (view: View) => void;
-  draw: (t: number, now: number) => void;
+  draw: (state: State, now: number) => void;
 };
