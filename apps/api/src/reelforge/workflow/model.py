@@ -7,6 +7,7 @@ loops run in a later stage, so the scheduler refuses them for now.
 """
 
 import json
+from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 from typing import Any, Self
@@ -55,56 +56,25 @@ class Edge(BaseModel):
         return f"{self.source} → {self.target}"
 
 
-class Workflow(BaseModel):
+@dataclass(frozen=True)
+class Problem:
+    """Why a workflow cannot run; `node` and `port` name the place when there is one."""
+
+    message: str
+    node: str | None = None
+    # An input of `node` with no edge into it.
+    port: str | None = None
+
+
+class Draft(BaseModel):
+    """A workflow as it is drawn: its shape is right, but it may not be ready to run."""
+
     model_config = ConfigDict(extra="forbid")
 
     version: int = Field(1, ge=1, le=1)
     name: str = Field(min_length=1, max_length=100)
-    nodes: list[Node] = Field(min_length=1)
+    nodes: list[Node]
     edges: list[Edge] = []
-
-    @model_validator(mode="after")
-    def valid_graph(self) -> Self:
-        ids = [node.id for node in self.nodes]
-        duplicate = next((id for id in ids if ids.count(id) > 1), None)
-        if duplicate:
-            raise ValueError(f"Two nodes have the id '{duplicate}'; each id must be unique.")
-        for node in self.nodes:
-            node.params = node_params(node)
-        nodes = {node.id: node for node in self.nodes}
-        into: dict[str, Edge] = {}
-        for edge in self.edges:
-            source_type = port_type(nodes, edge.source, "outputs", edge)
-            target_type = port_type(nodes, edge.target, "inputs", edge)
-            if source_type != target_type:
-                raise ValueError(
-                    f"Edge {edge} joins {source_type} to {target_type}; "
-                    "an edge must join ports of the same type."
-                )
-            if edge.max_rounds is None:
-                if edge.target in into:
-                    raise ValueError(
-                        f"Input {edge.target} has two edges into it ({into[edge.target]} and "
-                        f"{edge}); an input takes one."
-                    )
-                into[edge.target] = edge
-        for node in self.nodes:
-            for port, kind in NODE_TYPES[node.type].inputs.items():
-                if f"{node.id}.{port}" not in into:
-                    raise ValueError(
-                        f"Input {node.id}.{port} ({kind}) is not connected; "
-                        f"add an edge from a {kind} output."
-                    )
-        order(self)  # raises on a loop without a round limit
-        for edge in self.edges:
-            if edge.max_rounds is not None and not reaches(
-                self, node_of(edge.target), node_of(edge.source)
-            ):
-                raise ValueError(
-                    f"Edge {edge} has max_rounds but does not lead back to an earlier node; "
-                    "remove max_rounds."
-                )
-        return self
 
     def node(self, node_id: str) -> Node:
         return next(node for node in self.nodes if node.id == node_id)
@@ -119,6 +89,106 @@ class Workflow(BaseModel):
 
     def of_type(self, node_type: str) -> list[Node]:
         return [node for node in self.nodes if node.type == node_type]
+
+
+class Workflow(Draft):
+    """A workflow that can run: every rule of `find_problems` holds."""
+
+    @model_validator(mode="after")
+    def valid_graph(self) -> Self:
+        problems = find_problems(self)
+        if problems:
+            raise ValueError(problems[0].message)
+        return self
+
+
+def find_problems(draft: Draft) -> list[Problem]:
+    """Every rule the workflow breaks; also fills in the defaults of the nodes' params."""
+    if not draft.nodes:
+        return [Problem("The workflow has no steps. Add one.")]
+    ids = [node.id for node in draft.nodes]
+    duplicate = next((id for id in ids if ids.count(id) > 1), None)
+    if duplicate:
+        return [Problem(f"Two nodes have the id '{duplicate}'; each id must be unique.", duplicate)]
+    problems: list[Problem] = []
+    for node in draft.nodes:
+        try:
+            node.params = node_params(node)
+        except ValueError as error:
+            problems.append(Problem(str(error), node.id))
+    if any(node.type not in NODE_TYPES for node in draft.nodes):
+        return problems  # nothing is known about the ports of an unknown type
+    in_edges, into = edge_problems(draft)
+    problems += in_edges
+    for node in draft.nodes:
+        for port, kind in NODE_TYPES[node.type].inputs.items():
+            if f"{node.id}.{port}" not in into:
+                message = (
+                    f"Input {node.id}.{port} ({kind}) is not connected; "
+                    f"add an edge from a {kind} output."
+                )
+                problems.append(Problem(message, node.id, port))
+    # A wrong edge can hide a loop or look like one, so the order is checked without any.
+    return problems if in_edges else problems + loop_problems(draft)
+
+
+def edge_problems(draft: Draft) -> tuple[list[Problem], dict[str, Edge]]:
+    """The edges that join nothing, wrong types or a taken input; and the edge into each input."""
+    nodes = {node.id: node for node in draft.nodes}
+    problems: list[Problem] = []
+    into: dict[str, Edge] = {}
+    for edge in draft.edges:
+        target = node_of(edge.target)
+        place = target if target in nodes else None
+        try:
+            source_type = port_type(nodes, edge.source, "outputs", edge)
+            target_type = port_type(nodes, edge.target, "inputs", edge)
+        except ValueError as error:
+            problems.append(Problem(str(error), place))
+            continue
+        if source_type != target_type:
+            message = (
+                f"Edge {edge} joins {source_type} to {target_type}; "
+                "an edge must join ports of the same type."
+            )
+            problems.append(Problem(message, place))
+        elif edge.max_rounds is None and edge.target in into:
+            message = (
+                f"Input {edge.target} has two edges into it ({into[edge.target]} and "
+                f"{edge}); an input takes one."
+            )
+            problems.append(Problem(message, place))
+        if edge.max_rounds is None:
+            into.setdefault(edge.target, edge)
+    return problems, into
+
+
+def loop_problems(draft: Draft) -> list[Problem]:
+    try:
+        order(draft)
+    except ValueError as error:
+        return [Problem(str(error))]
+    return [
+        Problem(
+            f"Edge {edge} has max_rounds but does not lead back to an earlier node; "
+            "remove max_rounds.",
+            node_of(edge.target),
+        )
+        for edge in draft.edges
+        if edge.max_rounds is not None
+        and not reaches(draft, node_of(edge.target), node_of(edge.source))
+    ]
+
+
+def back_edge(draft: Draft) -> Problem | None:
+    """The first edge that closes a loop: valid with `max_rounds`, but loops cannot run yet."""
+    for edge in draft.edges:
+        if edge.max_rounds is not None:
+            message = (
+                f"Edge {edge} goes back to an earlier node; loops cannot run yet. Remove the edge."
+            )
+            return Problem(message, node_of(edge.target))
+    return None
 
 
 def node_of(ref: str) -> str:
@@ -163,7 +233,7 @@ def port_type(nodes: dict[str, Node], ref: str, side: str, edge: Edge) -> PortTy
     return ports[port]
 
 
-def order(workflow: Workflow) -> list[Node]:
+def order(workflow: Draft) -> list[Node]:
     """Nodes in topological order over the edges without a round limit.
 
     Among the nodes that are ready, one that uses the model just scheduled comes first, so the two
@@ -196,7 +266,7 @@ def model_of(node: Node) -> str | None:
     return kind.model(kind.params.model_construct(**node.params))
 
 
-def reaches(workflow: Workflow, start: str, goal: str) -> bool:
+def reaches(workflow: Draft, start: str, goal: str) -> bool:
     """Whether `goal` is `start` or downstream of it along edges without a round limit."""
     seen, stack = set(), [start]
     while stack:

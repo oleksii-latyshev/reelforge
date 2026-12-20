@@ -132,6 +132,7 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 | `GET /api/jobs/{id}/files/{path}` | Artifacts: keyframes, audio, the final MP4 |
 | `GET /api/nodes` | The node registry: ports, params as JSON Schema, providers |
 | `GET /api/workflows/templates` | The built-in workflows: `[{ id, workflow }]` |
+| `POST /api/workflows/check` | What a run of a `workflow.json` would meet, without running it |
 
 Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelforge/app.py` (and
 `JobProviders` in `reelforge/cli.py`); this section is the contract, and the web client
@@ -145,6 +146,7 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
 | Step | `name` (the node id), `status` (step status), `scenes_done` (updated after every scene while the step runs), `scenes_total` (`null` for nodes that are not per scene), `seconds` and `peak_memory_mb` (`null` until measured), `error` (`null` unless `failed`) |
 | Node | `id`, `type`, and the Step fields after `name`; the `topic` node included |
 | Node type | `type`, `title`, `description`, `inputs` and `outputs` (port name → port type), `params` (JSON Schema), `providers` (`id`, `title`, `local`, `key`: the env variable a cloud one needs, `available`: local or its key set, `live`: a cloud one really called, not only [tested on recorded responses](providers.md#provider-status)) |
+| Workflow check | `problems` (every broken rule: `message`, `node` and, for an input with no edge, `port`; both can be `null`), `peak` (`node` and `gb` of the heaviest [measured](../engineering/benchmarks.md#peak-memory-by-step) step, or `null`), `limit_gb`, `unmeasured` (nodes with no measurement), `unused` (nodes whose output no node takes and that is not a video) |
 
 - `POST /api/jobs` takes `{ "topic": "…", "providers": { "voice": "kokoro" } }` and answers `201`
   with the job. The topic is 1–200 characters after trimming. `providers` is optional and only
@@ -153,6 +155,9 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
   retry uses the same voice. `workflow` is an optional `workflow.json`; its `topic` nodes get the
   job's topic. A workflow that does not [validate](pipeline.md#format), including a cloud provider
   whose key is not set, answers `422` with one line.
+- `POST /api/workflows/check` takes a `workflow.json`, finished or not, and answers `200` with a
+  Workflow check. The rules are the ones `POST /api/jobs` applies. It stores nothing. A body that
+  is not a workflow at all answers `422`.
 - `GET /api/jobs` takes `limit`, 1–100 (default 20), and answers with Job summaries, newest first.
   A summary leaves out steps and scenes, which `GET /api/jobs/{id}` gives.
 - `GET /api/jobs/{id}/workflow` answers with the workflow as the worker builds it: the job's topic and

@@ -5,11 +5,15 @@ import type { CanvasStep } from './workflow-graph.js';
 export type StepData = CanvasStep & {
   /** What the step cannot run without: "Needs Voice". */
   needs: string | null;
+  /** It runs, but nothing takes its result. */
+  unused: boolean;
   takes: boolean;
   gives: boolean;
   connectable: boolean;
 };
 export type StepNode = Node<StepData, 'step'>;
+
+export const UNUSED = 'Nothing uses it';
 
 export function WorkflowStep({ data }: NodeProps<StepNode>) {
   return (
@@ -18,6 +22,7 @@ export function WorkflowStep({ data }: NodeProps<StepNode>) {
       data-tone={toneOf(data.type)}
       data-status={data.run?.status}
       data-needs={data.needs !== null}
+      data-unused={data.unused}
     >
       {data.takes && (
         <Handle type="target" position={Position.Left} isConnectable={data.connectable} />
@@ -27,7 +32,8 @@ export function WorkflowStep({ data }: NodeProps<StepNode>) {
         {data.title}
       </div>
       {data.needs && <div className="canvas-step-needs">{data.needs}</div>}
-      {data.subtitle && !data.needs && (
+      {data.unused && <div className="canvas-step-unused">{UNUSED}</div>}
+      {data.subtitle && !data.needs && !data.unused && (
         <div className="canvas-step-model" title={data.subtitle}>
           {data.cloud && <span className="canvas-step-cloud">Cloud · </span>}
           {data.subtitle}

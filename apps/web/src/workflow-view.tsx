@@ -1,8 +1,10 @@
-import type { Job } from './api.js';
+import { isFinal, type Job } from './api.js';
+import { checkNotes } from './check-notes.js';
 import { JobProblem } from './job-problem.js';
 import { describeJob } from './job-state.js';
 import type { WorkflowState } from './use-edits.js';
 import { WorkflowEditor } from './workflow-editor.js';
+import { makesVideo } from './workflow-graph.js';
 
 export type ViewProps = {
   /** The job to follow, or null to show the workflow a new video runs. */
@@ -17,7 +19,11 @@ export type ViewProps = {
 
 export function WorkflowView(props: ViewProps) {
   const { job, edits, error, notice } = props;
-  const { loaded, changed, note, problem } = edits;
+  const { loaded, changed, note, problem, check } = edits;
+  const video = !loaded || makesVideo(loaded.workflow, loaded.types);
+  const running = job !== null && !isFinal(job.status);
+  const notes =
+    loaded && check && !running ? checkNotes(check, loaded.workflow, loaded.types) : null;
   const problemJob = changed ? null : job;
 
   return (
@@ -27,9 +33,15 @@ export function WorkflowView(props: ViewProps) {
           {loaded?.workflow.name ?? 'Workflow'}
         </h2>
         <p className="callout" role="status">
-          {problem ? `It cannot run yet: ${problem}` : describeView(job, changed)}
+          {problem ? `It cannot run yet: ${problem}` : describeView(job, changed, video)}
         </p>
         {note && <p className="footnote">{note}</p>}
+        {notes?.memory && (
+          <p className="footnote" data-warning={notes.overLimit}>
+            {notes.memory}
+          </p>
+        )}
+        {notes?.unused && <p className="footnote">{notes.unused}</p>}
         <JobProblem
           job={problemJob}
           notice={notice}
@@ -48,8 +60,9 @@ export function WorkflowView(props: ViewProps) {
   );
 }
 
-function describeView(job: Job | null, changed: boolean): string {
+function describeView(job: Job | null, changed: boolean, video: boolean): string {
   if (job && !changed) return describeJob(job);
+  if (!video) return 'This workflow makes no video: no step assembles one. It can still run.';
   if (changed) return 'Changed. Press Run to make a new video with it.';
   return 'The steps every new video runs. Select one to change it.';
 }

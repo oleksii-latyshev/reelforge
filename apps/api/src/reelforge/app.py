@@ -25,9 +25,11 @@ from reelforge.pipeline.keyframes import keyframe_path
 from reelforge.pipeline.script import Script, read_script, script_path
 from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
 from reelforge.queue import store
+from reelforge.workflow.check import WorkflowCheck, check_workflow
 from reelforge.workflow.engine import first_folder, video_file
 from reelforge.workflow.model import (
     TEMPLATES,
+    Draft,
     Workflow,
     WorkflowError,
     parse,
@@ -323,6 +325,11 @@ def create_app(jobs: Path) -> FastAPI:
     @app.get("/api/workflows/templates")
     def templates() -> list[TemplateModel]:
         return [TemplateModel(id=name, workflow=template(name)) for name in TEMPLATES]
+
+    @app.post("/api/workflows/check")
+    def check(workflow: Draft) -> WorkflowCheck:
+        """What a run would meet, without running anything or creating a job."""
+        return check_workflow(workflow)
 
     @app.post("/api/jobs", status_code=201)
     def create_job(request: JobRequest) -> JobModel:

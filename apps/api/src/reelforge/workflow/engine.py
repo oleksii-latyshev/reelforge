@@ -28,7 +28,15 @@ from reelforge.pipeline.manager import (
     run_step,
 )
 from reelforge.pipeline.script import read_script
-from reelforge.workflow.model import Node, Workflow, WorkflowError, order, parse, template
+from reelforge.workflow.model import (
+    Node,
+    Workflow,
+    WorkflowError,
+    back_edge,
+    order,
+    parse,
+    template,
+)
 from reelforge.workflow.nodes import NODE_TYPES, PROVIDERS, SCENE_PORTS, NodeContext
 
 WORKFLOW_FILE = "workflow.json"
@@ -179,11 +187,9 @@ def run_workflow(
     `on_scenes` gets the number of finished scenes of a per-scene node as it starts, which is not 0
     for a resumed one, and after every scene.
     """
-    back = [edge for edge in workflow.edges if edge.max_rounds is not None]
+    back = back_edge(workflow)
     if back:
-        raise WorkflowError(
-            f"Edge {back[0]} goes back to an earlier node; loops cannot run yet. Remove the edge."
-        )
+        raise WorkflowError(back.message)
     for node in workflow.of_type("topic"):
         if not node.params["text"].strip():
             raise WorkflowError(f"Node '{node.id}' has no topic. Pass a topic to run the workflow.")

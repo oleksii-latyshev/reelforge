@@ -139,21 +139,22 @@ unless the system asks for reduced motion.
 | Part | Behaviour | Pull request |
 | --- | --- | --- |
 | Step panel | 320 px at the right, over the canvas on a phone: what the step does, its models under This Mac and Cloud with their [status badge](../architecture/providers.md#provider-status), the measured time and peak memory, the error. A cloud model without its key cannot be chosen and says which key it needs. The Topic step has the topic. Locked while the job runs. Other settings come with 5 | 2 |
-| Run | The one blue button; starts a new job with the workflow as it is on the canvas. Without a topic it opens the Topic step. A changed workflow shows no times of the old job, has Undo changes, and a line names the steps that run in the cloud | 2 |
+| Run | The one blue button; starts a new job with the workflow as it is on the canvas. Without a topic it opens the Topic step. A changed workflow shows no times of the old job, has Discard changes, and a line names the steps that run in the cloud | 2 |
 | Add step | A searchable list of the engine's steps, grouped by kind; Topic only when there is none. A new step gets its inputs from the steps that make them and feeds the inputs that wait for it. The + on an arrow, shown on hover and focus, offers only steps that join one of its ends; the new step takes the arrow's target over | 3 |
 | Connect | Drag from port to port; only ports of the same type accept the arrow, and none that closes a loop. An input takes one arrow, so a new one replaces the old. The panel's Gets list does the same without dragging | 3 |
 | Move, delete | Drag a step in 20 px steps. Delete step is in the panel, × on an arrow deletes the connection. Moving a step keeps the job's times on the canvas; any other change hides them | 3 |
 | Undo, Redo | Any change to the graph or to a model, not the topic. Discard changes can be undone too | 3 |
 | Tidy up | Lays the graph out again in columns, with short arrows; the built-in workflow stays as it is | 3 |
 | Cannot run | The line above the canvas names the first step that misses an input, and Run opens it. The Video form shows the same line | 3 |
-| Status bar | At the bottom right: free or which steps use a cloud key, peak memory against the limit, "Ready to run" or the first problem ("Subtitles needs Voice") | 4 |
+| Checks before a run | Lines above the canvas, gone while the job runs: the peak memory against the limit and its step ("Peak memory 10.8 of 11 GB, at Keyframes."), in `destructive` above the limit; the steps not measured; the steps whose result nothing uses. None of them stops a run. Without a step that makes a video, the main line says that the workflow makes none. An unused step has a dashed border and "Nothing uses it" in place of the model | 4 |
 | Your instructions, Style | A text for the Script step, added to Reelforge's own rules; a style for Keyframes, from the script or your own, with presets and a preview of the full prompt | 5 |
 | Notes | Yellow sticky notes, dragged like steps | 6 |
 | Share | Copy as JSON, export and import a file: steps, layout and notes, never keys | 6 |
 
 From the keyboard: Tab reaches the steps and each arrow's +. On a step, Enter opens it, the arrow
 keys move it (a row of moves is one Undo) and Delete deletes it. ⌘Z undoes and ⇧⌘Z redoes outside
-a text field. The × on an arrow is not a tab stop, because Gets in the panel disconnects an input.
+a text field. After a step is deleted the canvas has the focus, with the same 3 px `action` ring as a
+button. The × on an arrow is not a tab stop, because Gets in the panel disconnects an input.
 
 On a canvas narrower than 640 px a finger pans, so steps and arrows cannot be dragged and the dots
 and arrow buttons are hidden. Everything else works there: adding, connecting and deleting through

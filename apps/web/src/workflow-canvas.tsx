@@ -24,7 +24,7 @@ import {
   STEP_WIDTH,
   stepLabel,
 } from './workflow-graph.js';
-import { type StepNode, WorkflowStep } from './workflow-step.js';
+import { type StepNode, UNUSED, WorkflowStep } from './workflow-step.js';
 
 /** What the canvas can do to the graph. */
 export type CanvasEdits = Omit<EditBarProps, 'onAdd'> & {
@@ -40,6 +40,8 @@ type Props = {
   types: NodeType[];
   /** The steps of the job that runs the workflow; empty before a job. */
   steps: Step[];
+  /** The steps whose result nothing uses. */
+  unused: string[];
   selected: string | null;
   fitted: number;
   onSelect: (id: string | null) => void;
@@ -64,7 +66,7 @@ export function WorkflowCanvas(props: Props) {
   );
 }
 
-function Canvas({ workflow, types, steps, selected, fitted, onSelect, edits }: Props) {
+function Canvas({ workflow, types, steps, unused, selected, fitted, onSelect, edits }: Props) {
   const [drag, setDrag] = useState<{ id: string; position: { x: number; y: number } } | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
   // A finger drags the canvas on a phone; the panel connects the steps there.
@@ -76,6 +78,7 @@ function Canvas({ workflow, types, steps, selected, fitted, onSelect, edits }: P
     return canvasSteps(workflow, types, steps).map((step): StepNode => {
       const type = types.find((candidate) => candidate.type === step.type);
       const need = needs.get(step.id) ?? null;
+      const idle = unused.includes(step.id) && !need && !step.run;
       return {
         id: step.id,
         type: 'step',
@@ -83,6 +86,7 @@ function Canvas({ workflow, types, steps, selected, fitted, onSelect, edits }: P
         data: {
           ...step,
           needs: need,
+          unused: idle,
           takes: Object.keys(type?.inputs ?? {}).length > 0,
           gives: Object.keys(type?.outputs ?? {}).length > 0,
           connectable: byHand,
@@ -92,10 +96,10 @@ function Canvas({ workflow, types, steps, selected, fitted, onSelect, edits }: P
         // Known ahead, so a status update does not make React Flow hide and measure the node.
         measured: { width: STEP_WIDTH, height },
         selected: step.id === selected,
-        ariaLabel: need ? `${stepLabel(step)}. ${need}` : stepLabel(step),
+        ariaLabel: [stepLabel(step), need, idle ? UNUSED : null].filter((part) => part).join('. '),
       };
     });
-  }, [workflow, types, steps, selected, height, byHand]);
+  }, [workflow, types, steps, unused, selected, height, byHand]);
   const shown = nodes.map((node) =>
     node.id === drag?.id ? { ...node, position: drag.position } : node,
   );

@@ -10,7 +10,6 @@ import {
   disconnect,
   join,
   library,
-  missing,
   moveStep,
 } from './graph-edits.js';
 import { StepLibrary } from './step-library.js';
@@ -30,7 +29,16 @@ const ARROW_KEYS: Record<string, { x: number; y: number }> = {
 
 export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
   const { job, loaded } = props;
-  const { topic, changed, problem, change: onChange, undo: onUndo, redo: onRedo } = props.edits;
+  const {
+    topic,
+    changed,
+    problem,
+    unready,
+    unused,
+    change: onChange,
+    undo: onUndo,
+    redo: onRedo,
+  } = props.edits;
   const { workflow, types } = loaded;
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ arrow: Arrow | null } | null>(null);
@@ -48,9 +56,7 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
 
   async function run(): Promise<void> {
     if (starting) return;
-    const needs = missing(workflow, types);
-    const unready = workflow.nodes.find(({ id }) => needs.has(id));
-    if (unready) return open(unready.id);
+    if (unready) return open(unready);
     if (workflow.nodes.length === 0) return openLibrary(null);
     const topicNode = workflow.nodes.find(({ type }) => type === 'topic');
     if (!topic.trim() && topicNode) {
@@ -190,6 +196,7 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
           workflow={workflow}
           types={types}
           steps={steps}
+          unused={unused}
           selected={selected}
           fitted={fitted}
           onSelect={select}

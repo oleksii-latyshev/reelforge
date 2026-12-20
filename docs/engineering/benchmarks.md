@@ -93,6 +93,34 @@ limit.
 The script peak is higher than Qwen3 alone (5.4 GB) because it adds the pipeline's own process
 to Ollama's.
 
+## Peak memory by step
+
+The highest peak of each step over the real runs on the same machine, rounded up to 0.1 GB. The
+check before a run uses the last column (`apps/api/src/reelforge/workflow/check.py`).
+
+| Step | Model | Highest peak (MB) | GB, rounded up |
+| --- | --- | --- | --- |
+| topic | None | 38 | 0.1 |
+| script | Ollama, Qwen3 8B | 6244 | 6.1 |
+| keyframes | mflux, FLUX.1 schnell | 10963 | 10.8 |
+| depth | Depth Anything V2 Small | 1665 | 1.7 |
+| voice | Kokoro | recorded as 4.2 GB | 4.3 |
+| subtitles | mlx-whisper | 3229 | 3.2 |
+| motion | None, depth parallax | 1435 | 1.5 |
+| motion with `video` | LTX-Video in ComfyUI | recorded as 9.7 GB | 9.8 |
+| assemble | None | 679 | 0.7 |
+
+The runs: the full run above, the four README examples (2026-12-12), a full run from the app
+(2026-12-20, [pull request 61](https://github.com/oleksii-latyshev/reelforge/pull/61)), a run
+with two voices and no pictures (2026-12-20), a full run after the fix below (2026-12-20) and, for
+LTX-Video, the run in the next section. Steps on a cloud provider were not measured.
+
+One number is left out: the run from the app recorded 7737 MB for `depth`. The peak counter was
+reset before Flux was unloaded, so the step's peak started from Flux's weights. Measured at that
+switch, the process held 7700 MB at the reset and 1.0 GB after the unload, before Depth Anything
+loaded: the two models were never in memory together. The manager now unloads first, and `depth`
+right after Flux peaks at 1665 MB.
+
 ## LTX-Video
 
 The `motion` step alone with `--video` on the job above, with scenes 2 and 4 set to

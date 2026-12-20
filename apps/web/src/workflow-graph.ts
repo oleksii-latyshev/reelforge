@@ -114,6 +114,14 @@ export function connections(workflow: Workflow, selected: string | null): Connec
     .map(({ id, source, target }) => ({ id, source, target }));
 }
 
+/** Whether a run ends with a video: only a step that makes one gives it. */
+export function makesVideo(workflow: Workflow, types: NodeType[]): boolean {
+  return workflow.nodes.some((node) => {
+    const type = types.find((candidate) => candidate.type === node.type);
+    return Object.values(type?.outputs ?? {}).includes('Video');
+  });
+}
+
 /** The step of a port written `node.port`. */
 export function stepOf(port: string): string {
   return port.split('.')[0] ?? port;
