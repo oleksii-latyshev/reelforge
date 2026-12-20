@@ -85,12 +85,20 @@ export type WorkflowNode = {
 /** From an output port to an input port, each written `node.port`. */
 export type WorkflowEdge = { from: string; to: string; max_rounds: number | null };
 
+/** Text on the canvas; a run never reads it. */
+export type Note = { id: string; text: string; position: { x: number; y: number } };
+
 export type Workflow = {
   version: number;
   name: string;
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
+  notes: Note[];
 };
+
+/** A workflow the user saved, as the list shows it; `updated_at` is UTC, ISO 8601. */
+export type SavedSummary = { id: string; name: string; updated_at: string };
+export type SavedWorkflow = SavedSummary & { workflow: Workflow };
 
 /** What a run would meet, found without running it. */
 export type WorkflowCheck = {
@@ -126,11 +134,7 @@ export function isFinal(status: JobStatus): boolean {
 
 /** Starts a job with the given workflow or, with null, the API's default one. */
 export function createJob(topic: string, workflow: Workflow | null = null): Promise<Job> {
-  return request('/api/jobs', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(workflow ? { topic, workflow } : { topic }),
-  });
+  return sendJson('POST', '/api/jobs', workflow ? { topic, workflow } : { topic });
 }
 
 export function getJob(id: string): Promise<Job> {
@@ -147,11 +151,33 @@ export async function getWorkflow(jobId: string | null): Promise<Workflow> {
 }
 
 export function checkWorkflow(workflow: Workflow): Promise<WorkflowCheck> {
-  return request('/api/workflows/check', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(workflow),
-  });
+  return sendJson('POST', '/api/workflows/check', workflow);
+}
+
+export function listSaved(): Promise<SavedSummary[]> {
+  return request('/api/workflows');
+}
+
+export function getSaved(id: string): Promise<SavedWorkflow> {
+  return request(`/api/workflows/${encodeURIComponent(id)}`);
+}
+
+/** Saves a new workflow; a name that is taken comes back with a number. */
+export function addSaved(workflow: Workflow): Promise<SavedWorkflow> {
+  return sendJson('POST', '/api/workflows', workflow);
+}
+
+export function replaceSaved(id: string, workflow: Workflow): Promise<SavedWorkflow> {
+  return sendJson('PUT', `/api/workflows/${encodeURIComponent(id)}`, workflow);
+}
+
+export function deleteSaved(id: string): Promise<void> {
+  return request(`/api/workflows/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** The workflow in a file, once the API has checked it; an error says what is wrong with it. */
+export function readWorkflowFile(file: Blob): Promise<Workflow> {
+  return request('/api/workflows/import', { method: 'POST', body: file });
 }
 
 export function getNodeTypes(): Promise<NodeType[]> {
@@ -166,11 +192,7 @@ export function retryJob(id: string): Promise<Job> {
 export function regenerateScene(id: string, number: number, imagePrompt?: string): Promise<Job> {
   const path = `/api/jobs/${encodeURIComponent(id)}/scenes/${number}/regenerate`;
   if (imagePrompt === undefined) return request(path, { method: 'POST' });
-  return request(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ image_prompt: imagePrompt }),
-  });
+  return sendJson('POST', path, { image_prompt: imagePrompt });
 }
 
 export function fileUrl(id: string, path: string): string {
@@ -221,6 +243,11 @@ function readData<T>(message: Event): T | null {
   return JSON.parse(message.data) as T;
 }
 
+function sendJson<T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<T> {
+  const headers = { 'Content-Type': 'application/json' };
+  return request(path, { method, headers, body: JSON.stringify(body) });
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -229,7 +256,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(API_UNREACHABLE);
   }
   if (!response.ok) throw new ApiError(await errorMessage(response));
-  return (await response.json()) as T;
+  return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
 async function errorMessage(response: Response): Promise<string> {

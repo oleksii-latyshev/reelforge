@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useRef, useState } from 'react';
 import { isFinal, type Job, type NodeType } from './api.js';
 import {
   type Arrow,
@@ -9,12 +9,22 @@ import {
   disconnect,
   join,
   library,
-  moveStep,
   setParam,
 } from './graph-edits.js';
+import {
+  addNote,
+  canvasId,
+  deleteNote,
+  findNote,
+  moveOnCanvas,
+  placeOf,
+  writeNote,
+} from './note-edits.js';
+import { NotePanel } from './note-panel.js';
 import { StepLibrary } from './step-library.js';
 import { StepPanel } from './step-panel.js';
 import { tidyUp } from './tidy-up.js';
+import { useUndoKeys } from './use-undo-keys.js';
 import type { LoadedWorkflow } from './use-workflow.js';
 import { type CanvasEdits, WorkflowCanvas } from './workflow-canvas.js';
 import { connections, stepName } from './workflow-graph.js';
@@ -52,7 +62,9 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
   // Times measured with other models would be wrong on a changed workflow.
   const steps = job && !changed ? job.steps : [];
   const node = workflow.nodes.find((candidate) => candidate.id === selected);
+  const note = findNote(workflow, selected);
   const running = job !== null && !isFinal(job.status);
+  const locked = running ? 'Wait until this video is finished to change the steps.' : null;
 
   async function run(): Promise<void> {
     if (starting) return;
@@ -115,9 +127,17 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
     open(added.id);
   }
 
-  function removeStep(id: string): void {
-    onChange(deleteStep(workflow, id));
-    setSaid(`${nameOf(id)} deleted. Undo brings it back.`);
+  function addEmptyNote(): void {
+    const added = addNote(workflow);
+    onChange(added.workflow);
+    setSaid('Note added.');
+    open(canvasId(added.note));
+  }
+
+  function remove(id: string): void {
+    const found = findNote(workflow, id);
+    onChange(found ? deleteNote(workflow, found.id) : deleteStep(workflow, id));
+    setSaid(`${found ? 'Note' : nameOf(id)} deleted. Undo brings it back.`);
     select(null);
     canvas.current?.focus();
   }
@@ -130,7 +150,7 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
       onChange(tidyUp(workflow));
       setFitted((count) => count + 1);
     },
-    onMove: (id, position) => onChange(moveStep(workflow, id, position)),
+    onMove: (id, position) => onChange(moveOnCanvas(workflow, id, position)),
     onConnect: (arrow) => {
       const ports = join(workflow, types, arrow);
       if (!ports) return;
@@ -152,13 +172,14 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
     const { target, key } = event;
     if (!(target instanceof HTMLElement) || !target.matches('.react-flow__node')) return;
     if (key === 'Enter' || key === ' ') setTakeFocus(true);
-    const step = workflow.nodes.find(({ id }) => id === target.dataset.id);
+    const { id = '' } = target.dataset;
+    const at = placeOf(workflow, id);
     const by = ARROW_KEYS[key];
-    if (running || !step || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (key === 'Delete' || key === 'Backspace') removeStep(step.id);
+    if (running || !at || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (key === 'Delete' || key === 'Backspace') remove(id);
     else if (by) {
-      const position = { x: step.position.x + by.x, y: step.position.y + by.y };
-      onChange(moveStep(workflow, step.id, position), `move ${step.id}`);
+      const position = { x: at.x + by.x, y: at.y + by.y };
+      onChange(moveOnCanvas(workflow, id, position), `move ${id}`);
     } else return;
     event.preventDefault();
     event.stopPropagation();
@@ -176,7 +197,7 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
             aria-disabled={starting}
             onClick={() => void run()}
           >
-            {starting ? 'Starting…' : runLabel(job, changed)}
+            {runLabel(job, changed, starting)}
           </button>
           {changed && (
             <button type="button" className="button-secondary" onClick={props.edits.discard}>
@@ -212,16 +233,25 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
               adding.arrow && `${nameOf(adding.arrow.source)} and ${nameOf(adding.arrow.target)}`
             }
             onAdd={(type) => add(type, adding.arrow)}
+            onNote={addEmptyNote}
             onClose={closeLibrary}
           />
         )}
+        <NotePanel
+          note={note ?? null}
+          locked={locked}
+          takeFocus={takeFocus}
+          onText={(id, text) => onChange(writeNote(workflow, id, text), `note ${id}`)}
+          onDelete={(id) => remove(id)}
+          onClose={close}
+        />
         {node && (
           <StepPanel
             workflow={workflow}
             types={types}
             node={node}
             step={steps.find((step) => step.name === node.id)}
-            locked={running ? 'Wait until this video is finished to change the steps.' : null}
+            locked={locked}
             topic={topic}
             topicMissing={topicMissing && !topic.trim()}
             takeFocus={takeFocus}
@@ -232,7 +262,7 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
             onConnect={(to, from) =>
               onChange(from ? connect(workflow, { from, to }) : disconnect(workflow, to))
             }
-            onDelete={() => removeStep(node.id)}
+            onDelete={() => remove(node.id)}
             onClose={close}
           />
         )}
@@ -241,22 +271,7 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
   );
 }
 
-/** Command-Z or Control-Z, with Shift to redo; a text field keeps its own undo. */
-function useUndoKeys(onUndo: (() => void) | null, onRedo: (() => void) | null): void {
-  useEffect(() => {
-    function onKey(event: globalThis.KeyboardEvent): void {
-      const inText =
-        event.target instanceof Element && event.target.matches('textarea, input[type="search"]');
-      if (inText || event.key.toLowerCase() !== 'z' || !(event.metaKey || event.ctrlKey)) return;
-      event.preventDefault();
-      if (event.shiftKey) onRedo?.();
-      else onUndo?.();
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onUndo, onRedo]);
-}
-
-function runLabel(job: Job | null, changed: boolean): string {
+function runLabel(job: Job | null, changed: boolean, starting: boolean): string {
+  if (starting) return 'Starting…';
   return job && !changed ? 'Run again' : 'Run';
 }

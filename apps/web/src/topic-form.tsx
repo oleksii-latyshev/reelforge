@@ -5,13 +5,15 @@ export const TOPIC_MAX_LENGTH = 200;
 type Props = {
   topic: string;
   onTopic: (topic: string) => void;
+  /** The user's own workflow the video runs; null for the built-in one. */
+  workflowName: string | null;
   /** The steps the user moved to the cloud, if any. */
   cloudNote: string | null;
   error: string | null;
   onSubmit: (topic: string) => Promise<void>;
 };
 
-export function TopicForm({ topic, onTopic, cloudNote, error, onSubmit }: Props) {
+export function TopicForm({ topic, onTopic, workflowName, cloudNote, error, onSubmit }: Props) {
   const [submitting, setSubmitting] = useState(false);
   // Mirrors :user-invalid for screen readers: set after a blur or a submit with an empty field.
   const [emptyShown, setEmptyShown] = useState(false);
@@ -72,6 +74,7 @@ export function TopicForm({ topic, onTopic, cloudNote, error, onSubmit }: Props)
         One sentence is enough. Reelforge writes the script, draws the scenes and voices them
         {cloudNote ? '.' : ' on this Mac.'} {cloudNote}
       </p>
+      {workflowName && <p className="footnote">It runs your workflow “{workflowName}”.</p>}
       {emptyShown && (
         <p id="topic-empty" className="field-error">
           Enter a topic to make a video about.

@@ -63,7 +63,7 @@ The Python workspace's `package.json` scripts call `uv run --frozen` against the
 - "Under the hood" (`src/components/services.astro`) is a simplified
   [system shape](../architecture/overview.md#system-shape); change both together.
 - `public/demo/` replays recorded runs and shows the design of the workflow editor, unbuilt steps
-  included; it generates nothing and says so. The real editor (Stage 11) replaces it.
+  included; it generates nothing and says so. The real editor is in `apps/web`.
 
 `.github/workflows/landing.yml` runs on every pull request and push to `main` that changes
 `landing/`. It builds the site and measures it with Lighthouse (mobile, the median of three runs).

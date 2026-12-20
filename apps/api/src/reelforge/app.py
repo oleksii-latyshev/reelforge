@@ -11,7 +11,7 @@ import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import closing
 from pathlib import Path
-from typing import Annotated, Any, Literal, get_args
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -36,7 +36,8 @@ from reelforge.workflow.model import (
     reaches,
     template,
 )
-from reelforge.workflow.nodes import NODE_TYPES, PROVIDERS, PortType
+from reelforge.workflow.nodes import NODE_TYPES, PROVIDERS, PortType, provider_choices
+from reelforge.workflow_routes import workflow_routes
 
 POLL_SECONDS = 0.5
 MAX_TOPIC = 200
@@ -265,11 +266,6 @@ def node_types() -> list[NodeTypeModel]:
     ]
 
 
-def provider_choices(params: type[BaseModel]) -> list[str]:
-    field = params.model_fields.get("provider")
-    return list(get_args(field.annotation)) if field is not None else []
-
-
 def read_job(db: sqlite3.Connection, job_id: str, scenes: SceneReader) -> JobModel | None:
     """The job as stored. The scenes are read last: a job seen `done` has all its keyframes."""
     job = store.get_job(db, job_id)
@@ -330,6 +326,8 @@ def create_app(jobs: Path) -> FastAPI:
     def check(workflow: Draft) -> WorkflowCheck:
         """What a run would meet, without running anything or creating a job."""
         return check_workflow(workflow)
+
+    app.include_router(workflow_routes(connect))
 
     @app.post("/api/jobs", status_code=201)
     def create_job(request: JobRequest) -> JobModel:

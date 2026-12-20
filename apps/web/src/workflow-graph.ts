@@ -10,6 +10,8 @@ const MARGIN = 32;
 const EDGE = 16;
 /** The room the editing bar takes above a step. */
 const BAR = 72;
+/** And the zoom bar below one, where no panel covers it. */
+const ZOOM_BAR = 56;
 /** The same sizes as step-panel.css. */
 const PANEL = { width: 320, sheetBelow: 640, sheetShare: 0.6 };
 /** Below this the step names are too small to read, so a wide graph is panned instead. */
@@ -164,7 +166,7 @@ export function isPhone(canvasWidth: number): boolean {
 export function freeArea(canvas: Size): Size {
   return isPhone(canvas.width)
     ? { width: canvas.width, height: canvas.height * (1 - PANEL.sheetShare) }
-    : { width: canvas.width - PANEL.width, height: canvas.height };
+    : { width: canvas.width - PANEL.width, height: canvas.height - ZOOM_BAR };
 }
 
 /** The viewport moved as little as needed to show a step in the free area. */
@@ -188,7 +190,7 @@ export function reveal(
 
 /** The whole graph in the middle or, when that is too small to read, its start at the left. */
 export function fitViewport(
-  steps: Pick<CanvasStep, 'position'>[],
+  steps: { position: { x: number; y: number }; width?: number; height?: number }[],
   stepHeight: number,
   canvas: Size,
 ): Viewport {
@@ -196,8 +198,10 @@ export function fitViewport(
   const xs = steps.map((step) => step.position.x);
   const ys = steps.map((step) => step.position.y);
   const [left, top] = [Math.min(...xs), Math.min(...ys)];
-  const width = Math.max(...xs) + STEP_WIDTH - left;
-  const height = Math.max(...ys) + stepHeight - top;
+  const width =
+    Math.max(...steps.map(({ position, width = STEP_WIDTH }) => position.x + width)) - left;
+  const height =
+    Math.max(...steps.map(({ position, height = stepHeight }) => position.y + height)) - top;
   const whole = Math.min(
     (canvas.width - 2 * MARGIN) / width,
     (canvas.height - 2 * MARGIN) / height,

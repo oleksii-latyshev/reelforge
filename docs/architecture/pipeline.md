@@ -179,7 +179,8 @@ Code: `apps/api/src/reelforge/workflow/` (`model.py`, `nodes.py`, `engine.py`); 
   "nodes": [
     { "id": "script", "type": "script", "params": { "provider": "ollama" }, "position": { "x": 240, "y": 200 } }
   ],
-  "edges": [{ "from": "script.script", "to": "keyframes.script" }]
+  "edges": [{ "from": "script.script", "to": "keyframes.script" }],
+  "notes": [{ "id": "note-1", "text": "Slowest step", "position": { "x": 0, "y": 460 } }]
 }
 ```
 
@@ -190,7 +191,15 @@ Code: `apps/api/src/reelforge/workflow/` (`model.py`, `nodes.py`, `engine.py`); 
 - An edge may carry `max_rounds` (1–100) only if it leads back to an earlier node, closing a loop.
   A loop without it is rejected. The model accepts loops so a later stage can run them; the
   scheduler refuses them for now.
+- `notes` are texts on the canvas, up to 1000 characters each. A run, the cache and the checks never
+  read them. A file without `notes` is valid.
 - A validation error is one line naming the node, port or edge and what to change.
+
+A workflow that is saved or imported (`workflow/share.py`) may be unfinished: an input with no edge
+or a cloud provider without its key is accepted and shown on the canvas. A step, provider or param
+this version does not know is refused, as is a file over 256 KB, 100 steps, 500 edges or 100 notes,
+or with a higher `version`. Because a param nobody knows is refused, a file has no place for a key
+or a local path. The web app leaves the topic out when it saves or exports.
 
 Port types: `Topic`, `Script`, `Images`, `Depth`, `Audio`, `Words`, `Clips`, `Video`. A port's
 value is the folder of the node that writes it: `Images`, `Depth`, `Audio`, `Words` and `Clips`

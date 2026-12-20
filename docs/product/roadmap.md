@@ -97,7 +97,7 @@ existing jobs behave as before.
   parameter reruns only the nodes downstream of it, and a workflow with an untyped edge or an
   unbounded loop is rejected before it runs.
 
-## Stage 11 — Workflow editor
+## Stage 11 — Workflow editor (done)
 
 The web app shows the workflow as a canvas (`@xyflow/react`) and lets the user change and run it
 ([design](design.md#workflow-canvas)). It comes in six pull requests:
@@ -117,6 +117,8 @@ The web app shows the workflow as a canvas (`@xyflow/react`) and lets the user c
 
 - **Done when:** a workflow is built and run from the canvas without touching JSON, an
   incompatible edge cannot be drawn, and a workflow exported on one Mac opens on another.
+- **Not checked:** the last point ran only against a second API with a clean data folder on the same
+  Mac, where the exported file opened unchanged and a job was queued with it.
 
 ## Stage 12 — Agents
 

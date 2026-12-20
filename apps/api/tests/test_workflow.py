@@ -11,7 +11,7 @@ import pytest
 from test_pipeline import SCENES, TOPIC, FakeImages, Models, fakes
 
 from reelforge.pipeline.script import read_script, write_script
-from reelforge.workflow.engine import Providers, digest, plan, run_workflow
+from reelforge.workflow.engine import Providers, digest, job_workflow, plan, run_workflow
 from reelforge.workflow.model import Workflow, WorkflowError, order, template, with_params
 from reelforge.workflow.nodes import NODE_TYPES
 
@@ -280,3 +280,23 @@ def test_a_job_folder_from_before_the_engine_is_adopted(tmp_path: Path) -> None:
     assert models.calls == Counter()
     adopted = json.loads((tmp_path / "metrics.json").read_text())["steps"]["keyframes"]
     assert len(adopted["scene_keys"]) == SCENES
+
+
+def test_notes_redo_nothing_and_a_job_from_before_them_is_still_finished(tmp_path: Path) -> None:
+    workflow = drawing("keyframes")
+    run_workflow(workflow, tmp_path, fakes(Models()))
+    path = tmp_path / "workflow.json"
+    before = json.loads(path.read_text())
+    del before["notes"]
+    path.write_text(json.dumps(before))
+    old = job_workflow(tmp_path)
+    note = {"id": "note-1", "text": "Try another style", "position": {"x": 0, "y": 400}}
+    noted = Workflow.model_validate({**before, "notes": [note]})
+
+    providers, created = counting(Models())
+    for again in (old, noted):
+        assert all(plan(again, tmp_path).values())
+        run_workflow(again, tmp_path, providers)
+
+    assert created == {}
+    assert job_workflow(tmp_path).notes[0].text == "Try another style"

@@ -1,26 +1,57 @@
-import { useEffect, useState } from 'react';
-import { getNodeTypes, getWorkflow, type NodeType, type Workflow } from './api.js';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  getNodeTypes,
+  getSaved,
+  getWorkflow,
+  type NodeType,
+  type SavedWorkflow,
+  type Workflow,
+} from './api.js';
 import { messageOf } from './message-of.js';
 
 export type LoadedWorkflow = { workflow: Workflow; types: NodeType[] };
-type State = { loaded: LoadedWorkflow | null; error: string | null };
+type State = {
+  base: { types: NodeType[]; builtIn: Workflow; job: Workflow | null } | null;
+  error: string | null;
+};
 
-const LOADING: State = { loaded: null, error: null };
+const LOADING: State = { base: null, error: null };
 
-/** The workflow of a job, or the default one for null; waits while `ready` is false. */
-export function useWorkflow(jobId: string | null, ready: boolean): State {
-  const [state, setState] = useState<State>(LOADING);
+export type Source = {
+  /** The workflow before any change: the job's, the saved one or the built-in one. */
+  loaded: LoadedWorkflow | null;
+  builtIn: Workflow | null;
+  /** The saved workflow that Save writes to; a job can be a run of it. */
+  saved: SavedWorkflow | null;
+  savedId: string | null;
+  setSaved: (saved: SavedWorkflow | null) => void;
+  error: string | null;
+};
 
+/** The workflow of a job or, for null, of a new video; waits while `ready` is false. */
+export function useWorkflow(jobId: string | null, first: string | null, ready: boolean): Source {
+  const [{ base, error }, setState] = useState<State>(LOADING);
+  const [saved, setSaved] = useState<SavedWorkflow | null>(null);
+  // The address names a saved workflow before it is loaded.
+  const [waiting, setWaiting] = useState(first);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `waiting` is loaded once, at the start.
   useEffect(() => {
     if (!ready) return;
     let current = true;
     setState(LOADING);
-    void Promise.all([getWorkflow(jobId), getNodeTypes()]).then(
-      ([workflow, types]) => {
-        if (current) setState({ loaded: { workflow, types }, error: null });
+    const open = waiting === null ? null : getSaved(waiting).catch(messageOf);
+    const job = jobId === null ? null : getWorkflow(jobId);
+    void Promise.all([getWorkflow(null), getNodeTypes(), job, open]).then(
+      ([builtIn, types, job, opened]) => {
+        if (!current) return;
+        const problem = typeof opened === 'string' && jobId === null ? opened : null;
+        setState({ base: { builtIn, types, job }, error: problem });
+        if (opened && typeof opened !== 'string') setSaved(opened);
+        setWaiting(null);
       },
       (reason: unknown) => {
-        if (current) setState({ loaded: null, error: messageOf(reason) });
+        if (current) setState({ base: null, error: messageOf(reason) });
       },
     );
     return () => {
@@ -28,5 +59,15 @@ export function useWorkflow(jobId: string | null, ready: boolean): State {
     };
   }, [jobId, ready]);
 
-  return state;
+  const types = base?.types ?? null;
+  const workflow = base && (jobId === null ? (saved?.workflow ?? base.builtIn) : base.job);
+  const loaded = useMemo(() => workflow && types && { workflow, types }, [workflow, types]);
+  return {
+    loaded,
+    builtIn: base?.builtIn ?? null,
+    saved,
+    savedId: saved?.id ?? waiting,
+    setSaved,
+    error,
+  };
 }

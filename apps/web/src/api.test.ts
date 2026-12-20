@@ -107,7 +107,7 @@ describe('requests', () => {
 
   it('sends the workflow only when it is given one', async () => {
     const fetch = stubFetch(Response.json(job, { status: 201 }));
-    const workflow = { version: 1, name: 'Mine', nodes: [], edges: [] };
+    const workflow = { version: 1, name: 'Mine', nodes: [], edges: [], notes: [] };
     await createJob('Tides', workflow);
     expect(fetch).toHaveBeenCalledWith(
       '/api/jobs',
@@ -143,7 +143,7 @@ describe('requests', () => {
   });
 
   it('gets the workflow of a job, or the first template without one', async () => {
-    const workflow = { version: 1, name: 'Explainer reel', nodes: [], edges: [] };
+    const workflow = { version: 1, name: 'Explainer reel', nodes: [], edges: [], notes: [] };
     const fetch = stubFetch(Response.json(workflow));
     await expect(getWorkflow('a b')).resolves.toEqual(workflow);
     expect(fetch).toHaveBeenCalledWith('/api/jobs/a%20b/workflow', undefined);

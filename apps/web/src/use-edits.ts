@@ -11,6 +11,7 @@ import {
   isChanged,
   NO_EDITS,
   redo,
+  settle,
   undo,
 } from './workflow-edits.js';
 
@@ -42,6 +43,10 @@ export type WorkflowState = {
   redo: (() => void) | null;
   discard: () => void;
   clear: () => void;
+  /** Keeps the changes when the workflow under them is saved, renamed or deleted. */
+  settle: (name: string) => void;
+  /** Starts again on a new video with another workflow, null for the one it opens with. */
+  restart: (workflow: Workflow | null) => void;
 };
 
 /** The changes to the workflow of a job or, without a topic of a job, to the default one. */
@@ -75,6 +80,12 @@ export function useEdits(own: LoadedWorkflow | null, jobTopic: string | null): W
         topic: jobTopic === null ? current.topic : null,
       })),
     clear: () => setEdits(NO_EDITS),
+    settle: (name) => own && setEdits((current) => settle(current, own.workflow, name)),
+    restart: (workflow) =>
+      setEdits(({ topic }) => {
+        const fresh = { ...NO_EDITS, topic: topic ?? jobTopic };
+        return workflow ? change(fresh, workflow) : fresh;
+      }),
   };
 }
 

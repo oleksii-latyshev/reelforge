@@ -1,5 +1,8 @@
 """The SQLite job queue: workflows, jobs (one run of a workflow each) and their node runs.
 
+`workflows` holds what jobs ran and never changes; the user's named workflows are in
+`saved_workflows` (`reelforge.queue.saved`), so editing or deleting one leaves every job as it was.
+
 Statuses follow docs/architecture/overview.md › Statuses. The API and the worker are separate
 processes on one database file; WAL mode lets the API read while the worker writes. A database from
 before workflows had a `steps` table; `connect` moves its rows to `node_runs` (a step's name is its
@@ -21,6 +24,12 @@ CREATE TABLE IF NOT EXISTS workflows (
     name TEXT NOT NULL,
     definition TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE TABLE IF NOT EXISTS saved_workflows (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    definition TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,

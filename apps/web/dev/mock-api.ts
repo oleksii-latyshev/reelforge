@@ -10,7 +10,8 @@ import type { Job, JobStatus, Step, Workflow } from '../src/api.js';
 import { readBody, send, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
 import { refusal } from './mock-regenerate.js';
-import { check, stepsOf, workflowRoute } from './mock-workflow.js';
+import { savedWorkflows } from './mock-saved.js';
+import { stepsOf, workflowRoute } from './mock-workflow.js';
 
 const TICK_MS = 300;
 const SCENES = 6;
@@ -32,6 +33,7 @@ type MockJob = {
 
 export function mockApi(): Plugin {
   const jobs = new Map<string, MockJob>();
+  const saved = savedWorkflows();
   let video: Promise<Buffer> | null = null;
 
   return {
@@ -51,10 +53,7 @@ export function mockApi(): Plugin {
     const path = new URL(req.url ?? '/', 'http://mock').pathname;
     const [, resource, id, ...rest] = path.split('/');
     if (resource === 'jobs' && !id && req.method === 'POST') return create(req, res);
-    if (path === '/workflows/check') {
-      const body = JSON.parse(await readBody(req)) as Workflow;
-      return send(res, 200, check(body));
-    }
+    if (resource === 'workflows' && id !== 'templates') return saved(id, req, res);
     const mock = resource === 'jobs' && id ? jobs.get(id) : undefined;
     const workflow = workflowRoute(path, mock?.job, mock?.workflow);
     if (workflow) {

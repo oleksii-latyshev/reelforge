@@ -9,13 +9,17 @@ import {
   regenerateScene,
   retryJob,
   STREAM_LOST,
+  type Workflow,
 } from './api.js';
 import { applyEvent } from './job-state.js';
 import { JobView } from './job-view.js';
+import { LeaveDialog } from './leave-dialog.js';
 import { messageOf } from './message-of.js';
+import { sameFile } from './share.js';
 import { TabSwitch } from './tab-switch.js';
 import { TopicForm } from './topic-form.js';
 import { useEdits } from './use-edits.js';
+import { useLibrary } from './use-library.js';
 import { useWorkflow } from './use-workflow.js';
 import { WorkflowView } from './workflow-view.js';
 
@@ -43,17 +47,22 @@ export function App() {
 
   const job = view.kind === 'job' ? view.job : null;
   const jobId = job?.id ?? null;
-  const { loaded: own, error: workflowError } = useWorkflow(jobId, view.kind !== 'loading');
-  const edits = useEdits(own, job?.topic ?? null);
+  const [first] = useState(() => readAddress(window.location.search).workflow);
+  const source = useWorkflow(jobId, first, view.kind !== 'loading');
+  const { savedId, builtIn, error: workflowError } = source;
+  const edits = useEdits(source.loaded, job?.topic ?? null);
   const { loaded, topic, problem } = edits;
+  const library = useLibrary(source, edits, () => setView({ kind: 'form', error: null }));
+  // Null while a new video runs the built-in workflow.
+  const own = unlessSame(loaded?.workflow ?? null, builtIn);
   const following = view.kind === 'job' && !isFinal(view.job.status);
 
   // While a job loads, the address already names it.
   useEffect(() => {
     if (view.kind === 'loading') return;
-    const address = writeAddress({ job: jobId, tab });
+    const address = writeAddress({ job: jobId, workflow: savedId, tab });
     window.history.replaceState(null, '', `${window.location.pathname}${address}`);
-  }, [view.kind, jobId, tab]);
+  }, [view.kind, jobId, savedId, tab]);
 
   useEffect(() => {
     if (!jobId || !following) return;
@@ -74,8 +83,8 @@ export function App() {
 
   async function start(newTopic: string): Promise<void> {
     if (problem) return;
-    // The default workflow is the API's to fill in; any other one is sent.
-    const sent = job || edits.edited ? (loaded?.workflow ?? null) : null;
+    // The built-in workflow is the API's to fill in; any other one is sent.
+    const sent = job ? (loaded?.workflow ?? null) : own;
     try {
       const created = await createJob(newTopic, sent);
       edits.clear();
@@ -107,9 +116,11 @@ export function App() {
   }
 
   function startOver(): void {
-    setTab('video');
-    edits.clear();
-    setView({ kind: 'form', error: null });
+    library.leave(() => {
+      setTab('video');
+      edits.clear();
+      setView({ kind: 'form', error: null });
+    });
   }
 
   return (
@@ -127,6 +138,7 @@ export function App() {
         <WorkflowView
           job={job}
           edits={edits}
+          library={library}
           error={workflowError}
           notice={view.kind === 'job' ? view.notice : view.error}
           onRun={() => start(topic.trim())}
@@ -138,6 +150,7 @@ export function App() {
         <TopicForm
           topic={topic}
           onTopic={edits.setTopic}
+          workflowName={own?.name ?? null}
           cloudNote={edits.note}
           error={
             problem
@@ -156,6 +169,11 @@ export function App() {
           onNewVideo={startOver}
         />
       )}
+      <LeaveDialog workflow={loaded?.workflow ?? null} library={library} />
     </main>
   );
+}
+
+function unlessSame(workflow: Workflow | null, builtIn: Workflow | null): Workflow | null {
+  return workflow && builtIn && !sameFile(workflow, builtIn) ? workflow : null;
 }
