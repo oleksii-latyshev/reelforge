@@ -136,14 +136,16 @@ const flip = (part: number) => ({
 });
 
 export function makeCards(scene: Scene, ready: () => void) {
-  let waiting = 2; // the lead's picture and depth map
+  const others = ['honey-2', 'tardigrade-3', 'lightning-1'];
+  // The scene may show only when the whole opening is loaded: a picture and a depth map per card.
+  let waiting = 2 * (1 + others.length);
   const loaded = () => {
     waiting -= 1;
     if (waiting === 0) ready();
   };
   const lead = makeCard(scene, 'octopus-1', 0, loaded);
   const cards = [lead, ...[1, 2, 3, 4, 5].map((i) => makeCard(scene, `octopus-${i + 1}`, i))];
-  const guests = ['honey-2', 'tardigrade-3', 'lightning-1'].map((id) => makeCard(scene, id));
+  const guests = others.map((id) => makeCard(scene, id, undefined, loaded));
   const finder = viewfinder(scene);
   let paths: Key[][] = [];
   let guestPaths: Key[][] = [];
