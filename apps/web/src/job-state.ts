@@ -1,6 +1,7 @@
-import type { Job, JobEvent, Step, StepName } from './api.js';
+import type { Job, JobEvent, Step } from './api.js';
 
-const STEP_LABELS: Record<StepName, { short: string; doing: string }> = {
+// The steps of the default workflow; a step of another workflow goes by its node id.
+const STEP_LABELS: Record<string, { short: string; doing: string }> = {
   script: { short: 'Script', doing: 'Writing the script' },
   keyframes: { short: 'Keyframes', doing: 'Drawing keyframes' },
   depth: { short: 'Depth', doing: 'Estimating depth' },
@@ -10,8 +11,8 @@ const STEP_LABELS: Record<StepName, { short: string; doing: string }> = {
   assemble: { short: 'Assemble', doing: 'Assembling the video' },
 };
 
-export function stepTitle(name: StepName): string {
-  return STEP_LABELS[name].short;
+export function stepTitle(name: string): string {
+  return STEP_LABELS[name]?.short ?? name;
 }
 
 export function applyEvent(job: Job, event: JobEvent): Job {
@@ -51,10 +52,9 @@ export function describeJob(job: Job): string {
     case 'running': {
       const running = job.steps.find((step) => step.status === 'running');
       if (!running) return 'Starting the next step';
+      const doing = STEP_LABELS[running.name]?.doing ?? `Running ${running.name}`;
       const scene = sceneText(running);
-      return scene
-        ? `${STEP_LABELS[running.name].doing} · ${scene}`
-        : STEP_LABELS[running.name].doing;
+      return scene ? `${doing} · ${scene}` : doing;
     }
   }
 }

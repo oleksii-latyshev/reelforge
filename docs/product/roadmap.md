@@ -99,12 +99,23 @@ existing jobs behave as before.
 
 ## Stage 11 — Workflow editor
 
-The web app shows the workflow as a canvas (`@xyflow/react`): add a node from the library, connect
-compatible ports, edit parameters in an inspector built from the node's schema. Before a run the
-editor shows the workflow's peak memory (the heaviest node) and warns above the limit.
+The web app shows the workflow as a canvas (`@xyflow/react`) and lets the user change and run it
+([design](design.md#workflow-canvas)). It comes in six pull requests:
 
-- **Done when:** a workflow is built and run from the canvas without touching JSON, and an
-  incompatible edge cannot be drawn.
+1. **Read-only canvas:** the workflow of a job, or the default one, with live status, time and peak
+   memory. Needs `GET /api/jobs/{id}/workflow`.
+2. **Step panel and Run:** choose a step's local or cloud model and run the changed workflow. The
+   worker reports progress by scene while a step runs; until then it does so only when the step ends.
+3. **Editing the graph:** add a step from the library, connect compatible ports, move, delete, undo.
+4. **Checks before a run:** the API validates a workflow without running it and gives its peak
+   memory (the heaviest step, from measured runs); the editor warns above the limit.
+5. **Model settings:** instructions for the script and a style for the keyframes, as node params.
+   An empty one leaves the [cache key](../architecture/pipeline.md#cache) as it was, so finished
+   jobs are not redone.
+6. **Save and share:** named workflows, sticky notes in `workflow.json`, export and import as JSON.
+
+- **Done when:** a workflow is built and run from the canvas without touching JSON, an
+  incompatible edge cannot be drawn, and a workflow exported on one Mac opens on another.
 
 ## Stage 12 — Agents
 

@@ -17,11 +17,14 @@ thing on screen. UI copy rules are in `.agents/skills/writing/SKILL.md`.
 ## Screens
 
 A sidebar (New video, Jobs, Storyboard, Library, Models) and a content column of at most 1120 px.
-Below 780 px the sidebar stacks above the content.
+Below 780 px the sidebar stacks above the content. The workflow canvas is the exception to the
+column: it takes up to 1520 px. Until the sidebar is built, a Video / Workflow switch beside the title
+changes the view.
 
 | Screen | Purpose | Main action |
 | --- | --- | --- |
 | New video | Topic, length (30/38/45 s), look, voice, motion; a plan card lists each step and its model | Generate video |
+| Workflow | The job's workflow on a canvas, or the default one before a job ([Workflow canvas](#workflow-canvas)) | Run, once it can be edited |
 | Job progress | Seven-step progress bar, keyframes as they finish, memory and loaded model, short log | — (Pause, Cancel) |
 | Storyboard | 9:16 preview with subtitles; per scene: narration, prompt, Parallax / AI video, Redraw | Export MP4 |
 | Library | Grid of reels with status (Finished, in progress, Stopped · Resume), search and filter | New video |
@@ -38,7 +41,7 @@ Below 780 px the sidebar stacks above the content.
 | `sidebar` | `#ECECEF` | Sidebar background |
 | `fill` | `#E9E9EE` | Secondary buttons, segmented controls, search field |
 | `label` | `#1D1D1F` | Primary text |
-| `secondary` | `#6E6E73` | Secondary text: 4.6:1 on `ground`; too faint on `sidebar`, use `label` there |
+| `secondary` | `#636366` | Secondary text |
 | `separator` | `#E5E5EA` | Dividers, empty progress tracks |
 | `action` | `#0071E3` | Primary button, selection ring, running progress |
 | `link` | `#0058B0` | Links and text buttons, selected sidebar item |
@@ -63,13 +66,14 @@ monospace: `ui-monospace, "SF Mono", Menlo, monospace` for logs and file names.
 | Subhead | 13 / 600 | Field labels, group headers (upper case in Models) |
 | Footnote | 13 / 400, `secondary` | Hints, descriptions |
 | Caption | 12 / 400–600 | Badges, step names, legends |
+| Canvas | 13 / 600 and 11 / 400 | A step's name; its model and status |
 
 ### Shape and space
 
 | Token | Value |
 | --- | --- |
 | Spacing grid | 4 px; card padding 24–28 px; gap between cards 24 px; between sections 28 px |
-| Radius | 6 (small controls) · 10 (segmented, fields) · 14 (list groups, tiles) · 20 (cards) · full (pill buttons) |
+| Radius | 4 (badges) · 6 (small controls, step icons) · 8 (selected segment) · 10 (segmented, fields) · 14 (list groups, tiles) · 20 (cards) · full (pill buttons) |
 | Shadow | Cards `0 1px 2px rgba(0,0,0,0.04)`; selected segment `0 1px 3px rgba(0,0,0,0.12)` |
 | Touch target | At least 44 px for primary buttons; 36 px for secondary buttons |
 
@@ -84,3 +88,59 @@ monospace: `ui-monospace, "SF Mono", Menlo, monospace` for logs and file names.
 | Grouped list | White group with 14 px radius, rows at least 56 px, check mark in `action` for the choice |
 | Step progress | Seven equal bars, 6 px high: `done`, `action` (partly filled), `separator` |
 | Keyframe tile | 9:16, 10 px radius; dashed `action` border while drawing |
+
+## Workflow canvas
+
+The editor of [stage 11](roadmap.md#stage-11--workflow-editor), approved as the clickable
+[demo](https://oleksii-latyshev.github.io/reelforge/demo/index.html#workflow). The demo also shows
+steps no engine runs yet; the app draws only what `GET /api/nodes` and the workflow contain. Rows
+marked with a pull request number of the [roadmap's list](roadmap.md#stage-11--workflow-editor) are
+not built before it.
+
+### Layout
+
+- Steps run **left to right** with an arrow on every connection, on a dotted `ground` canvas. The
+  positions come from the workflow. Columns are 240 px apart and a step is 176 px wide, so 64 px
+  stay free for the arrow.
+- A connection that a longer path already implies is hidden: the script goes to six steps, and
+  drawing all of it hides the order. Selecting a step draws every connection it has, in `action`.
+- The whole graph fits the canvas when it opens. Below 70 % its text is too small to read, so on a
+  phone the canvas opens at the first step and is panned.
+- Drag or scroll pans, pinch zooms. The bar at the bottom left has zoom out, the scale, zoom in and
+  Fit, later Undo and Tidy up (3).
+
+### Step
+
+| Part | Look |
+| --- | --- |
+| Card | `surface`, 14 px radius, hairline border and a small shadow; 2 px `action` ring when selected or running, `destructive` when failed |
+| Name | 24 px icon tile and the node type's title from the API |
+| Model | The provider's title, or the topic on the Topic step; "Cloud ·" in `link` before a cloud provider |
+| Status | Only in a job. Waiting, Running, Skipped or Failed; once done, the measured time and peak memory ("9 min 25 s · 10.6 GB") |
+
+The icon's colour says what kind of work a step does. It never carries status.
+
+| Kind | Steps | Ink on tint |
+| --- | --- | --- |
+| Start | Topic, any unknown type | `#3A3A3C` on `#F0F0F3` |
+| Story | Script | `#4B49C8` on `#EEEEFC` |
+| Pictures | Keyframes, Depth | `#C25E00` on `#FFF0E0` |
+| Sound | Voice, Subtitles | `#C0306A` on `#FCE9F0` |
+| Video | Motion, Assemble | `#0E7C86` on `#E2F3F5` |
+
+Every step is reachable with Tab and read out with its model and status. Enter selects it, Escape
+clears the selection. The running dot pulses unless the system asks for reduced motion.
+
+### Editing
+
+| Part | Behaviour | Pull request |
+| --- | --- | --- |
+| Step panel | 320 px at the right, over the canvas on a phone: what the step does, This Mac / Cloud, the models with their status badge, the step's settings. A cloud model without its key says which key it needs | 2 |
+| Run | The one blue button; runs the workflow as it is on the canvas | 2 |
+| Add step | A searchable list grouped by kind; also a + on an arrow, which puts the step there | 3 |
+| Connect | Drag from port to port; only ports of the same type accept the arrow | 3 |
+| Move, delete, Undo, Tidy up | Drag a step; Undo takes back any change to the graph; Tidy up lays it out again | 3 |
+| Status bar | At the bottom right: free or which steps use a cloud key, peak memory against the limit, "Ready to run" or the first problem ("Subtitles needs Voice") | 4 |
+| Your instructions, Style | A text for the Script step, added to Reelforge's own rules; a style for Keyframes, from the script or your own, with presets and a preview of the full prompt | 5 |
+| Notes | Yellow sticky notes, dragged like steps | 6 |
+| Share | Copy as JSON, export and import a file: steps, layout and notes, never keys | 6 |

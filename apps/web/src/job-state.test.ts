@@ -98,6 +98,13 @@ describe('describeJob', () => {
     expect(describeJob(job({ status: 'running', steps }))).toBe('Writing the script');
   });
 
+  it('names a step of another workflow by its node id', () => {
+    const steps = [step({ name: 'second-take', status: 'running' })];
+    expect(describeJob(job({ status: 'running', steps }))).toBe('Running second-take');
+    const failed = [step({ name: 'second-take', status: 'failed' })];
+    expect(describeJob(job({ status: 'failed', steps: failed }))).toBe('second-take step failed');
+  });
+
   it('covers queued, finished and failed jobs', () => {
     expect(describeJob(job())).toBe('Waiting for the worker to start');
     expect(describeJob(job({ status: 'done' }))).toBe('Your video is ready');
