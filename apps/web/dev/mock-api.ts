@@ -7,8 +7,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import { type Job, type JobStatus, STEP_NAMES, type Step } from '../src/api.js';
+import { readBody, send, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
 import { refusal } from './mock-regenerate.js';
+import { workflowRoute } from './mock-workflow.js';
 
 const TICK_MS = 300;
 const SCENES = 6;
@@ -48,6 +50,11 @@ export function mockApi(): Plugin {
     const [, resource, id, ...rest] = path.split('/');
     if (resource === 'jobs' && !id && req.method === 'POST') return create(req, res);
     const mock = resource === 'jobs' && id ? jobs.get(id) : undefined;
+    const workflow = workflowRoute(path, mock?.job);
+    if (workflow) {
+      send(res, 200, workflow);
+      return Promise.resolve();
+    }
     if (mock) return jobRoute(mock, req, res, rest);
     send(res, 404, {
       detail: 'This job does not exist. It may be from before the mock restarted.',
@@ -277,19 +284,4 @@ export function mockApi(): Plugin {
     res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': bytes.length });
     res.end(bytes);
   }
-}
-
-function write(res: ServerResponse, event: string, data: unknown): void {
-  res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-}
-
-function send(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(body));
-}
-
-async function readBody(req: IncomingMessage): Promise<string> {
-  let body = '';
-  for await (const chunk of req) body += String(chunk);
-  return body || '{}';
 }

@@ -125,6 +125,7 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 | `GET /api/jobs?limit=` | The newest jobs first, as Job summaries |
 | `POST /api/jobs` | Create a job from `{ topic, providers?, workflow? }` |
 | `GET /api/jobs/{id}` | Job, its steps and scenes |
+| `GET /api/jobs/{id}/workflow` | The [workflow](pipeline.md#format) the job runs |
 | `GET /api/jobs/{id}/events` | SSE stream: `step` (status, progress, timing), `node` (the same per node), `scene` (new artifact), `job` (final status) |
 | `POST /api/jobs/{id}/scenes/{n}/regenerate` | Regenerate one scene, optionally with an edited prompt |
 | `POST /api/jobs/{id}/retry` | Resume a failed job from the failed step |
@@ -154,6 +155,8 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
   whose key is not set, answers `422` with one line.
 - `GET /api/jobs` takes `limit`, 1–100 (default 20), and answers with Job summaries, newest first.
   A summary leaves out steps and scenes, which `GET /api/jobs/{id}` gives.
+- `GET /api/jobs/{id}/workflow` answers with the workflow as the worker builds it: the job's topic and
+  voice are applied. `409` with one line if it names a cloud provider whose key is no longer set.
 - `POST /api/jobs/{id}/retry` answers `202` with the job, now `queued`, or `409` if the job is not
   `failed`.
 - `GET /api/jobs/{id}/files/{path}` serves a file inside the job's folder; a missing file or a path

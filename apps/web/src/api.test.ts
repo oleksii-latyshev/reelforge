@@ -6,6 +6,7 @@ import {
   fileUrl,
   followJob,
   getJob,
+  getWorkflow,
   type Job,
   type JobEvent,
   keyframeUrl,
@@ -129,6 +130,17 @@ describe('requests', () => {
     expect(fetch2).toHaveBeenLastCalledWith('/api/jobs/abc/scenes/3/regenerate', {
       method: 'POST',
     });
+  });
+
+  it('gets the workflow of a job, or the first template without one', async () => {
+    const workflow = { version: 1, name: 'Explainer reel', nodes: [], edges: [] };
+    const fetch = stubFetch(Response.json(workflow));
+    await expect(getWorkflow('a b')).resolves.toEqual(workflow);
+    expect(fetch).toHaveBeenCalledWith('/api/jobs/a%20b/workflow', undefined);
+    stubFetch(Response.json([{ id: 'explainer-reel', workflow }]));
+    await expect(getWorkflow(null)).resolves.toEqual(workflow);
+    stubFetch(Response.json([]));
+    await expect(getWorkflow(null)).rejects.toThrow(ApiError);
   });
 
   it('shows the detail the API sends with an error', async () => {

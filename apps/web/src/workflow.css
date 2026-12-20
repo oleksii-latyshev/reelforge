@@ -1,0 +1,233 @@
+/* The workflow canvas; tokens and shapes from docs/product/design.md › Workflow canvas. */
+
+.page[data-tab="workflow"] {
+  max-inline-size: 1520px;
+}
+
+.workflow {
+  min-inline-size: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.workflow-header {
+  display: grid;
+  gap: 4px;
+}
+
+.workflow-header .failure {
+  margin-block-start: 12px;
+}
+
+.canvas {
+  --edge: #8e8e93;
+  --canvas-dot: #d6d6db;
+
+  block-size: max(420px, 100dvh - 280px);
+  border: 1px solid var(--separator);
+  border-radius: 20px;
+  overflow: clip;
+  background: var(--ground);
+}
+
+.canvas .react-flow {
+  --xy-background-color: transparent;
+
+  font-family: var(--font);
+}
+
+/* Arrows only: ports are not shown while nothing can be connected. */
+.canvas .react-flow__handle {
+  visibility: hidden;
+}
+
+.canvas .react-flow__node {
+  cursor: pointer;
+  border-radius: 14px;
+}
+
+.canvas .react-flow__node:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--action) 50%, transparent);
+  outline-offset: 2px;
+}
+
+.canvas-step {
+  --status: var(--secondary);
+
+  block-size: 100%;
+  padding: 10px 12px;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 2px 6px rgb(0 0 0 / 0.05);
+
+  &[data-tone="start"] {
+    --tint: #f0f0f3;
+    --ink: #3a3a3c;
+  }
+
+  &[data-tone="story"] {
+    --tint: #eeeefc;
+    --ink: #4b49c8;
+  }
+
+  &[data-tone="picture"] {
+    --tint: #fff0e0;
+    --ink: #c25e00;
+  }
+
+  &[data-tone="sound"] {
+    --tint: #fce9f0;
+    --ink: #c0306a;
+  }
+
+  &[data-tone="video"] {
+    --tint: #e2f3f5;
+    --ink: #0e7c86;
+  }
+
+  &[data-status="running"] {
+    --status: var(--link);
+
+    box-shadow:
+      0 0 0 2px var(--action),
+      0 2px 6px rgb(0 0 0 / 0.05);
+  }
+
+  &[data-status="failed"] {
+    --status: var(--destructive);
+
+    box-shadow:
+      0 0 0 2px var(--destructive),
+      0 2px 6px rgb(0 0 0 / 0.05);
+  }
+}
+
+.react-flow__node.selected .canvas-step {
+  box-shadow:
+    0 0 0 2px var(--action),
+    0 6px 16px rgb(0 113 227 / 0.18);
+}
+
+.canvas-step-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.canvas-step-icon {
+  inline-size: 24px;
+  block-size: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--tint);
+
+  & svg {
+    inline-size: 14px;
+    block-size: 14px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.canvas-step-model,
+.canvas-step-run {
+  font-size: 11px;
+  color: var(--secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.canvas-step-cloud {
+  color: var(--link);
+}
+
+.canvas-step-run {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--status);
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-step-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 999px;
+  background: var(--separator);
+
+  [data-status="done"] & {
+    background: var(--done);
+  }
+
+  [data-status="running"] & {
+    background: var(--action);
+    animation: canvas-step-pulse 1.2s ease-in-out infinite alternate;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  [data-status="failed"] & {
+    background: var(--destructive);
+  }
+}
+
+@keyframes canvas-step-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+
+.zoom-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 2px 6px rgb(0 0 0 / 0.05);
+
+  & button {
+    min-inline-size: 36px;
+    block-size: 36px;
+    padding-inline: 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    font: inherit;
+    font-size: 15px;
+    color: var(--label);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--fill);
+    }
+
+    &:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--action) 50%, transparent);
+    }
+  }
+}
+
+.zoom-value {
+  min-inline-size: 40px;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
+import { readAddress, type Tab, writeAddress } from './address.js';
 import {
-  ApiError,
   createJob,
   followJob,
   getJob,
@@ -12,44 +12,28 @@ import {
 } from './api.js';
 import { applyEvent } from './job-state.js';
 import { JobView } from './job-view.js';
+import { messageOf } from './message-of.js';
+import { TabSwitch } from './tab-switch.js';
 import { TopicForm } from './topic-form.js';
+import { WorkflowView } from './workflow-view.js';
 
 type View =
   | { kind: 'form'; error: string | null }
   | { kind: 'loading' }
   | { kind: 'job'; job: Job; notice: string | null };
 
-// The job id lives in the address (?job=…), so a reload follows the same job.
-function jobIdFromUrl(): string | null {
-  return new URLSearchParams(window.location.search).get('job');
-}
-
-function showJobInUrl(id: string | null): void {
-  window.history.replaceState(
-    null,
-    '',
-    id ? `?job=${encodeURIComponent(id)}` : window.location.pathname,
-  );
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof ApiError
-    ? error.message
-    : 'Something went wrong in the page. Reload it and try again.';
-}
-
 export function App() {
+  const [tab, setTab] = useState<Tab>(() => readAddress(window.location.search).tab);
   const [view, setView] = useState<View>(() =>
-    jobIdFromUrl() ? { kind: 'loading' } : { kind: 'form', error: null },
+    readAddress(window.location.search).job ? { kind: 'loading' } : { kind: 'form', error: null },
   );
 
   useEffect(() => {
-    const id = jobIdFromUrl();
+    const { job: id } = readAddress(window.location.search);
     if (!id) return;
     void getJob(id).then(
       (job) => setView({ kind: 'job', job, notice: null }),
       (error: unknown) => {
-        showJobInUrl(null);
         setView({ kind: 'form', error: messageOf(error) });
       },
     );
@@ -57,6 +41,13 @@ export function App() {
 
   const jobId = view.kind === 'job' ? view.job.id : null;
   const following = view.kind === 'job' && !isFinal(view.job.status);
+
+  // While a job loads, the address already names it.
+  useEffect(() => {
+    if (view.kind === 'loading') return;
+    const address = writeAddress({ job: jobId, tab });
+    window.history.replaceState(null, '', `${window.location.pathname}${address}`);
+  }, [view.kind, jobId, tab]);
 
   useEffect(() => {
     if (!jobId || !following) return;
@@ -78,7 +69,6 @@ export function App() {
   async function start(topic: string): Promise<void> {
     try {
       const job = await createJob(topic);
-      showJobInUrl(job.id);
       setView({ kind: 'job', job, notice: null });
     } catch (error) {
       setView({ kind: 'form', error: messageOf(error) });
@@ -106,20 +96,31 @@ export function App() {
   }
 
   function startOver(): void {
-    showJobInUrl(null);
+    setTab('video');
     setView({ kind: 'form', error: null });
   }
 
   return (
-    <main className="page">
-      <h1 className="large-title">{view.kind === 'job' ? view.job.topic : 'New video'}</h1>
-      {view.kind === 'form' && <TopicForm error={view.error} onSubmit={start} />}
+    <main className="page" data-tab={tab}>
+      <header className="page-header">
+        <h1 className="large-title">{view.kind === 'job' ? view.job.topic : 'New video'}</h1>
+        {view.kind !== 'loading' && <TabSwitch tab={tab} onChange={setTab} />}
+      </header>
       {view.kind === 'loading' && (
         <p className="footnote" role="status">
           Loading the job…
         </p>
       )}
-      {view.kind === 'job' && (
+      {view.kind !== 'loading' && tab === 'workflow' && (
+        <WorkflowView
+          job={view.kind === 'job' ? view.job : null}
+          notice={view.kind === 'job' ? view.notice : view.error}
+          onRetry={() => view.kind === 'job' && void retry(view.job)}
+          onNewVideo={startOver}
+        />
+      )}
+      {view.kind === 'form' && tab === 'video' && <TopicForm error={view.error} onSubmit={start} />}
+      {view.kind === 'job' && tab === 'video' && (
         <JobView
           job={view.job}
           notice={view.notice}

@@ -734,3 +734,41 @@ def test_a_workflow_keeps_its_voice_when_the_request_names_none(
         TOPIC, parse(claimed["definition"]), JobProviders.model_validate_json(claimed["providers"])
     )
     assert chosen.node("voice").params["provider"] == "elevenlabs"
+
+
+def test_a_job_shows_the_workflow_it_runs_with_its_topic_and_voice(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(KEY_VARIABLE, "test-key")
+    job_id = create(client, providers={"voice": "elevenlabs"})
+
+    workflow = client.get(f"/api/jobs/{job_id}/workflow").json()
+
+    params = {node["id"]: node["params"] for node in workflow["nodes"]}
+    assert list(params) == ["topic", *STEPS]
+    assert params["topic"] == {"text": TOPIC}
+    assert params["voice"] == {"provider": "elevenlabs"}
+    assert {"from": "topic.topic", "to": "script.topic", "max_rounds": None} in workflow["edges"]
+
+
+def test_a_job_shows_its_own_workflow(client: TestClient) -> None:
+    job_id = create(client, workflow={**explainer(), "name": "Two takes"})
+
+    assert client.get(f"/api/jobs/{job_id}/workflow").json()["name"] == "Two takes"
+
+
+def test_the_workflow_of_a_job_whose_key_was_removed_is_409_with_one_line(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(KEY_VARIABLE, "test-key")
+    job_id = create(client, providers={"voice": "elevenlabs"})
+    monkeypatch.delenv(KEY_VARIABLE)
+
+    response = client.get(f"/api/jobs/{job_id}/workflow")
+
+    assert response.status_code == 409
+    assert KEY_VARIABLE in response.json()["detail"]
+
+
+def test_the_workflow_of_an_unknown_job_is_404(client: TestClient) -> None:
+    assert client.get("/api/jobs/nope/workflow").status_code == 404

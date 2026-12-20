@@ -1,5 +1,6 @@
 import { fileUrl, type Job } from './api.js';
-import { describeJob, failedStep, stepDetail, stepFill, stepTitle } from './job-state.js';
+import { JobProblem } from './job-problem.js';
+import { describeJob, stepDetail, stepFill, stepTitle } from './job-state.js';
 import { SceneGrid } from './scene-grid.js';
 
 type Props = {
@@ -11,8 +12,6 @@ type Props = {
 };
 
 export function JobView({ job, notice, onRetry, onRegenerate, onNewVideo }: Props) {
-  const failed = failedStep(job);
-
   return (
     <>
       <section className="card" aria-labelledby="progress-title">
@@ -43,27 +42,7 @@ export function JobView({ job, notice, onRetry, onRegenerate, onNewVideo }: Prop
             );
           })}
         </ol>
-        {notice && (
-          <p className="callout-error" role="alert">
-            {notice}
-          </p>
-        )}
-        {job.status === 'failed' && (
-          <div className="failure">
-            <p className="callout-error" role="alert">
-              {failed?.error ??
-                'The job stopped without an error message. Press Retry to resume; the API log has the details.'}
-            </p>
-            <div className="actions">
-              <button className="button-primary" type="button" onClick={onRetry}>
-                Retry
-              </button>
-              <button className="button-secondary" type="button" onClick={onNewVideo}>
-                New video
-              </button>
-            </div>
-          </div>
-        )}
+        <JobProblem job={job} notice={notice} onRetry={onRetry} onNewVideo={onNewVideo} />
       </section>
 
       {job.scenes.length > 0 && <SceneGrid job={job} onRegenerate={onRegenerate} />}

@@ -1,0 +1,475 @@
+{
+  "nodes": [
+    {
+      "type": "topic",
+      "title": "Topic",
+      "description": "The run's input: what the video explains. Writes topic.txt.",
+      "inputs": {},
+      "outputs": {
+        "topic": "Topic"
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "default": "",
+            "description": "What the video explains.",
+            "maxLength": 200,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "TopicParams",
+        "type": "object"
+      },
+      "providers": []
+    },
+    {
+      "type": "script",
+      "title": "Script",
+      "description": "Writes script.json: a character, a style and 6–8 scenes.",
+      "inputs": {
+        "topic": "Topic"
+      },
+      "outputs": {
+        "script": "Script"
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "const": "ollama",
+            "default": "ollama",
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "title": "ScriptParams",
+        "type": "object"
+      },
+      "providers": [
+        {
+          "id": "ollama",
+          "title": "Ollama, Qwen3 8B",
+          "local": true,
+          "key": null,
+          "available": true
+        }
+      ]
+    },
+    {
+      "type": "keyframes",
+      "title": "Keyframes",
+      "description": "Draws one 576×1024 keyframe per scene.",
+      "inputs": {
+        "script": "Script"
+      },
+      "outputs": {
+        "images": "Images"
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "default": "mflux",
+            "enum": ["mflux", "fal-flux", "replicate-flux"],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "title": "KeyframesParams",
+        "type": "object"
+      },
+      "providers": [
+        {
+          "id": "mflux",
+          "title": "mflux, FLUX.1 schnell",
+          "local": true,
+          "key": null,
+          "available": true
+        },
+        {
+          "id": "fal-flux",
+          "title": "fal, FLUX.1 schnell",
+          "local": false,
+          "key": "FAL_KEY",
+          "available": false
+        },
+        {
+          "id": "replicate-flux",
+          "title": "Replicate, FLUX.1 schnell",
+          "local": false,
+          "key": "REPLICATE_API_TOKEN",
+          "available": false
+        }
+      ]
+    },
+    {
+      "type": "depth",
+      "title": "Depth",
+      "description": "Estimates a depth map for every keyframe.",
+      "inputs": {
+        "script": "Script",
+        "images": "Images"
+      },
+      "outputs": {
+        "depth": "Depth"
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "const": "depth-anything",
+            "default": "depth-anything",
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "title": "DepthParams",
+        "type": "object"
+      },
+      "providers": [
+        {
+          "id": "depth-anything",
+          "title": "Depth Anything V2 Small",
+          "local": true,
+          "key": null,
+          "available": true
+        }
+      ]
+    },
+    {
+      "type": "voice",
+      "title": "Voice",
+      "description": "Speaks each scene's narration into a WAV.",
+      "inputs": {
+        "script": "Script"
+      },
+      "outputs": {
+        "audio": "Audio"
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "default": "kokoro",
+            "enum": ["kokoro", "elevenlabs"],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "title": "VoiceParams",
+        "type": "object"
+      },
+      "providers": [
+        {
+          "id": "kokoro",
+          "title": "Kokoro",
+          "local": true,
+          "key": null,
+          "available": true
+        },
+        {
+          "id": "elevenlabs",
+          "title": "ElevenLabs",
+          "local": false,
+          "key": "ELEVENLABS_API_KEY",
+          "available": false
+        }
+      ]
+    },
+    {
+      "type": "subtitles",
+      "title": "Subtitles",
+      "description": "Times every spoken word.",
+      "inputs": {
+        "script": "Script",
+        "audio": "Audio"
+      },
+      "outputs": {
+        "words": "Words"
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "const": "whisper",
+            "default": "whisper",
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "title": "SubtitlesParams",
+        "type": "object"
+      },
+      "providers": [
+        {
+          "id": "whisper",
+          "title": "mlx-whisper",
+          "local": true,
+          "key": null,
+          "available": true
+        }
+      ]
+    },
+    {
+      "type": "motion",
+      "title": "Motion",
+      "description": "Renders a 1080×1920 clip per scene, as long as its voice-over.",
+      "inputs": {
+        "script": "Script",
+        "images": "Images",
+        "depth": "Depth",
+        "audio": "Audio"
+      },
+      "outputs": {
+        "clips": "Clips"
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "default": "parallax",
+            "enum": ["parallax", "fal-kling", "fal-veo", "replicate-kling"],
+            "title": "Provider",
+            "type": "string"
+          },
+          "video": {
+            "default": false,
+            "description": "Render scenes marked `motion: video` with LTX-Video in ComfyUI (experimental, slow); without it such a scene fails the node.",
+            "title": "Video",
+            "type": "boolean"
+          }
+        },
+        "title": "MotionParams",
+        "type": "object"
+      },
+      "providers": [
+        {
+          "id": "parallax",
+          "title": "Depth parallax, ffmpeg",
+          "local": true,
+          "key": null,
+          "available": true
+        },
+        {
+          "id": "fal-kling",
+          "title": "fal, Kling O3",
+          "local": false,
+          "key": "FAL_KEY",
+          "available": false
+        },
+        {
+          "id": "fal-veo",
+          "title": "fal, Veo 3 Fast",
+          "local": false,
+          "key": "FAL_KEY",
+          "available": false
+        },
+        {
+          "id": "replicate-kling",
+          "title": "Replicate, Kling 2.6",
+          "local": false,
+          "key": "REPLICATE_API_TOKEN",
+          "available": false
+        }
+      ]
+    },
+    {
+      "type": "assemble",
+      "title": "Assemble",
+      "description": "Joins clips and voice-over and burns in the captions: final.mp4.",
+      "inputs": {
+        "script": "Script",
+        "clips": "Clips",
+        "audio": "Audio",
+        "words": "Words"
+      },
+      "outputs": {
+        "video": "Video"
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "AssembleParams",
+        "type": "object"
+      },
+      "providers": []
+    }
+  ],
+  "templates": [
+    {
+      "id": "explainer-reel",
+      "workflow": {
+        "version": 1,
+        "name": "Explainer reel",
+        "nodes": [
+          {
+            "id": "topic",
+            "type": "topic",
+            "params": {
+              "text": ""
+            },
+            "position": {
+              "x": 0.0,
+              "y": 200.0
+            }
+          },
+          {
+            "id": "script",
+            "type": "script",
+            "params": {
+              "provider": "ollama"
+            },
+            "position": {
+              "x": 240.0,
+              "y": 200.0
+            }
+          },
+          {
+            "id": "keyframes",
+            "type": "keyframes",
+            "params": {
+              "provider": "mflux"
+            },
+            "position": {
+              "x": 480.0,
+              "y": 80.0
+            }
+          },
+          {
+            "id": "depth",
+            "type": "depth",
+            "params": {
+              "provider": "depth-anything"
+            },
+            "position": {
+              "x": 720.0,
+              "y": 80.0
+            }
+          },
+          {
+            "id": "voice",
+            "type": "voice",
+            "params": {
+              "provider": "kokoro"
+            },
+            "position": {
+              "x": 480.0,
+              "y": 320.0
+            }
+          },
+          {
+            "id": "subtitles",
+            "type": "subtitles",
+            "params": {
+              "provider": "whisper"
+            },
+            "position": {
+              "x": 720.0,
+              "y": 320.0
+            }
+          },
+          {
+            "id": "motion",
+            "type": "motion",
+            "params": {
+              "provider": "parallax",
+              "video": false
+            },
+            "position": {
+              "x": 960.0,
+              "y": 80.0
+            }
+          },
+          {
+            "id": "assemble",
+            "type": "assemble",
+            "params": {},
+            "position": {
+              "x": 1200.0,
+              "y": 200.0
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "topic.topic",
+            "to": "script.topic",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "keyframes.script",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "depth.script",
+            "max_rounds": null
+          },
+          {
+            "from": "keyframes.images",
+            "to": "depth.images",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "voice.script",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "subtitles.script",
+            "max_rounds": null
+          },
+          {
+            "from": "voice.audio",
+            "to": "subtitles.audio",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "motion.script",
+            "max_rounds": null
+          },
+          {
+            "from": "keyframes.images",
+            "to": "motion.images",
+            "max_rounds": null
+          },
+          {
+            "from": "depth.depth",
+            "to": "motion.depth",
+            "max_rounds": null
+          },
+          {
+            "from": "voice.audio",
+            "to": "motion.audio",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "assemble.script",
+            "max_rounds": null
+          },
+          {
+            "from": "motion.clips",
+            "to": "assemble.clips",
+            "max_rounds": null
+          },
+          {
+            "from": "voice.audio",
+            "to": "assemble.audio",
+            "max_rounds": null
+          },
+          {
+            "from": "subtitles.words",
+            "to": "assemble.words",
+            "max_rounds": null
+          }
+        ]
+      }
+    }
+  ]
+}

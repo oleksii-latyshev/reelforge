@@ -367,6 +367,22 @@ def create_app(jobs: Path) -> FastAPI:
         assert job is not None
         return job
 
+    @app.get("/api/jobs/{job_id}/workflow")
+    def get_job_workflow(job_id: Existing) -> Workflow:
+        """The workflow the job runs, with its topic and voice applied, as the worker builds it."""
+        with closing(connect()) as db:
+            job = store.get_job(db, job_id)
+            assert job is not None
+            definition = store.get_workflow(db, job_id)
+        try:
+            return job_workflow_for(
+                job["topic"],
+                parse(definition) if definition else None,
+                JobProviders.model_validate_json(job["providers"]),
+            )
+        except WorkflowError as error:  # a cloud key was removed since the job was created
+            raise HTTPException(409, str(error)) from error
+
     @app.post("/api/jobs/{job_id}/retry", status_code=202)
     def retry(job_id: Existing) -> JobModel:
         with closing(connect()) as db:

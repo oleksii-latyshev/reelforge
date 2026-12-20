@@ -10,12 +10,12 @@ export const STEP_NAMES = [
   'assemble',
 ] as const;
 
-export type StepName = (typeof STEP_NAMES)[number];
 export type StepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
 
 export type Step = {
-  name: StepName;
+  /** The node's id in the job's workflow; one of STEP_NAMES in the default one. */
+  name: string;
   status: StepStatus;
   scenes_done: number;
   scenes_total: number | null;
@@ -41,6 +41,44 @@ export type Job = {
   steps: Step[];
   scenes: Scene[];
   video: string | null;
+};
+
+/** A port's name and the kind of files it carries (`Script`, `Images`, …). */
+export type Ports = Record<string, string>;
+
+export type Provider = {
+  id: string;
+  title: string;
+  local: boolean;
+  /** The environment variable a cloud provider needs. */
+  key: string | null;
+  available: boolean;
+};
+
+export type NodeType = {
+  type: string;
+  title: string;
+  description: string;
+  inputs: Ports;
+  outputs: Ports;
+  providers: Provider[];
+};
+
+export type WorkflowNode = {
+  id: string;
+  type: string;
+  params: Record<string, unknown>;
+  position: { x: number; y: number };
+};
+
+/** From an output port to an input port, each written `node.port`. */
+export type WorkflowEdge = { from: string; to: string; max_rounds: number | null };
+
+export type Workflow = {
+  version: number;
+  name: string;
+  nodes: WorkflowNode[];
+  edges: WorkflowEdge[];
 };
 
 export type JobEvent =
@@ -72,6 +110,19 @@ export function createJob(topic: string): Promise<Job> {
 
 export function getJob(id: string): Promise<Job> {
   return request(`/api/jobs/${encodeURIComponent(id)}`);
+}
+
+/** The workflow a job runs or, without a job, the default one that a new video runs. */
+export async function getWorkflow(jobId: string | null): Promise<Workflow> {
+  if (jobId !== null) return request(`/api/jobs/${encodeURIComponent(jobId)}/workflow`);
+  const templates = await request<{ id: string; workflow: Workflow }[]>('/api/workflows/templates');
+  const standard = templates[0];
+  if (!standard) throw new ApiError('The API has no workflow template. Update it and try again.');
+  return standard.workflow;
+}
+
+export function getNodeTypes(): Promise<NodeType[]> {
+  return request('/api/nodes');
 }
 
 export function retryJob(id: string): Promise<Job> {
