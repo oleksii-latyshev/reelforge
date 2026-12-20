@@ -16,10 +16,19 @@ WIDTH = 576
 HEIGHT = 1024
 
 
-def image_prompt(script: Script, scene: Scene) -> str:
-    """Character first, then what the scene shows, then the style shared by every keyframe."""
-    parts = [script.character, scene.image_prompt, script.style]
-    return ". ".join(part.strip().rstrip(".") for part in parts) + ", vertical composition."
+# Character first, then what the scene shows, then the style shared by every keyframe. The web app
+# previews a style with it (`GET /api/nodes`).
+PROMPT = "{character}. {scene}. {style}, vertical composition."
+
+
+def image_prompt(script: Script, scene: Scene, style: str = "") -> str:
+    """The prompt of a scene's keyframe; `style` replaces the script's own unless it is empty."""
+    parts = {
+        "character": script.character,
+        "scene": scene.image_prompt,
+        "style": style or script.style,
+    }
+    return PROMPT.format(**{name: part.strip().rstrip(".") for name, part in parts.items()})
 
 
 def keyframe_path(folder: Path, number: int) -> Path:
@@ -27,7 +36,11 @@ def keyframe_path(folder: Path, number: int) -> Path:
 
 
 def run(
-    script: Path, folder: Path, images: ImageProvider, on_scene: OnScene = no_progress
+    script: Path,
+    folder: Path,
+    images: ImageProvider,
+    on_scene: OnScene = no_progress,
+    style: str = "",
 ) -> list[Path]:
     """Draw the keyframes that do not exist yet.
 
@@ -36,7 +49,7 @@ def run(
     script_model = read_script(script)
     paths = [keyframe_path(folder, n) for n in range(1, len(script_model.scenes) + 1)]
     missing = [
-        (path, ImageRequest(image_prompt(script_model, scene), scene.seed))
+        (path, ImageRequest(image_prompt(script_model, scene, style), scene.seed))
         for path, scene in zip(paths, script_model.scenes, strict=True)
         if not path.exists()
     ]

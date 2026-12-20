@@ -4,7 +4,14 @@ from typing import Any
 
 import pytest
 
-from reelforge.pipeline.script import Draft, Script, ScriptError, generate_script, run
+from reelforge.pipeline.script import (
+    SYSTEM_PROMPT,
+    Draft,
+    Script,
+    ScriptError,
+    generate_script,
+    run,
+)
 from reelforge.providers.llm import LLMError
 
 
@@ -14,9 +21,11 @@ class FakeLLM:
     def __init__(self, *answers: str) -> None:
         self.answers = list(answers)
         self.prompts: list[str] = []
+        self.systems: list[str] = []
 
     def generate_json(self, system: str, prompt: str, schema: dict[str, Any]) -> str:
         self.prompts.append(prompt)
+        self.systems.append(system)
         return self.answers.pop(0)
 
     def unload(self) -> None:
@@ -111,3 +120,22 @@ def test_run_writes_script_json(tmp_path: Path) -> None:
     assert path == tmp_path / "node" / "script.json"
     assert Script.model_validate_json(path.read_text()).scenes[7].narration
     assert list(path.parent.iterdir()) == [path]
+
+
+def test_instructions_are_added_to_the_rules_in_every_attempt() -> None:
+    llm = FakeLLM("{}", draft())
+
+    generate_script("Tides", llm, instructions="Use a pirate.")
+
+    assert len(llm.systems) == 2
+    for system in llm.systems:
+        assert system.startswith(SYSTEM_PROMPT)
+        assert system.endswith("Use a pirate.")
+
+
+def test_without_instructions_the_prompt_is_the_rules_alone() -> None:
+    llm = FakeLLM(draft())
+
+    generate_script("Tides", llm)
+
+    assert llm.systems == [SYSTEM_PROMPT]

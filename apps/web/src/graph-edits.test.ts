@@ -102,7 +102,10 @@ describe('addStep', () => {
 
   it('starts an empty workflow and numbers steps of one type', () => {
     const empty = { ...standard, nodes: [], edges: [] };
-    expect(add(empty, 'script').workflow.nodes[0]?.params).toEqual({ provider: 'ollama' });
+    expect(add(empty, 'script').workflow.nodes[0]?.params).toEqual({
+      provider: 'ollama',
+      instructions: '',
+    });
     const third = add(add(standard, 'voice').workflow, 'voice').workflow.nodes.at(-1);
     expect(third && stepName(third, nodeTypes)).toBe('Voice 3');
   });

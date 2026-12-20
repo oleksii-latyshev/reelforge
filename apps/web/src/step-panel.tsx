@@ -3,6 +3,7 @@ import './step-panel.css';
 import type { NodeType, Provider, Step, Workflow, WorkflowNode } from './api.js';
 import { formatMemory, formatSeconds } from './job-state.js';
 import { StepConnections } from './step-connections.js';
+import { StepSettings } from './step-settings.js';
 import { TOPIC_MAX_LENGTH } from './topic-form.js';
 import { stepName } from './workflow-graph.js';
 
@@ -19,7 +20,8 @@ type Props = {
   /** Moves the focus into the panel: it was opened from the keyboard or needs an answer. */
   takeFocus: boolean;
   onTopic: (topic: string) => void;
-  onProvider: (id: string) => void;
+  /** Sets a param; changes in a row with the same key, as in typing, are one step of Undo. */
+  onParam: (name: string, value: string, key?: string) => void;
   /** Joins an input, `node.port`, to an output, or frees it with null. */
   onConnect: (to: string, from: string | null) => void;
   onDelete: () => void;
@@ -27,12 +29,13 @@ type Props = {
 };
 
 export function StepPanel(props: Props) {
-  const { workflow, types, node, step, locked, takeFocus, onProvider, onClose } = props;
+  const { workflow, types, node, step, locked, takeFocus, onParam, onClose } = props;
   const type = types.find((candidate) => candidate.type === node.type);
   const heading = useRef<HTMLHeadingElement>(null);
   const local = type?.providers.filter((provider) => provider.local) ?? [];
   const cloud = type?.providers.filter((provider) => !provider.local) ?? [];
-  const choice = { name: node.id, chosen: node.params.provider, locked, onProvider };
+  const choice = { name: node.id, chosen: node.params.provider, locked };
+  const onProvider = (id: string) => onParam('provider', id);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new step takes the focus again.
   useEffect(() => {
@@ -58,8 +61,13 @@ export function StepPanel(props: Props) {
       <p className="footnote">{type?.description}</p>
       {step?.error && <p className="callout-error">{step.error}</p>}
       {node.type === 'topic' && <TopicField {...props} />}
-      {local.length > 0 && <Choices title="This Mac" providers={local} {...choice} />}
-      {cloud.length > 0 && <Choices title="Cloud" providers={cloud} {...choice} />}
+      {local.length > 0 && (
+        <Choices title="This Mac" providers={local} {...choice} onProvider={onProvider} />
+      )}
+      {cloud.length > 0 && (
+        <Choices title="Cloud" providers={cloud} {...choice} onProvider={onProvider} />
+      )}
+      <StepSettings node={node} type={type} locked={locked !== null} onParam={onParam} />
       <StepConnections
         workflow={workflow}
         types={types}

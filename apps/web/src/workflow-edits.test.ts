@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { defaultWorkflow, jobWorkflow, nodeTypes } from '../dev/mock-workflow.js';
-import { addStep, chooseProvider, deleteStep, moveStep } from './graph-edits.js';
+import { addStep, deleteStep, moveStep, setParam } from './graph-edits.js';
 import { change, cloudNote, edited, isChanged, NO_EDITS, redo, undo } from './workflow-edits.js';
 
 const own = defaultWorkflow();
-const cloud = chooseProvider(own, 'voice', 'elevenlabs');
+const cloud = setParam(own, 'voice', 'provider', 'elevenlabs');
 const shorter = deleteStep(cloud, 'motion');
 
 describe('undo and redo', () => {

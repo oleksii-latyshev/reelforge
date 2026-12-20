@@ -122,3 +122,13 @@ def test_two_keyframe_folders_from_one_script_do_not_collide(tmp_path: Path) -> 
     assert [p.parent.name for p in first] == ["keyframes-a"] * 6
     assert [p.parent.name for p in second] == ["keyframes-b"] * 6
     assert all(p.exists() for p in [*first, *second])
+
+
+def test_a_style_replaces_the_one_of_the_script(tmp_path: Path) -> None:
+    write_job(tmp_path)
+
+    paths = run(tmp_path / "script", tmp_path / "keyframes", FakeImages(), style="ink {drawing}.")
+
+    assert paths[0].read_bytes() == (
+        b"png:a small orange cartoon octopus. scene 1. ink {drawing}, vertical composition."
+    )

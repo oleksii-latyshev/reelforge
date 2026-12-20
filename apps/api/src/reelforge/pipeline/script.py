@@ -92,13 +92,26 @@ the character's looks again, and do not repeat the style.
 - Write in English. Make the first scene a hook and the last a payoff."""
 
 
-def generate_script(topic: str, llm: LLMProvider, max_attempts: int = MAX_ATTEMPTS) -> Script:
+def system_prompt(instructions: str = "") -> str:
+    """Reelforge's rules, then the user's own instructions, which may not break them."""
+    if not instructions:
+        return SYSTEM_PROMPT
+    return (
+        f"{SYSTEM_PROMPT}\n\nThe user's instructions for this video. Follow them as long as the "
+        f"rules above still hold:\n{instructions}"
+    )
+
+
+def generate_script(
+    topic: str, llm: LLMProvider, max_attempts: int = MAX_ATTEMPTS, instructions: str = ""
+) -> Script:
     """Ask the model for a script, retrying invalid answers."""
     schema = Draft.model_json_schema()
+    system = system_prompt(instructions)
     prompt = f"Topic: {topic}"
     error = ""
     for _ in range(max_attempts):
-        answer = llm.generate_json(SYSTEM_PROMPT, prompt, schema)
+        answer = llm.generate_json(system, prompt, schema)
         try:
             draft = Draft.model_validate_json(answer)
         except ValidationError as invalid:
@@ -132,8 +145,8 @@ def read_script(folder: Path) -> Script:
     return Script.model_validate_json(script_path(folder).read_text(encoding="utf-8"))
 
 
-def run(topic: str, folder: Path, llm: LLMProvider) -> Path:
-    return write_script(generate_script(topic, llm), folder)
+def run(topic: str, folder: Path, llm: LLMProvider, instructions: str = "") -> Path:
+    return write_script(generate_script(topic, llm, instructions=instructions), folder)
 
 
 def _summary(error: ValidationError) -> str:

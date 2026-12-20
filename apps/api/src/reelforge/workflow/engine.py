@@ -74,6 +74,12 @@ class Hasher:
         return digest({path.name: self.file(path) for path in files})
 
 
+def set_params(node: Node) -> dict[str, Any]:
+    """The params without empty texts: an unset text does nothing, so a param added later leaves the
+    keys of finished jobs as they were."""
+    return {name: value for name, value in node.params.items() if value != ""}
+
+
 def digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
@@ -102,7 +108,7 @@ def check(workflow: Workflow, node: Node, job_dir: Path, hasher: Hasher) -> Chec
     key = digest(
         {
             "type": node.type,
-            "params": node.params,
+            "params": set_params(node),
             "inputs": {port: hasher.folder(folder) for port, folder in inputs.items()},
         }
     )
@@ -135,7 +141,7 @@ def scene_keys(
                 slices[port] = hasher.folder(folder, f"scene-{number:02d}.*")
             else:
                 slices[port] = hasher.folder(folder)
-        keys.append(digest({"type": node.type, "params": node.params, "inputs": slices}))
+        keys.append(digest({"type": node.type, "params": set_params(node), "inputs": slices}))
     return keys
 
 

@@ -1,5 +1,6 @@
 """The workflow model, the scheduler and the input-hash cache, with the fakes of `test_pipeline`."""
 
+import hashlib
 import json
 from collections import Counter
 from dataclasses import replace
@@ -10,7 +11,7 @@ import pytest
 from test_pipeline import SCENES, TOPIC, FakeImages, Models, fakes
 
 from reelforge.pipeline.script import read_script, write_script
-from reelforge.workflow.engine import Providers, plan, run_workflow
+from reelforge.workflow.engine import Providers, digest, plan, run_workflow
 from reelforge.workflow.model import Workflow, WorkflowError, order, template, with_params
 from reelforge.workflow.nodes import NODE_TYPES
 
@@ -194,6 +195,45 @@ def test_a_changed_param_redoes_that_node_and_nothing_upstream(
 
     assert created == Counter()  # neither the LLM nor mflux
     assert models.calls["image"] == SCENES  # every scene again: the provider changed
+
+
+def test_an_unset_text_leaves_the_cache_key_of_finished_jobs(tmp_path: Path) -> None:
+    run_workflow(drawing("keyframes"), tmp_path, fakes(Models()), lambda line: None)
+
+    keys = {
+        name: step["key"]
+        for name, step in json.loads((tmp_path / "metrics.json").read_text())["steps"].items()
+    }
+
+    # The key as it was before `instructions` and `style` existed.
+    topic = hashlib.sha256((tmp_path / "topic" / "topic.txt").read_bytes()).hexdigest()
+    before = {"type": "script", "params": {"provider": "ollama"}}
+    assert keys["script"] == digest({**before, "inputs": {"topic": digest({"topic.txt": topic})}})
+    blank = drawing("keyframes", params={"style": "  "})
+    assert all(plan(blank, tmp_path).values())
+
+
+def test_a_style_redraws_the_keyframes_and_keeps_the_script(tmp_path: Path) -> None:
+    run_workflow(drawing("keyframes"), tmp_path, fakes(Models()), lambda line: None)
+    models = Models()
+
+    run_workflow(
+        drawing("keyframes", params={"style": "ink"}), tmp_path, fakes(models), lambda line: None
+    )
+
+    assert models.calls == Counter(images=1, image=SCENES)
+
+
+def test_instructions_rewrite_the_script(tmp_path: Path) -> None:
+    run_workflow(drawing("keyframes"), tmp_path, fakes(Models()), lambda line: None)
+    told = with_params(drawing("keyframes"), "script", instructions="Use a pirate.")
+
+    assert plan(told, tmp_path) == {"topic": True, "script": False, "keyframes": False}
+
+
+def test_a_text_that_is_too_long_is_refused() -> None:
+    with pytest.raises(WorkflowError, match="style: String should have at most 200 characters"):
+        with_params(template(), "keyframes", style="x" * 201)
 
 
 def test_an_edited_scene_is_redrawn_alone(tmp_path: Path) -> None:

@@ -11,9 +11,9 @@ import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from reelforge.pipeline import assemble, depth, keyframes, motion, script, subtitles, voice
 from reelforge.pipeline.files import OnScene, write_atomic
@@ -22,6 +22,9 @@ PortType = Literal["Topic", "Script", "Images", "Depth", "Audio", "Words", "Clip
 # Ports holding one `scene-NN.*` file per scene; a scene's slice of such an input is that file.
 SCENE_PORTS: frozenset[PortType] = frozenset({"Images", "Depth", "Audio", "Words", "Clips"})
 MAX_TOPIC = 200
+MAX_INSTRUCTIONS = 1000
+# FLUX reads about 256 tokens, shared with the character and the scene.
+MAX_STYLE = 200
 
 
 @dataclass(frozen=True)
@@ -143,6 +146,10 @@ def available(provider: str) -> str:
     return provider
 
 
+# Blank text is the same as no text, so it changes neither the prompt nor the cache key.
+Text = Annotated[str, StringConstraints(strip_whitespace=True)]
+
+
 class Params(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -162,10 +169,21 @@ class TopicParams(Params):
 
 class ScriptParams(ProviderParams):
     provider: Literal["ollama"] = "ollama"
+    instructions: Text = Field(
+        "",
+        max_length=MAX_INSTRUCTIONS,
+        description="Your instructions, added to Reelforge's own rules for the script.",
+    )
 
 
 class KeyframesParams(ProviderParams):
     provider: Literal["mflux", "fal-flux", "replicate-flux"] = "mflux"
+    style: Text = Field(
+        "",
+        max_length=MAX_STYLE,
+        description="The style of every keyframe; empty uses the one the script chose.",
+        json_schema_extra={"prompt": keyframes.PROMPT},
+    )
 
 
 class DepthParams(ProviderParams):
@@ -231,7 +249,7 @@ def _write_topic(context: NodeContext, model: object) -> object:
 
 def _script(context: NodeContext, llm: Any) -> object:
     topic = (context.inputs["topic"] / "topic.txt").read_text(encoding="utf-8")
-    return script.run(topic, context.folder, llm)
+    return script.run(topic, context.folder, llm, context.params.instructions)
 
 
 def _motion(context: NodeContext, video: Any) -> object:
@@ -280,7 +298,9 @@ NODE_TYPES: dict[str, NodeType] = {
         {"images": "Images"},
         KeyframesParams,
         _provider,
-        lambda c, images: keyframes.run(c.inputs["script"], c.folder, images, c.on_scene),
+        lambda c, images: keyframes.run(
+            c.inputs["script"], c.folder, images, c.on_scene, c.params.style
+        ),
         suffix=".png",
     ),
     "depth": NodeType(
