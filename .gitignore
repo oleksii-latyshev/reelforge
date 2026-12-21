@@ -23,6 +23,8 @@ __pycache__
 # Job artifacts and model weights (generated locally, never committed)
 # Anywhere: the CLI and the worker write jobs/ in the folder they run from.
 jobs/
+!apps/api/reelforge/modules/jobs/
+!apps/api/tests/modules/jobs/
 /models/
 
 # Misc
