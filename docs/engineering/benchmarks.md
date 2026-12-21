@@ -103,6 +103,7 @@ check before a run uses the last column (`apps/api/src/reelforge/workflow/check.
 | topic | None | 38 | 0.1 |
 | script | Ollama, Qwen3 8B | 6328 | 6.2 |
 | agent (critic) | Ollama, Qwen3 8B | 6327 | 6.2, as the script: one model |
+| review | None | 29 | 0.1 |
 | keyframes | mflux, FLUX.1 schnell | 10963 | 10.8 |
 | depth | Depth Anything V2 Small | 1687 | 1.7 |
 | voice | Kokoro | recorded as 4.2 GB | 4.3 |
@@ -118,7 +119,9 @@ LTX-Video, the run in the next section. The critic ran once after the script, sh
 (2026-12-21, Ollama 0.40.8): 7.2 s for one answer. A script–critic loop then ran through the API
 and the worker, pass score 9, up to 3 rounds (2026-12-21): every round scored 8, so it ended at the
 limit and kept round 3. The script took 24.6, 22.3 and 21.6 s a round and the critic 7.8, 6.4 and
-5.9 s, 89 s in all, on one load of the model. Steps on a cloud provider were not measured.
+5.9 s, 89 s in all, on one load of the model. A run with a review step (2026-12-21) paused after the
+script (29.5 s, 5792 MB) with no model loaded, waited through a restart of the API and the worker,
+and after the approval the review took 0.0 s at 29 MB and the critic 12.4 s at 6303 MB. Steps on a cloud provider were not measured.
 
 One number is left out: the run from the app recorded 7737 MB for `depth`. The peak counter was
 reset before Flux was unloaded, so the step's peak started from Flux's weights. Measured at that

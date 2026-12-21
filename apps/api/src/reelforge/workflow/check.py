@@ -21,6 +21,7 @@ from reelforge.workflow.nodes import NODE_TYPES
 # step. A step that is not here is reported as not measured; never add a number nobody measured.
 MEASURED_GB = {
     "topic": 0.1,
+    "review": 0.1,
     "ollama": 6.2,
     "mflux": 10.8,
     "depth-anything": 1.7,
