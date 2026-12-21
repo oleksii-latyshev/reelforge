@@ -171,7 +171,8 @@
           "to": "assemble.words",
           "max_rounds": null
         }
-      ]
+      ],
+      "notes": []
     },
     "check": {
       "problems": [],
@@ -390,7 +391,8 @@
           "to": "keyframes-2.script",
           "max_rounds": null
         }
-      ]
+      ],
+      "notes": []
     },
     "check": {
       "problems": [],
@@ -551,7 +553,8 @@
           "to": "assemble.words",
           "max_rounds": null
         }
-      ]
+      ],
+      "notes": []
     },
     "check": {
       "problems": [
@@ -618,7 +621,8 @@
           "to": "motion.script",
           "max_rounds": null
         }
-      ]
+      ],
+      "notes": []
     },
     "check": {
       "problems": [
@@ -659,7 +663,8 @@
       "version": 1,
       "name": "Explainer reel",
       "nodes": [],
-      "edges": []
+      "edges": [],
+      "notes": []
     },
     "check": {
       "problems": [

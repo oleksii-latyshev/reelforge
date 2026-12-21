@@ -11,9 +11,16 @@ import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+)
 
 from reelforge.pipeline import assemble, depth, keyframes, motion, script, subtitles, voice
 from reelforge.pipeline.files import OnScene, write_atomic
@@ -159,8 +166,15 @@ class ProviderParams(Params):
 
     @field_validator("provider", check_fields=False)
     @classmethod
-    def key_is_set(cls, value: str) -> str:
-        return available(value)
+    def key_is_set(cls, value: str, info: ValidationInfo) -> str:
+        # Keeping a workflow needs no key, running it does (`reelforge.workflow.share`).
+        return available(value) if (info.context or {}).get("keys", True) else value
+
+
+def provider_choices(params: type[BaseModel]) -> list[str]:
+    """The ids of the providers a node type can use; none for one without a model."""
+    field = params.model_fields.get("provider")
+    return list(get_args(field.annotation)) if field is not None else []
 
 
 class TopicParams(Params):

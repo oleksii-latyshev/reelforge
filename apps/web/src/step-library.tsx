@@ -10,10 +10,12 @@ type Props = {
   /** The steps at both ends of the arrow the new one goes on, or null. */
   between: string | null;
   onAdd: (type: NodeType) => void;
+  /** Adds a note; on an arrow only a step fits. */
+  onNote: () => void;
   onClose: () => void;
 };
 
-export function StepLibrary({ types, between, onAdd, onClose }: Props) {
+export function StepLibrary({ types, between, onAdd, onNote, onClose }: Props) {
   const [search, setSearch] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const words = search.trim().toLowerCase();
@@ -21,13 +23,16 @@ export function StepLibrary({ types, between, onAdd, onClose }: Props) {
     `${title} ${description}`.toLowerCase().includes(words),
   );
   const groups = byKind(found);
+  const note = between === null && 'note text on the canvas'.includes(words);
 
   useEffect(() => field.current?.focus(), []);
 
   function addFirst(event: FormEvent): void {
     event.preventDefault();
     const first = groups[0]?.types[0];
-    if (words && first) onAdd(first);
+    if (!words) return;
+    if (first) onAdd(first);
+    else if (note) onNote();
   }
 
   return (
@@ -40,7 +45,7 @@ export function StepLibrary({ types, between, onAdd, onClose }: Props) {
     >
       <div className="step-panel-head">
         <h3 id="library-title" className="title">
-          Add a step
+          {between ? 'Add a step' : 'Add a step or a note'}
         </h3>
         <button type="button" className="step-panel-close" aria-label="Close" onClick={onClose}>
           ×
@@ -59,7 +64,7 @@ export function StepLibrary({ types, between, onAdd, onClose }: Props) {
         />
       </form>
       <p className="footnote" role="status">
-        {found.length === 0 && 'No step like this.'}
+        {found.length === 0 && !note && 'No step like this.'}
       </p>
       {groups.map((group) => (
         <div key={group.kind} className="library-group">
@@ -81,6 +86,18 @@ export function StepLibrary({ types, between, onAdd, onClose }: Props) {
           ))}
         </div>
       ))}
+      {note && (
+        <div className="library-group">
+          <h4 className="subhead">Canvas</h4>
+          <button type="button" className="library-step" onClick={onNote}>
+            <span className="library-note" aria-hidden="true" />
+            <span>
+              Note
+              <span className="choice-note">Text on the canvas. It changes nothing in a run.</span>
+            </span>
+          </button>
+        </div>
+      )}
     </section>
   );
 }

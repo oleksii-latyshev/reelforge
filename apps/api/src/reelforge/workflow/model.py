@@ -12,13 +12,23 @@ from functools import cache
 from importlib import resources
 from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from reelforge.workflow.nodes import NODE_TYPES, PortType
 
 NODE_ID = r"^[a-z][a-z0-9-]{0,39}$"
 PORT_REF = r"^[a-z][a-z0-9-]{0,39}\.[a-z][a-z0-9_]{0,39}$"
 TEMPLATES = ("explainer-reel",)
+MAX_NOTE = 1000
+# Far outside any real canvas; a larger number would make the rest of the graph a dot.
+FAR = 100_000
 
 
 class WorkflowError(Exception):
@@ -28,8 +38,8 @@ class WorkflowError(Exception):
 class Position(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    x: float = 0
-    y: float = 0
+    x: float = Field(default=0, ge=-FAR, le=FAR, allow_inf_nan=False)
+    y: float = Field(default=0, ge=-FAR, le=FAR, allow_inf_nan=False)
 
 
 class Node(BaseModel):
@@ -39,6 +49,16 @@ class Node(BaseModel):
     id: str = Field(pattern=NODE_ID)
     type: str
     params: dict[str, Any] = {}
+    position: Position = Position()
+
+
+class Note(BaseModel):
+    """Text on the canvas. A run, its cache and the checks never read it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(pattern=NODE_ID)
+    text: str = Field("", max_length=MAX_NOTE)
     position: Position = Position()
 
 
@@ -75,6 +95,14 @@ class Draft(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     nodes: list[Node]
     edges: list[Edge] = []
+    notes: list[Note] = []
+
+    @field_validator("notes")
+    @classmethod
+    def unique_notes(cls, notes: list[Note]) -> list[Note]:
+        if len({note.id for note in notes}) < len(notes):
+            raise ValueError("Two notes have the same id; each id must be unique.")
+        return notes
 
     def node(self, node_id: str) -> Node:
         return next(node for node in self.nodes if node.id == node_id)
@@ -102,8 +130,11 @@ class Workflow(Draft):
         return self
 
 
-def find_problems(draft: Draft) -> list[Problem]:
-    """Every rule the workflow breaks; also fills in the defaults of the nodes' params."""
+def find_problems(draft: Draft, keys: bool = True) -> list[Problem]:
+    """Every rule the workflow breaks; also fills in the defaults of the nodes' params.
+
+    Without `keys` a cloud provider may miss its key: the workflow is kept, not run.
+    """
     if not draft.nodes:
         return [Problem("The workflow has no steps. Add one.")]
     ids = [node.id for node in draft.nodes]
@@ -113,7 +144,7 @@ def find_problems(draft: Draft) -> list[Problem]:
     problems: list[Problem] = []
     for node in draft.nodes:
         try:
-            node.params = node_params(node)
+            node.params = node_params(node, keys)
         except ValueError as error:
             problems.append(Problem(str(error), node.id))
     if any(node.type not in NODE_TYPES for node in draft.nodes):
@@ -195,7 +226,7 @@ def node_of(ref: str) -> str:
     return ref.split(".")[0]
 
 
-def node_params(node: Node) -> dict[str, Any]:
+def node_params(node: Node, keys: bool = True) -> dict[str, Any]:
     """The node's params validated by its type, with every default filled in."""
     kind = NODE_TYPES.get(node.type)
     if kind is None:
@@ -204,7 +235,8 @@ def node_params(node: Node) -> dict[str, Any]:
             f"known types: {', '.join(NODE_TYPES)}."
         )
     try:
-        return kind.params.model_validate(node.params).model_dump(mode="json")
+        params = kind.params.model_validate(node.params, context={"keys": keys})
+        return params.model_dump(mode="json")
     except ValidationError as error:
         raise ValueError(f"Node '{node.id}' ({node.type}): {first_error(error)}") from None
 
@@ -313,6 +345,6 @@ def with_params(workflow: Workflow, node_type: str, **values: Any) -> Workflow:
         raise WorkflowError(f"The workflow is not valid: {first_error(error)}") from None
 
 
-def canonical(workflow: Workflow) -> str:
+def canonical(workflow: Draft) -> str:
     """The workflow as compact JSON with sorted keys: equal workflows give equal text."""
     return json.dumps(workflow.model_dump(mode="json", by_alias=True), sort_keys=True)

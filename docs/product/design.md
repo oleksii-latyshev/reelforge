@@ -91,11 +91,10 @@ monospace: `ui-monospace, "SF Mono", Menlo, monospace` for logs and file names.
 
 ## Workflow canvas
 
-The editor of [stage 11](roadmap.md#stage-11--workflow-editor), approved as the clickable
+The editor of [stage 11](roadmap.md#stage-11--workflow-editor-done), approved as the clickable
 [demo](https://oleksii-latyshev.github.io/reelforge/demo/index.html#workflow). The demo also shows
-steps no engine runs yet; the app draws only what `GET /api/nodes` and the workflow contain. Rows
-marked with a pull request number of the [roadmap's list](roadmap.md#stage-11--workflow-editor) are
-not built before it.
+steps no engine runs yet; the app draws only what `GET /api/nodes` and the workflow contain. The
+numbers below are the pull requests of the [roadmap's list](roadmap.md#stage-11--workflow-editor-done).
 
 ### Layout
 
@@ -107,7 +106,7 @@ not built before it.
 - The whole graph fits the canvas when it opens. Below 70 % its text is too small to read, so on a
   phone the canvas opens at the first step and is panned.
 - Drag or scroll pans, pinch zooms. The bar at the bottom left has zoom out, the scale, zoom in and
-  Fit. The bar at the top left has Add step, Undo, Redo and Tidy up; it is gone while the job runs.
+  Fit. The bar at the top left has Add, Undo, Redo and Tidy up; it is gone while the job runs.
 
 ### Step
 
@@ -140,7 +139,7 @@ unless the system asks for reduced motion.
 | --- | --- | --- |
 | Step panel | 320 px at the right, over the canvas on a phone: what the step does, its models under This Mac and Cloud with their [status badge](../architecture/providers.md#provider-status), the measured time and peak memory, the error. A cloud model without its key cannot be chosen and says which key it needs. The Topic step has the topic. Locked while the job runs | 2 |
 | Run | The one blue button; starts a new job with the workflow as it is on the canvas. Without a topic it opens the Topic step. A changed workflow shows no times of the old job, has Discard changes, and a line names the steps that run in the cloud | 2 |
-| Add step | A searchable list of the engine's steps, grouped by kind; Topic only when there is none. A new step gets its inputs from the steps that make them and feeds the inputs that wait for it. The + on an arrow, shown on hover and focus, offers only steps that join one of its ends; the new step takes the arrow's target over | 3 |
+| Add | A searchable list of the engine's steps, grouped by kind, and Note; Topic only when there is none. A new step gets its inputs from the steps that make them and feeds the inputs that wait for it. The + on an arrow, shown on hover and focus, offers only steps that join one of its ends; the new step takes the arrow's target over | 3 |
 | Connect | Drag from port to port; only ports of the same type accept the arrow, and none that closes a loop. An input takes one arrow, so a new one replaces the old. The panel's Gets list does the same without dragging | 3 |
 | Move, delete | Drag a step in 20 px steps. Delete step is in the panel, × on an arrow deletes the connection. Moving a step keeps the job's times on the canvas; any other change hides them | 3 |
 | Undo, Redo | Any change to the graph or to a model, not the topic. Discard changes can be undone too | 3 |
@@ -149,11 +148,13 @@ unless the system asks for reduced motion.
 | Checks before a run | Lines above the canvas, gone while the job runs: the peak memory against the limit and its step ("Peak memory 10.8 of 11 GB, at Keyframes."), in `destructive` above the limit; the steps not measured; the steps whose result nothing uses. None of them stops a run. Without a step that makes a video, the main line says that the workflow makes none. An unused step has a dashed border and "Nothing uses it" in place of the model | 4 |
 | Your instructions | A text on the Script step, up to 1000 characters, added to Reelforge's own rules | 5 |
 | Style | A text on the Keyframes step, up to 200 characters; empty means the script's own style. Ready styles are pills below the field that fill it in: From the script, Soft 3D, Watercolor, Comic, Flat. A ready style is added only after FLUX.1 schnell drew it on the Mac and it looked like its name; pixel art and paper cut-outs did not. Below them the full prompt of a picture, with what the script will write in italics. Typing is one step of Undo | 5 |
-| Notes | Yellow sticky notes, dragged like steps | 6 |
-| Share | Copy as JSON, export and import a file: steps, layout and notes, never keys | 6 |
+| Notes | Yellow, 200 × 120 px, as plain text that is cut at the edge; the panel has all of it and deletes the note. A new one stands under the graph. Moved, opened and deleted like a step. A note keeps the job's times on the canvas | 6 |
+| Saved workflows | Beside the name: Built in, Saved or Not saved; Save while something is not saved; and Workflows, a dialog to save under a new name, open, rename, duplicate and delete. Delete asks in its row. The built-in workflow is always in the list and cannot be changed; a copy of it gets a number. A deleted workflow that is on the canvas stays there, not saved | 6 |
+| Unsaved changes | Opening another workflow, importing and New video ask first: Save, Do not save or Cancel. The browser asks before the page is closed or reloaded | 6 |
+| Share | In the same dialog: export a file, copy as JSON, import a file. A line says what is in the file: the steps, their models, your instructions, the style and the notes; the topic, keys and videos stay. An import opens on the canvas, not saved, and Undo takes it back. What is wrong with a file is said in one line | 6 |
 
 From the keyboard: Tab reaches the steps and each arrow's +. On a step, Enter opens it, the arrow
-keys move it (a row of moves is one Undo) and Delete deletes it. ⌘Z undoes and ⇧⌘Z redoes outside
+keys move it (a row of moves is one Undo) and Delete deletes it; the same on a note. ⌘Z undoes and ⇧⌘Z redoes outside
 a text field. After a step is deleted the canvas has the focus, with the same 3 px `action` ring as a
 button. The × on an arrow is not a tab stop, because Gets in the panel disconnects an input.
 

@@ -54,6 +54,7 @@ describe('join', () => {
         { from: 'one.b', to: 'two.a', max_rounds: null },
         { from: 'two.b', to: 'three.a', max_rounds: null },
       ],
+      notes: [],
     };
     expect(join(chain, [echo], { source: 'three', target: 'one' })).toBeNull();
     expect(join(chain, [echo], { source: 'one', target: 'one' })).toBeNull();

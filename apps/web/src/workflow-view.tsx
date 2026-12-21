@@ -3,13 +3,16 @@ import { checkNotes } from './check-notes.js';
 import { JobProblem } from './job-problem.js';
 import { describeJob } from './job-state.js';
 import type { WorkflowState } from './use-edits.js';
+import type { Library } from './use-library.js';
 import { WorkflowEditor } from './workflow-editor.js';
 import { makesVideo } from './workflow-graph.js';
+import { WorkflowName } from './workflow-name.js';
 
 export type ViewProps = {
   /** The job to follow, or null to show the workflow a new video runs. */
   job: Job | null;
   edits: WorkflowState;
+  library: Library;
   error: string | null;
   notice: string | null;
   onRun: () => Promise<void>;
@@ -18,7 +21,7 @@ export type ViewProps = {
 };
 
 export function WorkflowView(props: ViewProps) {
-  const { job, edits, error, notice } = props;
+  const { job, edits, library, error, notice } = props;
   const { loaded, changed, note, problem, check } = edits;
   const video = !loaded || makesVideo(loaded.workflow, loaded.types);
   const running = job !== null && !isFinal(job.status);
@@ -29,11 +32,11 @@ export function WorkflowView(props: ViewProps) {
   return (
     <section className="workflow" aria-labelledby="workflow-title">
       <div className="workflow-header">
-        <h2 id="workflow-title" className="title">
-          {loaded?.workflow.name ?? 'Workflow'}
-        </h2>
+        <WorkflowName workflow={loaded?.workflow ?? null} library={library} locked={running} />
         <p className="callout" role="status">
-          {problem ? `It cannot run yet: ${problem}` : describeView(job, changed, video)}
+          {problem
+            ? `It cannot run yet: ${problem}`
+            : describeView(job, changed, video, library.builtIn)}
         </p>
         {note && <p className="footnote">{note}</p>}
         {notes?.memory && (
@@ -60,9 +63,10 @@ export function WorkflowView(props: ViewProps) {
   );
 }
 
-function describeView(job: Job | null, changed: boolean, video: boolean): string {
+function describeView(job: Job | null, changed: boolean, video: boolean, builtIn: boolean): string {
   if (job && !changed) return describeJob(job);
   if (!video) return 'This workflow makes no video: no step assembles one. It can still run.';
   if (changed) return 'Changed. Press Run to make a new video with it.';
+  if (!builtIn) return 'Press Run to make a new video with it.';
   return 'The steps every new video runs. Select one to change it.';
 }

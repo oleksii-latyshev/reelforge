@@ -24,6 +24,18 @@
   gap: 4px;
 }
 
+.workflow-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+
+  & .title {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
 .workflow-header .callout {
   margin-block-end: 4px;
 }
@@ -211,6 +223,30 @@
   [data-status="failed"] & {
     background: var(--destructive);
   }
+}
+
+.canvas-note {
+  block-size: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  background: #fff3bf;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 2px 6px rgb(0 0 0 / 0.08);
+
+  &[data-empty="true"] {
+    color: var(--secondary);
+  }
+}
+
+.react-flow__node.selected .canvas-note {
+  box-shadow: 0 0 0 2px var(--action);
 }
 
 @keyframes canvas-step-pulse {

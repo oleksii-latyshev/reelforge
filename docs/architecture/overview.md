@@ -50,9 +50,11 @@ there is nothing to gain from running jobs in parallel.
 
 A failed step keeps its error message; restarting the job resumes from that step.
 
-SQLite (`reelforge/queue/store.py`, `jobs/reelforge.db`) has three tables: `workflows` (each
-definition once, its id a hash of its JSON), `jobs` (topic, providers, `workflow_id`, status) and
-`node_runs` (one row per node of a job's workflow, in scheduler order). A database from before
+SQLite (`reelforge/queue/store.py`, `jobs/reelforge.db`) has four tables: `workflows` (each
+definition a job ran, once, its id a hash of its JSON), `jobs` (topic, providers, `workflow_id`,
+status), `node_runs` (one row per node of a job's workflow, in scheduler order) and
+`saved_workflows` (the user's workflows by name). A job keeps its own copy, so changing or deleting a
+saved workflow leaves its jobs as they were. A database from before
 workflows is migrated when opened: its `steps` rows become node runs, and its jobs, with no
 `workflow_id`, run the template.
 
@@ -133,9 +135,15 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 | `GET /api/nodes` | The node registry: ports, params as JSON Schema, providers |
 | `GET /api/workflows/templates` | The built-in workflows: `[{ id, workflow }]` |
 | `POST /api/workflows/check` | What a run of a `workflow.json` would meet, without running it |
+| `GET /api/workflows` | The saved workflows, the last changed first: `[{ id, name, updated_at }]` |
+| `POST /api/workflows` | Save a `workflow.json` as a new workflow |
+| `GET /api/workflows/{id}` | A Saved workflow |
+| `PUT /api/workflows/{id}` | Save a new version, or another name |
+| `DELETE /api/workflows/{id}` | Delete it |
+| `POST /api/workflows/import` | Check the bytes of a file and answer with its `workflow.json` |
 
-Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelforge/app.py` (and
-`JobProviders` in `reelforge/cli.py`); this section is the contract, and the web client
+Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelforge/app.py` and
+`reelforge/workflow_routes.py` (and `JobProviders` in `reelforge/cli.py`); this section is the contract, and the web client
 (`apps/web/src/api.ts`) and its dev mock (`apps/web/dev/mock-api.ts`) follow it.
 
 | Shape | Fields |
@@ -147,6 +155,7 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
 | Node | `id`, `type`, and the Step fields after `name`; the `topic` node included |
 | Node type | `type`, `title`, `description`, `inputs` and `outputs` (port name → port type), `params` (JSON Schema), `providers` (`id`, `title`, `local`, `key`: the env variable a cloud one needs, `available`: local or its key set, `live`: a cloud one really called, not only [tested on recorded responses](providers.md#provider-status)) |
 | Workflow check | `problems` (every broken rule: `message`, `node` and, for an input with no edge, `port`; both can be `null`), `peak` (`node` and `gb` of the heaviest [measured](../engineering/benchmarks.md#peak-memory-by-step) step, or `null`), `limit_gb`, `unmeasured` (nodes with no measurement), `unused` (nodes whose output no node takes and that is not a video) |
+| Saved workflow | `id`, `name` (as in the workflow), `updated_at` (UTC, ISO 8601), `workflow` |
 
 - `POST /api/jobs` takes `{ "topic": "…", "providers": { "voice": "kokoro" } }` and answers `201`
   with the job. The topic is 1–200 characters after trimming. `providers` is optional and only
@@ -158,6 +167,13 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
 - `POST /api/workflows/check` takes a `workflow.json`, finished or not, and answers `200` with a
   Workflow check. The rules are the ones `POST /api/jobs` applies. It stores nothing. A body that
   is not a workflow at all answers `422`.
+- `POST /api/workflows` answers `201`, `PUT` `200`, both with the Saved workflow. The workflow
+  [may be unfinished](pipeline.md#format). Names are unique whatever their case, and the template's
+  name is taken: `POST` adds a number to a taken name ("Reel 2"), so it never replaces anything, and
+  `PUT` answers `409`. `DELETE` answers `204`.
+- `POST /api/workflows/import` takes the file as the raw body and stores nothing. A file over 256 KB
+  answers `413`, a bad one `422`, each with one line for people: not a workflow, made by a newer
+  Reelforge, or with a step or model this version does not have.
 - `GET /api/jobs` takes `limit`, 1–100 (default 20), and answers with Job summaries, newest first.
   A summary leaves out steps and scenes, which `GET /api/jobs/{id}` gives.
 - `GET /api/jobs/{id}/workflow` answers with the workflow as the worker builds it: the job's topic and

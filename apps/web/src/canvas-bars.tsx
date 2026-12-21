@@ -2,10 +2,10 @@ import { Panel, useReactFlow, useViewportStore } from '@xyflow/react';
 import { useEffect } from 'react';
 import './canvas-bars.css';
 import { fitViewport, freeArea, reveal } from './workflow-graph.js';
-import type { StepNode } from './workflow-step.js';
+import type { CanvasNode } from './workflow-note.js';
 
 type ZoomBarProps = {
-  nodes: StepNode[];
+  nodes: CanvasNode[];
   height: number;
   selected: string | null;
   /** Shows the whole graph again whenever it changes. */
@@ -34,7 +34,9 @@ export function ZoomBar({ nodes, height, selected, fitted }: ZoomBarProps) {
     const step = nodes.find((node) => node.id === selected);
     if (!step || canvasWidth === 0) return;
     const free = freeArea({ width: canvasWidth, height: canvasHeight });
-    void setViewport(reveal(step.position, height, getViewport(), free), { duration: 200 });
+    void setViewport(reveal(step.position, step.height ?? height, getViewport(), free), {
+      duration: 200,
+    });
   }, [selected]);
 
   return (
@@ -65,7 +67,7 @@ export function EditBar({ onAdd, onUndo, onRedo, onTidyUp }: EditBarProps) {
   return (
     <Panel position="top-left" className="canvas-bar">
       <button type="button" className="canvas-bar-main" onClick={onAdd}>
-        Add step
+        Add
       </button>
       <button type="button" aria-label="Undo" aria-disabled={!onUndo} onClick={() => onUndo?.()}>
         <Turn path="M6 3.5L3 6.5l3 3M3.5 6.5H10a3 3 0 010 6H7" />

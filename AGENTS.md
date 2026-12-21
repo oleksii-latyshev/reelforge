@@ -5,8 +5,9 @@ There is deliberately no `CLAUDE.md`; while one exists, Claude Code reads it ins
 
 ## Status
 
-Stage 0 done: the monorepo, tooling, CI and docs exist; `apps/api` serves `/api/health`, `apps/web`
-renders a title. `docs/product/roadmap.md` lists the stages. Until a part is built, its document is
+The pipeline, the job queue, the graph engine, the web app and its workflow editor (stages 0–8, 10
+and 11) work end to end; stage 9 is in progress and stages 12 and 13 are not started.
+`docs/product/roadmap.md` lists the stages. Until a part is built, its document is
 the specification: build what it says, and change the document (and `docs/decisions.md` for a
 settled choice) in the same change when the plan changes.
 

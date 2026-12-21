@@ -40,6 +40,21 @@ export function redo(edits: Edits): Edits {
   return { ...edits, workflow, past: [...edits.past, edits.workflow], future, key: null };
 }
 
+/**
+ * The same changes when the workflow under them is replaced or renamed: after Save, or when the
+ * saved one is deleted. `own` is the one they were made on.
+ */
+export function settle(edits: Edits, own: Workflow, name: string): Edits {
+  const named = (workflow: Workflow | null) => ({ ...(workflow ?? own), name });
+  return {
+    ...edits,
+    workflow: named(edits.workflow),
+    past: edits.past.map(named),
+    future: edits.future.map(named),
+    key: null,
+  };
+}
+
 /** The workflow on screen: changed or not, with the topic in every topic step. */
 export function edited(own: Workflow, { topic, workflow }: Edits): Workflow {
   const current = workflow ?? own;

@@ -24,6 +24,7 @@ import {
   STEP_WIDTH,
   stepLabel,
 } from './workflow-graph.js';
+import { type CanvasNode, noteNode, WorkflowNote } from './workflow-note.js';
 import { type StepNode, UNUSED, WorkflowStep } from './workflow-step.js';
 
 /** What the canvas can do to the graph. */
@@ -49,9 +50,9 @@ type Props = {
   edits: CanvasEdits | null;
 };
 
-const NODE_TYPES = { step: WorkflowStep };
+const NODE_TYPES = { step: WorkflowStep, note: WorkflowNote };
 const EDGE_TYPES = { arrow: WorkflowArrow };
-const OPEN = 'Press Enter to open this step, Escape to close it.';
+const OPEN = 'Press Enter to open it, Escape to close it.';
 const EDIT = `${OPEN} Arrow keys move it, Delete deletes it.`;
 const LABELS = (editable: boolean): Partial<AriaLabelConfig> => ({
   'node.a11yDescription.default': editable ? EDIT : OPEN,
@@ -100,7 +101,11 @@ function Canvas({ workflow, types, steps, unused, selected, fitted, onSelect, ed
       };
     });
   }, [workflow, types, steps, unused, selected, height, byHand]);
-  const shown = nodes.map((node) =>
+  const all = useMemo(
+    (): CanvasNode[] => [...nodes, ...workflow.notes.map((note) => noteNode(note, selected))],
+    [nodes, workflow.notes, selected],
+  );
+  const shown = all.map((node) =>
     node.id === drag?.id ? { ...node, position: drag.position } : node,
   );
 
@@ -129,13 +134,13 @@ function Canvas({ workflow, types, steps, unused, selected, fitted, onSelect, ed
     });
   }, [workflow, types, selected, pointed, byHand, edits]);
 
-  function onNodesChange(changes: NodeChangeset<StepNode>): void {
-    const all = workflow.nodes.flatMap((node) => changes.getForNode(node.id));
-    const moved = all.find((change) => change.type === 'position' && change.dragging);
+  function onNodesChange(changes: NodeChangeset<CanvasNode>): void {
+    const made = all.flatMap((node) => changes.getForNode(node.id));
+    const moved = made.find((change) => change.type === 'position' && change.dragging);
     if (moved?.type === 'position' && moved.position) {
       setDrag({ id: moved.id, position: moved.position });
     }
-    const marks = all.filter((change) => change.type === 'select');
+    const marks = made.filter((change) => change.type === 'select');
     const chosen = marks.find((change) => change.selected);
     if (chosen) onSelect(chosen.id);
     else if (marks.some((change) => change.id === selected)) onSelect(null);
@@ -179,7 +184,7 @@ function Canvas({ workflow, types, steps, unused, selected, fitted, onSelect, ed
       panOnScroll
     >
       <Background gap={20} size={1.5} color="var(--canvas-dot)" />
-      <ZoomBar nodes={nodes} height={height} selected={selected} fitted={fitted} />
+      <ZoomBar nodes={all} height={height} selected={selected} fitted={fitted} />
       {edits && <EditBar {...edits} onAdd={() => edits.onAdd(null)} />}
     </ReactFlow>
   );

@@ -7,8 +7,8 @@ subtitles — generated locally on a 16 GB Apple Silicon Mac, for $0.
 **[Try the demo](https://oleksii-latyshev.github.io/reelforge/demo/)** — it replays recorded runs in the
 browser.
 
-> **Status:** the pipeline, the job queue and the web app work end to end; portfolio packaging is in
-> progress ([roadmap](docs/product/roadmap.md)).
+> **Status:** the pipeline, the job queue, the web app and its workflow editor work end to end;
+> portfolio packaging is in progress ([roadmap](docs/product/roadmap.md)).
 
 ## Gallery
 
@@ -51,6 +51,8 @@ topic ─► script (LLM) ─► keyframes (Flux) ─► depth maps ─► motio
   so a full run fits in 16 GB of unified memory.
 - **Resumable jobs.** A FastAPI server queues jobs; a worker runs them step by step, streams
   progress over SSE and resumes a failed job from the failed step.
+- **Your own workflow.** The web app shows the steps as a graph: add and connect steps, choose a
+  model for each, set the style, leave notes, then save the workflow or pass it on as a JSON file.
 - **Cloud-ready.** Every step sits behind a provider interface. ElevenLabs runs live on its free
   tier; fal (Kling, Veo, Flux) and Replicate adapters are tested on recorded API responses.
 

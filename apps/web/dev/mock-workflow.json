@@ -497,7 +497,8 @@
             "to": "assemble.words",
             "max_rounds": null
           }
-        ]
+        ],
+        "notes": []
       }
     }
   ]
