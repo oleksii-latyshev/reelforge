@@ -6,7 +6,7 @@ import type { Workflow } from '../src/api.js';
 
 type SavedWorkflow = { id: string; name: string; updated_at: string; workflow: Workflow };
 
-import { readBody, send } from './mock-http.js';
+import { readBody, send, sendError } from './mock-http.js';
 import { check, defaultWorkflow, nodeTypes } from './mock-workflow.js';
 
 export function savedWorkflows(): (
@@ -76,12 +76,12 @@ function importFile(text: string, res: ServerResponse): void {
     const workflow = JSON.parse(text) as Workflow;
     const strange = workflow.nodes.find(({ type }) => !nodeTypes.some((one) => one.type === type));
     if (strange) {
-      const detail = `This Reelforge has no step '${strange.type}', used in the workflow as '${strange.id}'. Update Reelforge, or replace the step where the workflow was made.`;
-      send(res, 422, { detail });
+      const message = `This Reelforge has no step '${strange.type}', used in the workflow as '${strange.id}'. Update Reelforge, or replace the step where the workflow was made.`;
+      sendError(res, 422, 'workflow_file_not_valid', message);
     } else send(res, 200, { ...workflow, notes: workflow.notes ?? [] });
   } catch {
-    const detail =
+    const message =
       'This file is not JSON, so it is not a workflow. Choose a file exported by Reelforge.';
-    send(res, 422, { detail });
+    sendError(res, 422, 'workflow_file_not_valid', message);
   }
 }

@@ -14,12 +14,11 @@ import pytest
 from reelforge.cli import JobProviders
 from reelforge.core import connect
 from reelforge.modules.jobs import SqliteJobStore, steps_of
+from reelforge.modules.workflows import Providers, parse
 from reelforge.providers.image import ImageRequest
 from reelforge.providers.llm import LLMError
 from reelforge.worker import UNEXPECTED, run_next
-from reelforge.workflow.engine import Providers
-from reelforge.workflow.model import parse
-from tests.test_pipeline import SCENES, Models, fakes
+from tests.modules.workflows.fakes import SCENES, Models, fakes
 
 TOPIC = "Why octopuses have three hearts"
 # The steps a job of the `explainer-reel` template shows, and those that count scenes.

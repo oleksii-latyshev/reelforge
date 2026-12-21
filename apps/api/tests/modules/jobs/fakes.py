@@ -12,7 +12,7 @@ from reelforge.modules.jobs.domain import (
     StoredJob,
 )
 from reelforge.modules.jobs.ports import NodeUpdate
-from reelforge.workflow.model import Workflow, canonical, order, template
+from reelforge.modules.workflows import Workflow, canonical, order, template
 
 CREATED_AT = "2026-01-01T00:00:00.000Z"
 

@@ -1,10 +1,3 @@
-"""`POST /api/workflows/check`, and the answers the canvas's own instant check is held to.
-
-`fixtures/workflow-checks.json` holds graphs with the API's answers. `workflow-checks.test.ts` in
-apps/web reads the same file, so the two sets of rules cannot drift apart. When a rule changes,
-write the file again: `uv run python apps/api/tests/test_workflow_check.py`.
-"""
-
 import json
 from dataclasses import asdict
 from itertools import product
@@ -15,12 +8,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reelforge.app import create_app
-from reelforge.workflow import check as checks
-from reelforge.workflow.check import MEASURED_GB, check_workflow
-from reelforge.workflow.model import Draft, find_problems, template
-from reelforge.workflow.nodes import NODE_TYPES, PROVIDERS
+from reelforge.modules.workflows import NODE_TYPES, Draft, check_workflow, template
+from reelforge.modules.workflows.domain import check as checks
+from reelforge.modules.workflows.domain.check import MEASURED_GB
+from reelforge.modules.workflows.domain.providers import PROVIDERS
+from reelforge.modules.workflows.domain.workflow import find_problems
 
-SHARED = Path(__file__).parent / "fixtures" / "workflow-checks.json"
+SHARED = Path(__file__).parents[2] / "fixtures" / "workflow-checks.json"
 Graph = dict[str, Any]
 
 
@@ -29,7 +23,6 @@ def default() -> Graph:
 
 
 def without(graph: Graph, *gone: str) -> Graph:
-    """The graph after these nodes are deleted, with their edges."""
 
     def stays(edge: dict[str, Any]) -> bool:
         return not {edge["from"].split(".")[0], edge["to"].split(".")[0]} & set(gone)
@@ -39,13 +32,11 @@ def without(graph: Graph, *gone: str) -> Graph:
 
 
 def joined(graph: Graph, source: str, target: str) -> Graph:
-    """The graph with an edge more; the input lets go of the one it had."""
     others = [edge for edge in graph["edges"] if edge["to"] != target]
     return {**graph, "edges": [*others, {"from": source, "to": target, "max_rounds": None}]}
 
 
 def with_seconds() -> Graph:
-    """The default workflow with a second voice, which nothing uses, and second keyframes."""
     graph = default()
     for node_id in ("voice", "keyframes"):
         node = next(node for node in graph["nodes"] if node["id"] == node_id)
@@ -55,7 +46,6 @@ def with_seconds() -> Graph:
 
 
 def arrows(graph: Graph) -> list[list[str]]:
-    """Every pair of steps a new edge can join without breaking a rule."""
     before = len(find_problems(Draft.model_validate(graph)))
     present = {(edge["from"], edge["to"]) for edge in graph["edges"]}
     allowed = set()
@@ -65,7 +55,6 @@ def arrows(graph: Graph) -> list[list[str]]:
         for output, port in product(outputs, inputs):
             edge = (f"{source['id']}.{output}", f"{target['id']}.{port}")
             problems = find_problems(Draft.model_validate(joined(graph, *edge)))
-            # Joining a free input takes a problem away; a wrong edge leaves or adds one.
             free = edge[1] not in {taken for _, taken in present}
             if edge not in present and len(problems) == before - free:
                 allowed.add((source["id"], target["id"]))

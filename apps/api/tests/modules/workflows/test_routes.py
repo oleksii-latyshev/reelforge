@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reelforge.app import create_app
-from reelforge.workflow.nodes import PROVIDERS
+from reelforge.modules.workflows.domain.providers import PROVIDERS
 
 STEPS = ("script", "keyframes", "depth", "voice", "subtitles", "motion", "assemble")
 
@@ -61,7 +61,7 @@ def test_nodes_lists_every_node_type_with_its_ports_and_params(client: TestClien
 
 
 def test_turborepo_passes_every_cloud_key_to_the_api_and_the_worker() -> None:
-    turbo = json.loads((Path(__file__).parents[3] / "turbo.json").read_text())
+    turbo = json.loads((Path(__file__).parents[5] / "turbo.json").read_text())
     keys = {provider.key for provider in PROVIDERS.values() if provider.key}
 
     for task in ("dev", "worker"):

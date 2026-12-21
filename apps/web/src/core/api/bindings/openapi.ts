@@ -40,8 +40,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Templates */
-        get: operations["templates_api_workflows_templates_get"];
+        /** List Templates */
+        get: operations["list_templates_api_workflows_templates_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -268,10 +268,7 @@ export interface components {
             /** Message */
             message: string;
         };
-        /**
-         * Draft
-         * @description A workflow as it is drawn: its shape is right, but it may not be ready to run.
-         */
+        /** Draft */
         Draft: {
             /**
              * Version
@@ -293,10 +290,7 @@ export interface components {
              */
             notes: components["schemas"]["Note"][];
         };
-        /**
-         * Edge
-         * @description From an output port to an input port, each written `node.port`.
-         */
+        /** Edge */
         Edge: {
             /** From */
             from: string;
@@ -306,7 +300,7 @@ export interface components {
             max_rounds?: number | null;
         };
         /** @enum {string} */
-        ErrorCode: "saved_workflow_not_found" | "workflow_name_taken" | "workflow_not_keepable" | "request_not_valid" | "job_not_found" | "job_workflow_not_valid" | "job_workflow_unavailable" | "elevenlabs_key_missing" | "job_not_retryable" | "job_not_awaiting_review" | "job_still_running" | "job_has_no_script" | "job_script_unavailable" | "scene_not_found" | "job_file_not_found";
+        ErrorCode: "saved_workflow_not_found" | "workflow_name_taken" | "workflow_not_keepable" | "request_not_valid" | "job_not_found" | "job_workflow_not_valid" | "job_workflow_unavailable" | "elevenlabs_key_missing" | "job_not_retryable" | "job_not_awaiting_review" | "job_still_running" | "job_has_no_script" | "job_script_unavailable" | "scene_not_found" | "job_file_not_found" | "workflow_file_too_large" | "workflow_file_not_valid";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -425,10 +419,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
-        /**
-         * Note
-         * @description Text on the canvas. A run, its cache and the checks never read it.
-         */
+        /** Note */
         Note: {
             /** Id */
             id: string;
@@ -465,10 +456,7 @@ export interface components {
              */
             y: number;
         };
-        /**
-         * Problem
-         * @description Why a workflow cannot run; `node` and `port` name the place when there is one.
-         */
+        /** Problem */
         Problem: {
             /** Message */
             message: string;
@@ -570,10 +558,7 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
-        /**
-         * Workflow
-         * @description A workflow that can run: every rule of `find_problems` holds.
-         */
+        /** Workflow */
         Workflow: {
             /**
              * Version
@@ -683,7 +668,7 @@ export interface operations {
             };
         };
     };
-    templates_api_workflows_templates_get: {
+    list_templates_api_workflows_templates_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -752,6 +737,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

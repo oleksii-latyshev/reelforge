@@ -10,7 +10,7 @@ from reelforge.modules.jobs.domain import (
     state_of,
     steps_of,
 )
-from reelforge.workflow.model import loops, template
+from reelforge.modules.workflows import loops, template
 
 
 def a_node(node_id: str, node_type: str) -> NodeRun:

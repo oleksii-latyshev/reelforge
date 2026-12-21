@@ -17,8 +17,8 @@ from reelforge.modules.jobs.errors import (
     SceneNotFoundError,
 )
 from reelforge.modules.jobs.service import JobService
+from reelforge.modules.workflows import template
 from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
-from reelforge.workflow.model import template
 from tests.modules.jobs.builders import STEPS, TOPIC, a_scene
 from tests.modules.jobs.fakes import FakeFolders, InMemoryJobStore
 

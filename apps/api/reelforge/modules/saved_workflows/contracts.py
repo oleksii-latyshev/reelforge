@@ -3,7 +3,7 @@ from typing import Self
 from pydantic import BaseModel
 
 from reelforge.modules.saved_workflows.domain import SavedSummary, SavedWorkflow
-from reelforge.workflow.model import Draft
+from reelforge.modules.workflows import Draft
 
 
 class SavedWorkflowSummaryBody(BaseModel):

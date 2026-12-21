@@ -10,8 +10,7 @@ from reelforge.modules.saved_workflows import (
     SqliteSavedWorkflowStore,
     saved_workflow_routes,
 )
-from reelforge.workflow.model import template
-from reelforge.workflow_routes import workflow_routes
+from reelforge.modules.workflows import template, workflow_routes
 
 
 def create_app(jobs: Path) -> FastAPI:

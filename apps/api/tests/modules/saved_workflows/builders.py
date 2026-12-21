@@ -1,6 +1,6 @@
 from typing import Any
 
-from reelforge.workflow.model import Draft, template
+from reelforge.modules.workflows import Draft, template
 
 A_NOTE = {"id": "note-1", "text": "Slow step", "position": {"x": 0, "y": 320}}
 

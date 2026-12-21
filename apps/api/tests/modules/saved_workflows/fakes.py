@@ -3,7 +3,7 @@ from itertools import count
 from reelforge.modules.saved_workflows.domain import SavedSummary, SavedWorkflow, is_same_name
 from reelforge.modules.saved_workflows.errors import WorkflowNameTakenError
 from reelforge.modules.saved_workflows.ports import NameFromTaken
-from reelforge.workflow.model import Draft
+from reelforge.modules.workflows import Draft
 
 FAKE_UPDATED_AT = "2026-01-01T00:00:00.000Z"
 

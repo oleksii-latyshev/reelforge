@@ -9,11 +9,19 @@ from reelforge.cli import STEP_ERRORS, JobProviders, job_workflow_for
 from reelforge.core import connect
 from reelforge.modules.jobs import JobStore, SqliteJobStore, steps_of
 from reelforge.modules.steps import StepMetrics, read_metrics, read_script, script_path
+from reelforge.modules.workflows import (
+    NODE_TYPES,
+    AwaitingReviewError,
+    Progress,
+    Workflow,
+    WorkflowError,
+    first_folder,
+    order,
+    parse,
+    plan,
+    run_workflow,
+)
 from reelforge.notify import notify_job
-from reelforge.workflow.engine import first_folder, plan, run_workflow
-from reelforge.workflow.model import Workflow, WorkflowError, order, parse
-from reelforge.workflow.nodes import NODE_TYPES
-from reelforge.workflow.review import AwaitingReview
 
 MB = 1024**2
 POLL_SECONDS = 1.0
@@ -36,16 +44,9 @@ class JobRun:
         self._store.add_nodes(self._job_id, self._workflow)
         self.sync_nodes()
         try:
-            run_workflow(
-                self._workflow,
-                self._job_dir,
-                providers,
-                log.info,
-                self.on_node,
-                self.on_scenes,
-                self.on_round,
-            )
-        except AwaitingReview as waiting:
+            progress = Progress(log.info, self.on_node, self.on_scenes, self.on_round)
+            run_workflow(self._workflow, self._job_dir, providers, progress)
+        except AwaitingReviewError as waiting:
             self._store.wait_for_review(self._job_id, waiting.node_id)
             log.info(
                 "Job %s waits for the script to be approved at %s", self._job_id, waiting.node_id

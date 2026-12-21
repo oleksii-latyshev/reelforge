@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reelforge.modules.jobs import SqliteJobStore
+from reelforge.modules.workflows import template
 from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
-from reelforge.workflow.model import template
 from tests.modules.jobs.builders import (
     STEPS,
     TOPIC,

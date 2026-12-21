@@ -22,6 +22,8 @@ type ErrorCode = Literal[
     "job_script_unavailable",
     "scene_not_found",
     "job_file_not_found",
+    "workflow_file_too_large",
+    "workflow_file_not_valid",
 ]
 
 

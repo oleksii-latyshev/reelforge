@@ -2,7 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from reelforge.modules.steps import keyframe_path, read_script, run_keyframes, write_script
+from reelforge.modules.steps import (
+    KeyframesRequest,
+    keyframe_path,
+    read_script,
+    run_keyframes,
+    write_script,
+)
 from reelforge.modules.steps.domain.rendering import KEYFRAME_HEIGHT, KEYFRAME_WIDTH
 from reelforge.providers.image import ImageError
 from tests.modules.steps.builders import write_job
@@ -10,7 +16,7 @@ from tests.modules.steps.fakes import FakeImages
 
 
 def draw_keyframes(root: Path, images: FakeImages) -> list[Path]:
-    return run_keyframes(root / "script", root / "keyframes", images)
+    return run_keyframes(KeyframesRequest(root / "script", root / "keyframes", images))
 
 
 def test_every_scene_gets_a_keyframe(tmp_path: Path) -> None:
@@ -86,8 +92,8 @@ def test_two_keyframe_folders_from_one_script_do_not_collide(tmp_path: Path) -> 
     write_job(tmp_path)
     script = tmp_path / "script"
 
-    first = run_keyframes(script, tmp_path / "keyframes-a", FakeImages())
-    second = run_keyframes(script, tmp_path / "keyframes-b", FakeImages())
+    first = run_keyframes(KeyframesRequest(script, tmp_path / "keyframes-a", FakeImages()))
+    second = run_keyframes(KeyframesRequest(script, tmp_path / "keyframes-b", FakeImages()))
 
     assert [p.parent.name for p in first] == ["keyframes-a"] * 6
     assert [p.parent.name for p in second] == ["keyframes-b"] * 6
@@ -97,9 +103,10 @@ def test_two_keyframe_folders_from_one_script_do_not_collide(tmp_path: Path) -> 
 def test_a_style_replaces_the_one_of_the_script(tmp_path: Path) -> None:
     write_job(tmp_path)
 
-    paths = run_keyframes(
+    request = KeyframesRequest(
         tmp_path / "script", tmp_path / "keyframes", FakeImages(), style="ink {drawing}."
     )
+    paths = run_keyframes(request)
 
     assert paths[0].read_bytes() == (
         b"png:a small orange cartoon octopus. scene 1. ink {drawing}, vertical composition."

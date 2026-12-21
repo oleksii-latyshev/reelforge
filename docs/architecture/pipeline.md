@@ -165,8 +165,9 @@ setting it ran with.
 
 ## Workflows
 
-Code: `apps/api/reelforge/workflow/` (`model.py`, `nodes.py`, `engine.py`). The built-in
-templates are in `workflow/templates/`: `explainer-reel.json`, the default, and
+Code: `apps/api/reelforge/modules/workflows/` (`domain/`: the graph and the node types;
+`service/`: the engine, cache and loops). The built-in templates are in
+`modules/workflows/infra/templates/`: `explainer-reel.json`, the default, and
 `explainer-with-critic.json`, which adds a critic that sends the script back up to 3 times
 ([loops](#loops)) and a [review](#review) before the steps that read the script.
 
@@ -197,7 +198,7 @@ templates are in `workflow/templates/`: `explainer-reel.json`, the default, and
   read them. A file without `notes` is valid.
 - A validation error is one line naming the node, port or edge and what to change.
 
-A workflow that is saved or imported (`workflow/share.py`) may be unfinished: an input with no edge
+A workflow that is saved or imported (`modules/workflows/service/share.py`) may be unfinished: an input with no edge
 or a cloud provider without its key is accepted and shown on the canvas. A step, provider or param
 this version does not know is refused, as is a file over 256 KB, 100 steps, 500 edges or 100 notes,
 or with a higher `version`. Because a param nobody knows is refused, a file has no place for a key
@@ -210,8 +211,10 @@ port's value is the folder of the node that writes it: `Images`, `Depth`, `Audio
 
 ### Nodes
 
-The registry (`nodes.py`, served by `GET /api/nodes`) declares for each node type its ports, its
-params as a Pydantic model, and the model it loads. The provider is a param, local by default;
+The registry (`domain/node_types.py`, served by `GET /api/nodes`) declares for each node type its
+ports, its params as a Pydantic model, and the model it loads; it imports no provider and no step.
+The binding of a node type to its step (`service/runners.py`) and of a provider id to its adapter
+(`infra/providers.py`) is wiring outside the domain. The provider is a param, local by default;
 the choices are in [providers](providers.md#interfaces-and-implementations).
 
 | Type | Inputs | Output | Params |
@@ -251,7 +254,7 @@ load.
 ### Loops
 
 An edge `critic.notes → script.notes` with `max_rounds` makes the script and its critic a loop
-(`workflow/engine.py` › `run_loop`, `workflow/loop.py`). The engine runs the script, then the
+(`service/loops.py` › `run_loop`, `infra/rounds.py`). The engine runs the script, then the
 critic, round after round, and stops at the first round that passes or after `max_rounds`,
 whichever comes first. From round 2 the script step gets its previous script and the critic's score
 and notes in the prompt; Reelforge's rules, the user's instructions and the schema hold every round.
@@ -276,9 +279,9 @@ a scene edits the kept script and leaves the loop finished, so the critic does n
 
 ### Review
 
-A `review` node stops the run until the user approves the script it gets (`workflow/review.py`).
+A `review` node stops the run until the user approves the script it gets (`service/review.py`, `infra/approvals.py`).
 It loads no model. When the run reaches it without an approval for that script, the engine releases
-the loaded model and raises `AwaitingReview`; the worker marks the job and the step `waiting` and
+the loaded model and raises `AwaitingReviewError`; the worker marks the job and the step `waiting` and
 [notifies](overview.md#notifications). The waiting job holds no model and the queue goes on.
 
 Approving (`POST /api/jobs/{id}/review`, the editor's Approve script, the MCP tool `approve_script`)
@@ -323,7 +326,7 @@ GB means 1024³ bytes everywhere in Reelforge: in the limit, the app and the doc
 `peak_memory_mb` of 10914 is therefore 10.7 GB, under the limit of 11264.
 
 `POST /api/workflows/check` gives the peak of a workflow before it runs: its heaviest step, from
-the highest measured peak of each model, rounded up (`apps/api/reelforge/workflow/check.py`). A step whose
+the highest measured peak of each model, rounded up (`apps/api/reelforge/modules/workflows/domain/check.py`). A step whose
 model was not measured is named instead of guessed. When a model is added or its settings change,
 measure it, then update the table there and in the benchmarks.
 
@@ -375,7 +378,7 @@ leaves at most a stale `.tmp` file, which the next run overwrites.
 
 ## Resume
 
-`apps/api/reelforge/workflow/engine.py` ([cache](#cache)) and `workflow/run.py`; the CLI and
+`apps/api/reelforge/modules/workflows/service/engine.py` ([cache](#cache)) and `service/resume.py`; the CLI and
 the worker call the same functions.
 
 - A node is finished when it is a cache hit. The runner skips a finished node without loading its

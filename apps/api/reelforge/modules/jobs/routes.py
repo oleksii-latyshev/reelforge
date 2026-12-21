@@ -32,7 +32,7 @@ from reelforge.modules.jobs.errors import (
     SceneNotFoundError,
 )
 from reelforge.modules.jobs.service import JobService
-from reelforge.workflow.model import Workflow
+from reelforge.modules.workflows import Workflow
 
 MAX_LIST = 100
 DEFAULT_LIST = 20

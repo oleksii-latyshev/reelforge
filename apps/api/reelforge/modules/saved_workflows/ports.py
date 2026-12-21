@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import Protocol
 
 from reelforge.modules.saved_workflows.domain import SavedSummary, SavedWorkflow
-from reelforge.workflow.model import Draft
+from reelforge.modules.workflows import Draft
 
 type NameFromTaken = Callable[[frozenset[str]], str]
 

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from reelforge.modules.jobs import SqliteJobStore, domain
 from reelforge.modules.steps import Scene, Script, keyframe_path, write_script
-from reelforge.workflow.model import template
+from reelforge.modules.workflows import template
 
 TOPIC = "Why octopuses have three hearts"
 STEPS = ("script", "keyframes", "depth", "voice", "subtitles", "motion", "assemble")

@@ -1,7 +1,7 @@
 import json
 
 from reelforge.modules.jobs import SqliteJobStore, steps_of
-from reelforge.workflow.model import order, template
+from reelforge.modules.workflows import order, template
 from tests.modules.jobs.builders import STEPS, TOPIC
 
 
