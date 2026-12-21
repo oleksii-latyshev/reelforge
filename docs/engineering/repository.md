@@ -102,10 +102,28 @@ gh workflow run landing.yml
 
 ## Local setup
 
-Requirements: macOS on Apple Silicon, [Bun](https://bun.sh) 1.4, [uv](https://docs.astral.sh/uv/),
-[ffmpeg](https://ffmpeg.org), [Ollama](https://ollama.com).
+Requirements: macOS on Apple Silicon with 16 GB and [mise](https://mise.jdx.dev)
+(`brew install mise`). `mise.toml` pins the tools: Bun, uv, ffmpeg (from conda-forge) and Ollama.
 
 ```bash
+mise run start
+```
+
+| Task | What it does |
+| --- | --- |
+| `mise run install` | `bun install` and `uv sync --all-packages --extra local` |
+| `mise run ollama` | starts Ollama in the background unless it is running (log in `jobs/ollama.log`), pulls the script model (`DEFAULT_MODEL` in `providers/local/ollama.py`) unless it is there |
+| `mise run start` | both of the above, then `bun run start` |
+
+Each task installs a missing tool first, and a repeated run only checks what is there. mise asks
+once to trust the repository's `mise.toml`. An Ollama started this way keeps running after Reelforge
+stops; stop it with `pkill -f "ollama serve"`.
+
+Without mise, install [Bun](https://bun.sh) 1.4, [uv](https://docs.astral.sh/uv/),
+[ffmpeg](https://ffmpeg.org) and [Ollama](https://ollama.com), start Ollama, then:
+
+```bash
+ollama pull qwen3:8b
 bun install
 uv sync --all-packages --extra local
 bun run start
@@ -116,9 +134,22 @@ without running jobs. A plain `uv sync` removes the `local` extra; run it with `
 the Mac. `bun install` also installs the Lefthook pre-commit hook. `bun run verify` runs every
 check CI runs.
 
+To make a video from the command line, with Ollama running:
+
+```bash
+uv run --all-packages reelforge run "Why octopuses have three hearts"
+```
+
+It prints each step as it starts and finishes and writes `jobs/<date-time>/assemble/final.mp4`.
+Other agents, such as Claude Code or Claude Desktop, can make videos through the MCP server
+`reelforge-mcp` ([setup](../architecture/overview.md#mcp-server)).
+
 ### ComfyUI for video scenes (optional)
 
 Only `--video` needs it ([pipeline](../architecture/pipeline.md#depth-and-motion)).
+It is an experiment: scenes set to `"motion": "video"` in `script.json` get generated motion from
+LTX-Video, at about 3.3 min per clip on an M1 Pro 16 GB against seconds for parallax, and details
+can melt in the first half second ([benchmarks](benchmarks.md#ltx-video)).
 ComfyUI lives outside the repository, by default in `~/ComfyUI` (`REELFORGE_COMFYUI` points
 elsewhere), with its own environment in `.venv`; Reelforge starts it on port 8189 and stops it.
 The server's output goes to `reelforge.log` in that folder.

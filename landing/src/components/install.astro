@@ -1,16 +1,21 @@
 <section class="band install" id="install">
   <div>
     <h2>Run it on your Mac.</h2>
-    <p class="sub">You need Apple silicon, 16 GB of memory and four free tools: <a href="https://bun.sh">Bun</a>, <a href="https://docs.astral.sh/uv/">uv</a>, <a href="https://ffmpeg.org">ffmpeg</a> and <a href="https://ollama.com">Ollama</a>, which has to be running.</p>
+    <p class="sub">You need Apple silicon, 16 GB of memory and <a href="https://mise.jdx.dev">mise</a> (<code>brew install mise</code>). One command installs Bun, uv, ffmpeg, Ollama and the models, then starts Reelforge.</p>
     <p class="sub">The first video takes longer, because the models are downloaded then.</p>
   </div>
   <div class="terminal">
-    <pre id="commands" tabindex="0" role="region" aria-label="Install commands"><code>git clone https://github.com/oleksii-latyshev/reelforge.git
+    <pre id="commands" tabindex="0" role="region" aria-label="Install command"><code>git clone https://github.com/oleksii-latyshev/reelforge.git && cd reelforge && mise run start</code></pre>
+    <button type="button" class="pill quiet" id="copy">Copy command</button>
+    <details class="steps">
+      <summary>Step by step, without mise</summary>
+      <p>Install <a href="https://bun.sh">Bun</a>, <a href="https://docs.astral.sh/uv/">uv</a>, <a href="https://ffmpeg.org">ffmpeg</a> and <a href="https://ollama.com">Ollama</a>, start Ollama, then:</p>
+      <pre tabindex="0" role="region" aria-label="Install steps"><code>git clone https://github.com/oleksii-latyshev/reelforge.git
 cd reelforge
 ollama pull qwen3:8b
 bun install
 uv sync --all-packages --extra local
 bun run start</code></pre>
-    <button type="button" class="pill quiet" id="copy">Copy commands</button>
+    </details>
   </div>
 </section>
