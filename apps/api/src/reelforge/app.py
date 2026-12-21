@@ -513,7 +513,7 @@ def create_app(jobs: Path) -> FastAPI:
                 if current != last:
                     last = current
                     yield ServerSentEvent(data=current, event="job")
-                    if current.status in ("done", "failed"):
+                    if current.status in ("done", "failed", "waiting"):
                         return
                 await asyncio.sleep(POLL_SECONDS)
 

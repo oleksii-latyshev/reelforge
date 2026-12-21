@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { readAddress, type Tab, writeAddress } from './address.js';
 import {
+  approveScript,
   createJob,
   followJob,
   getJob,
@@ -95,9 +96,10 @@ export function App() {
     }
   }
 
-  async function retry(job: Job): Promise<void> {
+  /** Retries a failed job or approves a waiting one's script; the job goes on either way. */
+  async function resume(job: Job, call: (id: string) => Promise<Job>): Promise<void> {
     try {
-      setView({ kind: 'job', job: await retryJob(job.id), notice: null });
+      setView({ kind: 'job', job: await call(job.id), notice: null });
     } catch (error) {
       setView({ kind: 'job', job, notice: messageOf(error) });
     }
@@ -142,7 +144,8 @@ export function App() {
           error={workflowError}
           notice={view.kind === 'job' ? view.notice : view.error}
           onRun={() => start(topic.trim())}
-          onRetry={() => job && void retry(job)}
+          onRetry={() => job && void resume(job, retryJob)}
+          onApprove={() => job && void resume(job, approveScript)}
           onNewVideo={startOver}
         />
       )}
@@ -164,7 +167,8 @@ export function App() {
         <JobView
           job={view.job}
           notice={view.notice}
-          onRetry={() => void retry(view.job)}
+          onRetry={() => void resume(view.job, retryJob)}
+          onApprove={() => void resume(view.job, approveScript)}
           onRegenerate={(number, prompt) => regenerate(view.job, number, prompt)}
           onNewVideo={startOver}
         />

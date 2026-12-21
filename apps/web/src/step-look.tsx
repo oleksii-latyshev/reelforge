@@ -11,6 +11,7 @@ const LOOKS: Record<string, { tone: string; icon: string }> = {
     tone: 'story',
     icon: 'M8 2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2 4.4 13.1l.7-4L2.2 6.3l4-.6z',
   },
+  review: { tone: 'story', icon: 'M2.5 8.5l3.5 3.5 7.5-8' },
   keyframes: { tone: 'picture', icon: 'M2.5 3.5h11v9h-11zM2.5 10.5l3-3 2.5 2.5 2-2 3.5 3.5' },
   depth: {
     tone: 'picture',

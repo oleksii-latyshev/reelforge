@@ -1,4 +1,4 @@
-// The critics of the mock API and their loops. Every critic scores 6, then 9, then 10, so with the
+// The critics of the mock API, their loops and the review step. Every critic scores 6, then 9, then 10, so with the
 // default pass score of 8 a loop passes in round 2, and a stricter one reaches its limit.
 
 import type { Job, Step, Workflow } from '../src/api.js';
@@ -77,4 +77,13 @@ export function critiqueFile(job: Job, workflow: Workflow | undefined, file: str
     passed: score >= pass,
   };
   return answer;
+}
+
+/** What a retry and an approval resume from. */
+export const RESUMES = { retry: 'failed', review: 'waiting' } as const;
+
+/** A starting step runs, but a review stops the job until its script is approved. */
+export function startStatus(workflow: Workflow | undefined, id: string): 'running' | 'waiting' {
+  const review = workflow?.nodes.some((node) => node.id === id && node.type === 'review');
+  return review ? 'waiting' : 'running';
 }

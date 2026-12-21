@@ -10,8 +10,8 @@ export const STEP_NAMES = [
   'assemble',
 ] as const;
 
-export type StepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
-export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
+export type StepStatus = 'pending' | 'running' | 'waiting' | 'done' | 'failed' | 'skipped';
+export type JobStatus = 'queued' | 'running' | 'waiting' | 'done' | 'failed';
 
 export type Step = {
   /** The node's id in the job's workflow; one of STEP_NAMES in the default one. */
@@ -136,8 +136,9 @@ export class ApiError extends Error {
   override name = 'ApiError';
 }
 
+/** Whether the worker is done with the job for now: finished, or waiting for a review. */
 export function isFinal(status: JobStatus): boolean {
-  return status === 'done' || status === 'failed';
+  return status === 'done' || status === 'failed' || status === 'waiting';
 }
 
 /** Starts a job with the given workflow or, with null, the API's default one. */
@@ -190,6 +191,11 @@ export function readWorkflowFile(file: Blob): Promise<Workflow> {
 
 export function getNodeTypes(): Promise<NodeType[]> {
   return request('/api/nodes');
+}
+
+/** Approves the script of a job that waits at a Review step, so the job goes on. */
+export function approveScript(id: string): Promise<Job> {
+  return request(`/api/jobs/${encodeURIComponent(id)}/review`, { method: 'POST' });
 }
 
 export function retryJob(id: string): Promise<Job> {

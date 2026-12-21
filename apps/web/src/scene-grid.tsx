@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import './scene-grid.css';
-import { isFinal, type Job, keyframeUrl, type Scene } from './api.js';
+import { type Job, keyframeUrl, type Scene } from './api.js';
 
 const EDITOR_ID = 'scene-editor';
 
@@ -12,7 +12,7 @@ type Props = {
 
 export function SceneGrid({ job, onRegenerate }: Props) {
   const [editing, setEditing] = useState<number | null>(null);
-  const canRegenerate = isFinal(job.status);
+  const canRegenerate = job.status === 'done' || job.status === 'failed';
 
   // A regenerated job is queued again, which ends editing.
   useEffect(() => {

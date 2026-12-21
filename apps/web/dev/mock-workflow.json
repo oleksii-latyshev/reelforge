@@ -166,6 +166,26 @@
       }
     },
     {
+      "type": "review",
+      "title": "Review",
+      "description": "Pauses the run until you approve the script, then passes it on.",
+      "inputs": {
+        "script": "Script"
+      },
+      "outputs": {
+        "script": "Script"
+      },
+      "loop_inputs": {},
+      "params": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "ReviewParams",
+        "type": "object"
+      },
+      "providers": [],
+      "answer": null
+    },
+    {
       "type": "keyframes",
       "title": "Keyframes",
       "description": "Draws one 576×1024 keyframe per scene.",
