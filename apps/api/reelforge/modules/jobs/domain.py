@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from reelforge.workflow.model import Workflow, loops, reaches
+from reelforge.modules.workflows import Workflow, loops, reaches
 
 JobStatus = Literal["queued", "running", "waiting", "done", "failed"]
 StepStatus = Literal["pending", "running", "waiting", "done", "failed", "skipped"]

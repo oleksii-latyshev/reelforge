@@ -6,7 +6,7 @@ from reelforge.core import Connect
 from reelforge.modules.saved_workflows.domain import SavedSummary, SavedWorkflow
 from reelforge.modules.saved_workflows.errors import WorkflowNameTakenError
 from reelforge.modules.saved_workflows.ports import NameFromTaken
-from reelforge.workflow.model import Draft, canonical
+from reelforge.modules.workflows import Draft, canonical
 
 SAVED_ID_LENGTH = 12
 

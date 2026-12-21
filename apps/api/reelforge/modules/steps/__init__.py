@@ -3,6 +3,15 @@ from reelforge.modules.steps.domain.layout import keyframe_path
 from reelforge.modules.steps.domain.models import GB, PEAK_LIMIT, NoModel, Step, StepMetrics
 from reelforge.modules.steps.domain.progress import OnScene, no_progress
 from reelforge.modules.steps.domain.rendering import PROMPT, camera_move
+from reelforge.modules.steps.domain.requests import (
+    AgentRequest,
+    AssembleRequest,
+    DepthRequest,
+    KeyframesRequest,
+    MotionRequest,
+    ScriptRequest,
+    SubtitlesRequest,
+)
 from reelforge.modules.steps.domain.script import Feedback, Scene, Script, script_path
 from reelforge.modules.steps.errors import (
     AgentError,
@@ -30,19 +39,26 @@ __all__ = [
     "PEAK_LIMIT",
     "PROMPT",
     "AgentError",
+    "AgentRequest",
     "AssembleError",
+    "AssembleRequest",
     "Critique",
+    "DepthRequest",
     "Feedback",
+    "KeyframesRequest",
     "Loaded",
+    "MotionRequest",
     "NoModel",
     "OnScene",
     "Role",
     "Scene",
     "Script",
     "ScriptError",
+    "ScriptRequest",
     "Step",
     "StepMetrics",
     "SubtitlesError",
+    "SubtitlesRequest",
     "annotate",
     "camera_move",
     "keyframe_path",

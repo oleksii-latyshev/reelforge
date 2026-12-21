@@ -149,7 +149,7 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 | `POST /api/workflows/import` | Check the bytes of a file and answer with its `workflow.json` |
 
 Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelforge/modules/jobs/contracts.py`,
-`reelforge/modules/saved_workflows/contracts.py` and `reelforge/workflow_routes.py` (and `JobProviders` in `reelforge/cli.py`); this section is the contract, and the web client
+`reelforge/modules/saved_workflows/contracts.py` and `reelforge/modules/workflows/contracts.py` (and `JobProviders` in `reelforge/cli.py`); this section is the contract, and the web client
 (`apps/web/src/api.ts`) and its dev mock (`apps/web/dev/mock-api.ts`) follow it.
 
 | Shape | Fields |
@@ -198,8 +198,8 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
   `{ "code": "…", "message": "…" }` (`ApiError`, docs/engineering/BACKEND.md › Errors). The codes are
   the `ErrorCode` values in `reelforge/core/api_error.py`; each endpoint's errors are listed in its
   OpenAPI `responses`. A rejected request (`422`) has the code `request_not_valid` and one line, not
-  a list. Only `POST /api/workflows/import` still answers `{ "detail": "…" }`, until the workflows
-  context moves.
+  a list. No endpoint answers `{ "detail": "…" }`: `POST /api/workflows/import` answers
+  `workflow_file_too_large` (`413`) or `workflow_file_not_valid` (`422`).
 - `scenes` is empty until `script.json` exists. It is read from the job folder, not the database. The
   client appends `?v=<keyframe_version>` to the keyframe URL, so a redrawn keyframe is not shown from
   the browser cache.

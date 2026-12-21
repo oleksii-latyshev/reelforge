@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from reelforge.modules.steps import run_depth, run_motion
+from reelforge.modules.steps import DepthRequest, MotionRequest, run_depth, run_motion
 from reelforge.modules.steps.domain.layout import motion_path
 from reelforge.modules.steps.domain.script import Scene, Script
 from reelforge.providers.motion import MotionError, MotionProvider
@@ -12,7 +12,7 @@ from tests.modules.steps.fakes import FakeDepth, FakeMotion
 
 
 def render_motion(root: Path, provider: MotionProvider, **options: Any) -> list[Path]:
-    return run_motion(
+    request = MotionRequest(
         root / "script",
         root / "keyframes",
         root / "depth",
@@ -21,6 +21,11 @@ def render_motion(root: Path, provider: MotionProvider, **options: Any) -> list[
         provider,
         **options,
     )
+    return run_motion(request)
+
+
+def depth_request(root: Path, provider: FakeDepth) -> DepthRequest:
+    return DepthRequest(root / "script", root / "keyframes", root / "depth", provider)
 
 
 def test_depth_writes_one_map_per_keyframe(tmp_path: Path) -> None:
@@ -31,7 +36,7 @@ def test_depth_writes_one_map_per_keyframe(tmp_path: Path) -> None:
         path.write_bytes(f"png {number}".encode())
     provider = FakeDepth()
 
-    paths = run_depth(tmp_path / "script", tmp_path / "keyframes", tmp_path / "depth", provider)
+    paths = run_depth(depth_request(tmp_path, provider))
 
     assert [p.relative_to(tmp_path).as_posix() for p in paths] == [
         f"depth/scene-{n:02d}.png" for n in range(1, 7)
@@ -48,7 +53,7 @@ def test_depth_keeps_finished_maps_when_a_scene_fails(tmp_path: Path) -> None:
     provider = FakeDepth(fail_on=2)
 
     with pytest.raises(RuntimeError, match="out of memory"):
-        run_depth(tmp_path / "script", tmp_path / "keyframes", tmp_path / "depth", provider)
+        run_depth(depth_request(tmp_path, provider))
 
     assert [p.name for p in (tmp_path / "depth").iterdir()] == ["scene-01.png"]
 
@@ -160,10 +165,12 @@ def test_motion_names_the_voice_folder_when_a_wav_is_missing(tmp_path: Path) -> 
 
     with pytest.raises(MotionError, match=r"scene-02.wav is missing from narration/"):
         run_motion(
-            tmp_path / "script",
-            tmp_path / "keyframes",
-            tmp_path / "depth",
-            tmp_path / "narration",
-            tmp_path / "motion",
-            FakeMotion(),
+            MotionRequest(
+                tmp_path / "script",
+                tmp_path / "keyframes",
+                tmp_path / "depth",
+                tmp_path / "narration",
+                tmp_path / "motion",
+                FakeMotion(),
+            )
         )

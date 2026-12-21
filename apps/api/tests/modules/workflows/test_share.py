@@ -1,5 +1,3 @@
-"""Notes, and the check of an imported file, over the HTTP API."""
-
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -11,7 +9,7 @@ from fastapi.testclient import TestClient
 from reelforge.app import create_app
 from reelforge.core import connect
 from reelforge.modules.jobs import ClaimedJob, SqliteJobStore
-from reelforge.workflow.model import template
+from reelforge.modules.workflows import template
 
 NOTE = {"id": "note-1", "text": "Slow step", "position": {"x": 0, "y": 320}}
 
@@ -37,10 +35,12 @@ def save(client: TestClient, workflow: dict[str, Any]) -> dict[str, Any]:
 def refusal(client: TestClient, content: object) -> str:
     body = content if isinstance(content, bytes) else json.dumps(content).encode()
     response = client.post("/api/workflows/import", content=body)
-    assert response.status_code in (413, 422), response.text
-    detail: str = response.json()["detail"]
-    assert "\n" not in detail
-    return detail
+    body = response.json()
+    codes = {413: "workflow_file_too_large", 422: "workflow_file_not_valid"}
+    assert codes[response.status_code] == body["code"], response.text
+    message: str = body["message"]
+    assert "\n" not in message
+    return message
 
 
 def test_an_unfinished_workflow_and_one_without_its_key_can_be_kept(
@@ -127,3 +127,12 @@ def test_a_database_from_before_saved_workflows_opens(tmp_path: Path) -> None:
         assert client.get(f"/api/jobs/{job}/workflow").json()["notes"] == []
         assert save(client, named("Reel"))["name"] == "Reel"
     assert isinstance(store.claim(), ClaimedJob)
+
+
+def test_the_import_answers_with_an_api_error_code(client: TestClient) -> None:
+    too_large = client.post("/api/workflows/import", content=b" " * (256 * 1024 + 1))
+    not_json = client.post("/api/workflows/import", content=b"PK")
+
+    assert (too_large.status_code, too_large.json()["code"]) == (413, "workflow_file_too_large")
+    assert (not_json.status_code, not_json.json()["code"]) == (422, "workflow_file_not_valid")
+    assert set(not_json.json()) == {"code", "message"}

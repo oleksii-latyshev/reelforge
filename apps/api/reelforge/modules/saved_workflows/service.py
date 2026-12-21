@@ -10,8 +10,7 @@ from reelforge.modules.saved_workflows.errors import (
     WorkflowNotKeepableError,
 )
 from reelforge.modules.saved_workflows.ports import SavedWorkflowStore
-from reelforge.workflow.model import Draft, WorkflowError
-from reelforge.workflow.share import keepable
+from reelforge.modules.workflows import Draft, WorkflowError, keepable
 
 
 def checked(draft: Draft) -> Draft:

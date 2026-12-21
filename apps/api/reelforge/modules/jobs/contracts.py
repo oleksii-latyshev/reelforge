@@ -5,7 +5,7 @@ from pydantic import BaseModel, field_validator
 from reelforge.cli import JobProviders
 from reelforge.modules.jobs import domain
 from reelforge.modules.jobs.domain import JobStatus, StepStatus
-from reelforge.workflow.model import Workflow
+from reelforge.modules.workflows import Workflow
 
 MAX_TOPIC = 200
 MAX_IMAGE_PROMPT = 1000

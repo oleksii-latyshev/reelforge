@@ -3,7 +3,14 @@ from pathlib import Path
 
 import pytest
 
-from reelforge.modules.steps import ANSWER_FILE, AgentError, Critique, Script, run_agent
+from reelforge.modules.steps import (
+    ANSWER_FILE,
+    AgentError,
+    AgentRequest,
+    Critique,
+    Script,
+    run_agent,
+)
 from reelforge.modules.steps.domain.critique import SYSTEM_PROMPT
 from reelforge.modules.steps.domain.script import Scene
 from reelforge.modules.steps.infra.documents import read_answer, write_script
@@ -81,7 +88,10 @@ def test_instructions_are_added_to_the_rules() -> None:
 def test_run_writes_the_answer(tmp_path: Path) -> None:
     write_script(SCRIPT, tmp_path / "script")
 
-    path = run_agent(tmp_path / "script", tmp_path / "critic", FakeLLM(answer(9)), "critic", 8)
+    request = AgentRequest(
+        tmp_path / "script", tmp_path / "critic", FakeLLM(answer(9)), "critic", 8
+    )
+    path = run_agent(request)
 
     assert path == tmp_path / "critic" / ANSWER_FILE
     assert read_answer(tmp_path / "critic").passed

@@ -1,5 +1,5 @@
 // The canvas checks missing inputs and new arrows by itself, at once. The API's answers are in
-// workflow-checks.json, written and tested by apps/api/tests/test_workflow_check.py.
+// workflow-checks.json, written and tested by apps/api/tests/modules/workflows/test_check.py.
 
 import { describe, expect, it } from 'vitest';
 import shared from '../../api/tests/fixtures/workflow-checks.json' with { type: 'json' };

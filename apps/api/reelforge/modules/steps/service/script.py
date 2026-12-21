@@ -3,6 +3,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from reelforge.modules.steps.domain.problems import problems_summary
+from reelforge.modules.steps.domain.requests import ScriptRequest
 from reelforge.modules.steps.domain.script import (
     MAX_ATTEMPTS,
     Feedback,
@@ -17,18 +18,14 @@ from reelforge.modules.steps.infra.documents import write_script
 from reelforge.providers.llm import LLMProvider
 
 
-def generate_script(  # noqa: PLR0913, PLR0917
-    topic: str,
-    llm: LLMProvider,
-    max_attempts: int = MAX_ATTEMPTS,
-    instructions: str = "",
-    feedback: Feedback | None = None,
+def generate_script(
+    topic: str, llm: LLMProvider, instructions: str = "", feedback: Feedback | None = None
 ) -> Script:
     schema = ScriptDraft.model_json_schema()
     system = system_prompt(instructions)
     prompt = request(topic, feedback)
     error = ""
-    for _ in range(max_attempts):
+    for _ in range(MAX_ATTEMPTS):
         answer = llm.generate_json(system, prompt, schema)
         try:
             draft = ScriptDraft.model_validate_json(answer)
@@ -45,15 +42,9 @@ def generate_script(  # noqa: PLR0913, PLR0917
             style=draft.style,
             scenes=[Scene(**scene.model_dump()) for scene in draft.scenes],
         )
-    raise ScriptRejectedError(max_attempts, error)
+    raise ScriptRejectedError(MAX_ATTEMPTS, error)
 
 
-def run_script(  # noqa: PLR0913, PLR0917
-    topic: str,
-    folder: Path,
-    llm: LLMProvider,
-    instructions: str = "",
-    feedback: Feedback | None = None,
-) -> Path:
-    script = generate_script(topic, llm, instructions=instructions, feedback=feedback)
-    return write_script(script, folder)
+def run_script(request: ScriptRequest) -> Path:
+    script = generate_script(request.topic, request.llm, request.instructions, request.feedback)
+    return write_script(script, request.folder)

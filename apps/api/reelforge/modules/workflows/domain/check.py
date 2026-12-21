@@ -1,24 +1,9 @@
-"""What a run of a workflow would meet, found without running it: problems, peak memory, waste.
-
-One model is loaded at a time, so a workflow's peak memory is its heaviest step, not the sum.
-"""
-
 from dataclasses import dataclass
 
-from reelforge.modules.steps import GB, PEAK_LIMIT
-from reelforge.workflow.model import (
-    Draft,
-    Node,
-    Problem,
-    find_problems,
-    model_of,
-    node_of,
-)
-from reelforge.workflow.nodes import NODE_TYPES
+from reelforge.modules.workflows.domain.graph import Draft, Node, Problem, node_of
+from reelforge.modules.workflows.domain.node_types import NODE_TYPES
+from reelforge.modules.workflows.domain.workflow import find_problems, model_of
 
-# The highest peak of a step over the real runs on the M1 Pro, in GB (1024³ bytes) rounded up, by
-# the model it loads or, without one, by its type: docs/engineering/benchmarks.md › Peak memory by
-# step. A step that is not here is reported as not measured; never add a number nobody measured.
 MEASURED_GB = {
     "topic": 0.1,
     "review": 0.1,
@@ -42,30 +27,26 @@ class Peak:
 @dataclass(frozen=True)
 class WorkflowCheck:
     problems: list[Problem]
-    # The heaviest measured step; None when no step is measured.
     peak: Peak | None
     limit_gb: float
-    # Nodes whose peak memory was never measured, so the real peak may be higher.
     unmeasured: list[str]
-    # Nodes that run although no node takes their output, and it is not the video.
     unused: list[str]
 
 
-def check_workflow(draft: Draft) -> WorkflowCheck:
+def assess(draft: Draft, limit_gb: float) -> WorkflowCheck:
     problems = find_problems(draft)
     known = [node for node in draft.nodes if node.type in NODE_TYPES]
     peaks = [Peak(node.id, gb) for node in known if (gb := measured_gb(node)) is not None]
     return WorkflowCheck(
         problems=problems,
         peak=max(peaks, key=lambda peak: peak.gb, default=None),
-        limit_gb=PEAK_LIMIT / GB,
+        limit_gb=limit_gb,
         unmeasured=[node.id for node in known if measured_gb(node) is None],
         unused=unused(draft, known),
     )
 
 
 def measured_gb(node: Node) -> float | None:
-    # Motion loads no model with a provider that renders on the CPU or in the cloud.
     return MEASURED_GB.get(model_of(node) or str(node.params.get("provider", node.type)))
 
 

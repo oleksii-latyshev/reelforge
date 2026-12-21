@@ -10,7 +10,7 @@ from reelforge.modules.saved_workflows.errors import (
     WorkflowNotKeepableError,
 )
 from reelforge.modules.saved_workflows.service import SavedWorkflowService
-from reelforge.workflow.model import Draft
+from reelforge.modules.workflows import Draft
 
 
 def saved_workflow_routes(service: SavedWorkflowService) -> APIRouter:

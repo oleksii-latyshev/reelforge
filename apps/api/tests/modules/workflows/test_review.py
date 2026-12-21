@@ -1,5 +1,3 @@
-"""The review step: the job waits for the user's approval, then goes on, with a fake LLM."""
-
 import json
 from pathlib import Path
 
@@ -10,45 +8,26 @@ from reelforge.app import create_app
 from reelforge.core import connect
 from reelforge.modules.jobs import SqliteJobStore, steps_of
 from reelforge.modules.steps import read_script, script_path
+from reelforge.modules.workflows import (
+    AwaitingReviewError,
+    approve,
+    regenerate_scene,
+    run_workflow,
+)
+from reelforge.modules.workflows.infra.approvals import APPROVAL_FILE
 from reelforge.notify import job_event
 from reelforge.worker import run_next
-from reelforge.workflow.engine import run_workflow
-from reelforge.workflow.model import Workflow
-from reelforge.workflow.review import APPROVAL_FILE, AwaitingReview
-from reelforge.workflow.run import approve, regenerate_scene
-from tests.test_loop import Writer
-from tests.test_pipeline import TOPIC
+from tests.modules.workflows.builders import QUIET, reviewed
+from tests.modules.workflows.fakes import TOPIC, Writer
 
 
 class Counted(Writer):
-    """The fake Qwen3, counting how often the model is unloaded."""
-
     def __init__(self, scores: list[int]) -> None:
         super().__init__(scores)
         self.unloads = 0
 
     def unload(self) -> None:
         self.unloads += 1
-
-
-def reviewed() -> Workflow:
-    """Topic, script, the review, then a critic that reads the approved script."""
-    return Workflow.model_validate(
-        {
-            "name": "Reviewed",
-            "nodes": [
-                {"id": "topic", "type": "topic", "params": {"text": TOPIC}},
-                {"id": "script", "type": "script"},
-                {"id": "review", "type": "review"},
-                {"id": "critic", "type": "agent"},
-            ],
-            "edges": [
-                {"from": "topic.topic", "to": "script.topic"},
-                {"from": "script.script", "to": "review.script"},
-                {"from": "review.script", "to": "critic.script"},
-            ],
-        }
-    )
 
 
 def job_status(store: SqliteJobStore, job_id: str) -> str:
@@ -58,13 +37,13 @@ def job_status(store: SqliteJobStore, job_id: str) -> str:
 
 
 def run(fake: Writer, job: Path) -> None:
-    run_workflow(reviewed(), job, {"ollama": fake.make}, lambda line: None)
+    run_workflow(reviewed(), job, {"ollama": fake.make}, QUIET)
 
 
 def test_the_run_stops_at_the_review_with_the_model_unloaded(tmp_path: Path) -> None:
     fake = Counted([9])
 
-    with pytest.raises(AwaitingReview) as waiting:
+    with pytest.raises(AwaitingReviewError) as waiting:
         run(fake, tmp_path)
 
     assert waiting.value.node_id == "review"
@@ -73,7 +52,7 @@ def test_the_run_stops_at_the_review_with_the_model_unloaded(tmp_path: Path) -> 
 
 
 def test_an_approved_script_goes_on_and_is_not_written_again(tmp_path: Path) -> None:
-    with pytest.raises(AwaitingReview):
+    with pytest.raises(AwaitingReviewError):
         run(Writer([9]), tmp_path)
 
     assert approve(tmp_path) == ["review"]
@@ -82,23 +61,23 @@ def test_an_approved_script_goes_on_and_is_not_written_again(tmp_path: Path) -> 
 
     assert (fake.drafts, fake.critiques) == (0, 1)
     assert read_script(tmp_path / "review") == read_script(tmp_path / "script")
-    assert approve(tmp_path) == []  # nothing left to approve
+    assert approve(tmp_path) == []
 
 
 def test_a_script_changed_after_the_approval_waits_again(tmp_path: Path) -> None:
-    with pytest.raises(AwaitingReview):
+    with pytest.raises(AwaitingReviewError):
         run(Writer([9]), tmp_path)
     approve(tmp_path)
     script = read_script(tmp_path / "script")
     script.character = "a purple octopus"
     script_path(tmp_path / "script").write_text(script.model_dump_json(), encoding="utf-8")
 
-    with pytest.raises(AwaitingReview):
+    with pytest.raises(AwaitingReviewError):
         run(Writer([9]), tmp_path)
 
 
 def test_a_scene_redrawn_after_the_review_needs_no_new_approval(tmp_path: Path) -> None:
-    with pytest.raises(AwaitingReview):
+    with pytest.raises(AwaitingReviewError):
         run(Writer([9]), tmp_path)
     approve(tmp_path)
     run(Writer([9]), tmp_path)
@@ -119,7 +98,7 @@ def test_the_worker_waits_and_the_api_approval_lets_it_finish(tmp_path: Path) ->
     assert job_status(store, job_id) == "waiting"
     assert steps == {"script": "done", "review": "waiting", "critic": "pending"}
     assert job_event(store, job_id, tmp_path / job_id).event == "job.waiting"
-    assert not run_next(store, tmp_path)  # a waiting job does not hold the queue
+    assert not run_next(store, tmp_path)
 
     with TestClient(create_app(tmp_path)) as client:
         approved = client.post(f"/api/jobs/{job_id}/review")

@@ -8,7 +8,7 @@ from typing import Literal, Unpack
 from reelforge.core import Connect
 from reelforge.modules.jobs.domain import ClaimedJob, JobRecord, NodeRun, StoredJob
 from reelforge.modules.jobs.ports import NodeUpdate
-from reelforge.workflow.model import Workflow, canonical, order, template
+from reelforge.modules.workflows import Workflow, canonical, order, template
 
 JOB_ID_LENGTH = 12
 WORKFLOW_ID_LENGTH = 12

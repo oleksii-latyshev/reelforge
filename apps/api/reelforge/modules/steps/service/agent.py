@@ -5,11 +5,11 @@ from pydantic import ValidationError
 from reelforge.modules.steps.domain.critique import (
     Critique,
     CritiqueDraft,
-    Role,
     script_text,
     system_prompt,
 )
 from reelforge.modules.steps.domain.problems import WeakestSceneError, problems_summary
+from reelforge.modules.steps.domain.requests import AgentRequest
 from reelforge.modules.steps.domain.script import MAX_ATTEMPTS, Script
 from reelforge.modules.steps.errors import CritiqueRejectedError, UnknownAgentRoleError
 from reelforge.modules.steps.infra.documents import read_script, write_answer
@@ -23,19 +23,13 @@ def parse_draft(answer: str, scenes: int) -> CritiqueDraft:
     return draft
 
 
-def critique(  # noqa: PLR0913, PLR0917
-    script: Script,
-    llm: LLMProvider,
-    pass_score: int,
-    instructions: str = "",
-    max_attempts: int = MAX_ATTEMPTS,
-) -> Critique:
+def critique(script: Script, llm: LLMProvider, pass_score: int, instructions: str = "") -> Critique:
     schema = CritiqueDraft.model_json_schema()
     system = system_prompt(instructions)
     script_prompt = script_text(script)
     prompt = script_prompt
     error = ""
-    for _ in range(max_attempts):
+    for _ in range(MAX_ATTEMPTS):
         answer = llm.generate_json(system, prompt, schema)
         try:
             draft = parse_draft(answer, len(script.scenes))
@@ -49,18 +43,12 @@ def critique(  # noqa: PLR0913, PLR0917
         return Critique(
             **draft.model_dump(), pass_score=pass_score, passed=draft.score >= pass_score
         )
-    raise CritiqueRejectedError(max_attempts, error)
+    raise CritiqueRejectedError(MAX_ATTEMPTS, error)
 
 
-def run_agent(  # noqa: PLR0913, PLR0917
-    script_folder: Path,
-    folder: Path,
-    llm: LLMProvider,
-    role: Role,
-    pass_score: int,
-    instructions: str = "",
-) -> Path:
-    if role != "critic":
-        raise UnknownAgentRoleError(role)
-    answer = critique(read_script(script_folder), llm, pass_score, instructions)
-    return write_answer(answer, folder)
+def run_agent(request: AgentRequest) -> Path:
+    if request.role != "critic":
+        raise UnknownAgentRoleError(request.role)
+    script = read_script(request.script)
+    answer = critique(script, request.llm, request.pass_score, request.instructions)
+    return write_answer(answer, request.folder)

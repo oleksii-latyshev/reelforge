@@ -17,7 +17,7 @@ changes the node's inputs or outputs.
 
 `assemble` is plain ffmpeg and has no interface.
 
-A node's `provider` param names one by id (`reelforge/workflow/nodes.py`, `PROVIDERS`): `ollama`;
+A node's `provider` param names one by id (`reelforge/modules/workflows/domain/providers.py`, `PROVIDERS`): `ollama`;
 `mflux`, `fal-flux`, `replicate-flux`; `depth-anything`; `parallax`, `fal-kling`, `fal-veo`,
 `replicate-kling` (and `ltx-video`, loaded when the motion node's `video` param is on); `kokoro`,
 `elevenlabs`; `whisper`.

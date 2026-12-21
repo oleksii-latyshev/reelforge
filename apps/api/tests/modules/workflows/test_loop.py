@@ -1,5 +1,3 @@
-"""The critic loop: validation, rounds, the round kept, the cache and resume, with a fake LLM."""
-
 import json
 from pathlib import Path
 from typing import Any
@@ -9,68 +7,26 @@ import pytest
 from reelforge.core import connect
 from reelforge.modules.jobs import SqliteJobStore, steps_of
 from reelforge.modules.steps import read_script
+from reelforge.modules.workflows import (
+    Draft,
+    Workflow,
+    WorkflowError,
+    check_workflow,
+    loops,
+    parse,
+    plan,
+    regenerate_scene,
+    run_workflow,
+)
+from reelforge.modules.workflows.infra.rounds import read_state
 from reelforge.worker import run_next
-from reelforge.workflow.check import check_workflow
-from reelforge.workflow.engine import plan, run_workflow
-from reelforge.workflow.loop import read_state
-from reelforge.workflow.model import Draft, Workflow, WorkflowError, loops, parse
-from reelforge.workflow.run import regenerate_scene
-from tests.test_pipeline import NARRATION, SCENES, TOPIC
-
-
-class Writer:
-    """One fake Qwen3 for the writer and the critic: the critic gives `scores` in order."""
-
-    def __init__(self, scores: list[int], fail_at_critic: int | None = None) -> None:
-        self.scores = list(scores)
-        self.fail_at_critic = fail_at_critic
-        self.drafts = 0
-        self.critiques = 0
-        self.created = 0
-        self.prompts: list[str] = []
-        self.systems: list[str] = []
-
-    def make(self) -> "Writer":
-        self.created += 1
-        return self
-
-    def generate_json(self, system: str, prompt: str, schema: dict[str, Any]) -> str:
-        if "score" in schema["properties"]:
-            self.critiques += 1
-            if self.critiques == self.fail_at_critic:
-                raise KeyboardInterrupt  # the worker is stopped mid-round
-            score = self.scores.pop(0)
-            return json.dumps({"score": score, "weakest_scene": 2, "notes": f"Notes {score}."})
-        self.drafts += 1
-        self.prompts.append(prompt)
-        self.systems.append(system)
-        scene = {"narration": NARRATION, "image_prompt": "a coral reef"}
-        character = f"an orange octopus, draft {self.drafts}"
-        return json.dumps({"character": character, "style": "flat", "scenes": [scene] * SCENES})
-
-    def unload(self) -> None:
-        pass
-
-
-def looped(max_rounds: int = 3, critic: dict[str, Any] | None = None) -> dict[str, Any]:
-    return {
-        "name": "Explainer with critic",
-        "nodes": [
-            {"id": "topic", "type": "topic", "params": {"text": TOPIC}},
-            {"id": "script", "type": "script", "params": {"instructions": "Use a pirate."}},
-            {"id": "critic", "type": "agent", "params": critic or {}},
-        ],
-        "edges": [
-            {"from": "topic.topic", "to": "script.topic"},
-            {"from": "script.script", "to": "critic.script"},
-            {"from": "critic.notes", "to": "script.notes", "max_rounds": max_rounds},
-        ],
-    }
+from tests.modules.workflows.builders import QUIET, looped
+from tests.modules.workflows.fakes import TOPIC, Writer
 
 
 def run(fake: Writer, job: Path, max_rounds: int = 3, **critic: Any) -> None:
     workflow = Workflow.model_validate(looped(max_rounds, critic))
-    run_workflow(workflow, job, {"ollama": fake.make}, lambda line: None)
+    run_workflow(workflow, job, {"ollama": fake.make}, QUIET)
 
 
 def test_a_critic_loop_is_valid_and_its_checks_have_no_problem() -> None:
@@ -127,8 +83,7 @@ def test_the_loop_ends_when_a_round_passes(tmp_path: Path) -> None:
     assert state is not None
     assert (state.scores, state.ended, state.kept) == ([6, 9], "passed", 2)
     assert read_script(tmp_path / "script").character == "an orange octopus, draft 2"
-    assert fake.created == 1  # writer and critic share one load across the rounds
-    # From round 2 the writer gets its script and the notes; the rules hold every round.
+    assert fake.created == 1
     assert "Your previous script" not in fake.prompts[0]
     assert "draft 1" in fake.prompts[1]
     assert "scored it 6 of 10 and wrote:\nNotes 6." in fake.prompts[1]
@@ -174,7 +129,7 @@ def test_a_job_stopped_in_round_two_resumes_at_round_two(tmp_path: Path) -> None
     resumed = Writer([8])
     run(resumed, tmp_path)
 
-    assert (resumed.drafts, resumed.critiques) == (1, 1)  # round 2 only
+    assert (resumed.drafts, resumed.critiques) == (1, 1)
     assert "scored it 6 of 10" in resumed.prompts[0]
     assert (tmp_path / "critic" / "rounds" / "01.json").read_text() == first
     state = read_state(tmp_path / "critic")
@@ -213,7 +168,7 @@ def test_a_regenerated_scene_keeps_the_loop_and_the_edited_script(tmp_path: Path
 
     deleted = regenerate_scene(tmp_path, 2, "a reef at night")
 
-    assert deleted == []  # the critic's answer and rounds stay
+    assert deleted == []
     again = Writer([])
     run(again, tmp_path)
     assert again.created == 0

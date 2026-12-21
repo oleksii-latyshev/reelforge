@@ -2,6 +2,7 @@ import tempfile
 from pathlib import Path
 
 from reelforge.modules.steps.domain.layout import final_path, scene_files
+from reelforge.modules.steps.domain.requests import AssembleRequest
 from reelforge.modules.steps.domain.subtitles import Caption, scene_captions
 from reelforge.modules.steps.domain.video import FONT_SIZE, Overlay, build_command, caption_overlay
 from reelforge.modules.steps.errors import AssembleInputsMissingError
@@ -33,22 +34,16 @@ def draw_overlays(captions: list[Caption], scratch: Path) -> list[Overlay]:
     return overlays
 
 
-def run_assemble(  # noqa: PLR0913, PLR0917
-    script: Path,
-    clips: Path,
-    voice: Path,
-    subtitles: Path,
-    folder: Path,
-    ffmpeg: str = "ffmpeg",
-    ffprobe: str = "ffprobe",
-) -> Path:
-    count = len(read_script(script).scenes)
-    files = [scene_files(clips, voice, subtitles, n) for n in range(1, count + 1)]
+def run_assemble(request: AssembleRequest) -> Path:
+    count = len(read_script(request.script).scenes)
+    files = [
+        scene_files(request.clips, request.voice, request.subtitles, n) for n in range(1, count + 1)
+    ]
     missing = [f"{path.parent.name}/{path.name}" for f in files for path in f if not path.exists()]
     if missing:
         raise AssembleInputsMissingError(missing)
-    captions = collect_captions(files, ffprobe)
-    output = final_path(folder)
+    captions = collect_captions(files, request.ffprobe)
+    output = final_path(request.folder)
     with (
         atomic_path(output) as temporary,
         tempfile.TemporaryDirectory(dir=output.parent) as scratch,
@@ -56,5 +51,6 @@ def run_assemble(  # noqa: PLR0913, PLR0917
         overlays = draw_overlays(captions, Path(scratch))
         clip_files = [clip for clip, _, _ in files]
         wavs = [wav for _, wav, _ in files]
-        run_tool([ffmpeg, *build_command(clip_files, wavs, overlays, temporary)], ffmpeg)
+        command = build_command(clip_files, wavs, overlays, temporary)
+        run_tool([request.ffmpeg, *command], request.ffmpeg)
     return output

@@ -9,7 +9,7 @@ from reelforge.modules.jobs.domain import (
     StepStatus,
     StoredJob,
 )
-from reelforge.workflow.model import Workflow
+from reelforge.modules.workflows import Workflow
 
 
 class NodeUpdate(TypedDict, total=False):

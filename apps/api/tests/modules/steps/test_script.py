@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from reelforge.modules.steps import Script, ScriptError, run_script
+from reelforge.modules.steps import Script, ScriptError, ScriptRequest, run_script
 from reelforge.modules.steps.domain.script import SYSTEM_PROMPT, ScriptDraft
 from reelforge.modules.steps.service.script import generate_script
 from reelforge.providers.llm import LLMError
@@ -77,7 +77,8 @@ def test_provider_error_fails_at_once() -> None:
 
 
 def test_run_writes_script_json(tmp_path: Path) -> None:
-    path = run_script("topic", tmp_path / "node", FakeLLM(draft(scenes=8, words_per_scene=12)))
+    llm = FakeLLM(draft(scenes=8, words_per_scene=12))
+    path = run_script(ScriptRequest("topic", tmp_path / "node", llm))
 
     assert path == tmp_path / "node" / "script.json"
     assert Script.model_validate_json(path.read_text()).scenes[7].narration

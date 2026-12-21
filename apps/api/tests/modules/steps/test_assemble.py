@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from reelforge.modules.steps import AssembleError, run_assemble
+from reelforge.modules.steps import AssembleError, AssembleRequest, run_assemble
 from reelforge.modules.steps.domain.subtitles import Caption, scene_captions
 from reelforge.modules.steps.domain.video import Overlay, build_command
 from reelforge.providers.transcribe import Word
@@ -43,11 +43,13 @@ def test_a_scene_without_words_has_no_captions() -> None:
 def test_missing_inputs_are_named_before_anything_runs(job_dir: Path) -> None:
     with pytest.raises(AssembleError, match="Missing motion/scene-01.mp4, voice/scene-01.wav"):
         run_assemble(
-            job_dir / "script",
-            job_dir / "motion",
-            job_dir / "voice",
-            job_dir / "subtitles",
-            job_dir / "assemble",
+            AssembleRequest(
+                job_dir / "script",
+                job_dir / "motion",
+                job_dir / "voice",
+                job_dir / "subtitles",
+                job_dir / "assemble",
+            )
         )
     assert not (job_dir / "assemble").exists()
 

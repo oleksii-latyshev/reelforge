@@ -123,14 +123,32 @@ forbidden_modules = ["fastapi", "httpx", "sqlite3"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "steps do not import the workflow package or their callers"
+name = "steps do not import the workflows module or their callers"
 type = "forbidden"
 source_modules = ["reelforge.modules.steps"]
 forbidden_modules = [
-    "reelforge.workflow",
+    "reelforge.modules.workflows",
     "reelforge.modules.jobs",
     "reelforge.cli",
     "reelforge.worker",
+]
+
+[[tool.importlinter.contracts]]
+name = "workflows is layered"
+type = "layers"
+containers = ["reelforge.modules.workflows"]
+layers = ["routes", "contracts", "service", "infra", "errors", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "workflows domain is pure"
+type = "forbidden"
+source_modules = ["reelforge.modules.workflows.domain"]
+forbidden_modules = [
+    "fastapi",
+    "httpx",
+    "sqlite3",
+    "reelforge.providers",
+    "reelforge.modules.steps",
 ]
 
 [tool.pytest.ini_options]
@@ -163,20 +181,13 @@ addopts = "-ra"
 "apps/api/reelforge/mcp/**" = ["ANN401", "C901", "PLR0915", "RUF002", "TRY003"]
 "apps/api/reelforge/notify.py" = ["RUF002", "S105", "TRY003"]
 "apps/api/reelforge/providers/**" = ["ANN401", "ARG002", "PLC0415", "PLR0913", "PLR0917", "PLR2004", "RUF002", "RUF003", "S603", "TRY003", "TRY300"]
-"apps/api/reelforge/workflow/**" = ["ANN401", "ARG001", "ARG005", "FBT001", "FBT002", "FBT003", "N818", "PLC0207", "PLC0415", "PLR0913", "PLR0917", "RUF001", "RUF002", "RUF003", "TRY003"]
 "apps/api/tests/conftest.py" = []
 "apps/api/tests/test_cloud.py" = []
 "apps/api/tests/test_comfyui.py" = []
 "apps/api/tests/test_elevenlabs.py" = []
-"apps/api/tests/test_loop.py" = []
 "apps/api/tests/test_ltx_video.py" = ["RUF003"]
 "apps/api/tests/test_mcp.py" = []
 "apps/api/tests/test_notify.py" = []
 "apps/api/tests/test_ollama.py" = []
 "apps/api/tests/test_parallax.py" = ["RUF003"]
-"apps/api/tests/test_pipeline.py" = []
 "apps/api/tests/test_worker.py" = []
-"apps/api/tests/test_review.py" = []
-"apps/api/tests/test_share.py" = []
-"apps/api/tests/test_workflow.py" = []
-"apps/api/tests/test_workflow_check.py" = []
