@@ -10,8 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from reelforge.pipeline.files import write_atomic
-from reelforge.pipeline.script import script_path
+from reelforge.modules.steps import script_path, write_atomic
 
 APPROVAL_FILE = "approval.json"
 

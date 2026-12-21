@@ -12,9 +12,8 @@ reelforge/
 │       │   ├── app.py        # FastAPI app: the composition root
 │       │   ├── worker.py     # the worker process: runs queued jobs through the jobs module
 │       │   ├── core/         # ApiError, the SQLite schema and connect, the health route
-│       │   ├── modules/      # layered modules: jobs, saved_workflows (BACKEND.md)
-│       │   ├── pipeline/     # steps: script … assemble; model manager and metrics
-│       │   ├── workflow/     # workflow.json model, node registry, scheduler, cache (stage 10)
+│       │   ├── modules/      # layered modules: jobs, saved_workflows, steps (BACKEND.md)
+│       │   ├── workflow/     # workflow.json model, node registry, scheduler, cache, job runner (stage 10)
 │       │   └── providers/
 │       │       ├── local/    # ollama, mflux, depth, kokoro, whisper, ltx
 │       │       └── cloud/    # elevenlabs, fal, replicate               (stage 7)

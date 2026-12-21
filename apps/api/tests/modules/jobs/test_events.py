@@ -5,8 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from reelforge.modules.jobs import SqliteJobStore
-from reelforge.pipeline.keyframes import keyframe_path
-from reelforge.pipeline.script import read_script, write_script
+from reelforge.modules.steps import keyframe_path, read_script, write_script
 from tests.modules.jobs.builders import (
     STEPS,
     create,

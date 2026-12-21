@@ -9,13 +9,13 @@ from fastapi.testclient import TestClient
 from reelforge.app import create_app
 from reelforge.core import connect
 from reelforge.modules.jobs import SqliteJobStore, steps_of
+from reelforge.modules.steps import read_script, script_path
 from reelforge.notify import job_event
-from reelforge.pipeline.job import approve, regenerate_scene
-from reelforge.pipeline.script import read_script, script_path
 from reelforge.worker import run_next
 from reelforge.workflow.engine import run_workflow
 from reelforge.workflow.model import Workflow
 from reelforge.workflow.review import APPROVAL_FILE, AwaitingReview
+from reelforge.workflow.run import approve, regenerate_scene
 from tests.test_loop import Writer
 from tests.test_pipeline import TOPIC
 

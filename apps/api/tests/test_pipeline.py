@@ -13,14 +13,14 @@ import pytest
 from PIL import Image
 
 from reelforge.cli import job_workflow_for, main
-from reelforge.pipeline.job import JobError, regenerate_scene
-from reelforge.pipeline.script import read_script, write_script
+from reelforge.modules.steps import read_script, write_script
 from reelforge.providers.image import ImageRequest
 from reelforge.providers.motion import CameraMove
 from reelforge.providers.transcribe import Word
 from reelforge.providers.voice import Speech
 from reelforge.workflow.engine import Providers, run_workflow
 from reelforge.workflow.model import model_of, template, with_params
+from reelforge.workflow.run import JobError, regenerate_scene
 
 NARRATION = (
     "Octopuses have three hearts because two of them pump blood through the gills "

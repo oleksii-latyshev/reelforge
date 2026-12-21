@@ -6,7 +6,7 @@ from typing import Any
 import httpx
 import pytest
 
-from reelforge.pipeline.voice import write_wav
+from reelforge.modules.steps.infra.files import write_wav
 from reelforge.providers.cloud.elevenlabs import ElevenLabsProvider
 from reelforge.providers.cloud.jobs import Backoff, CloudError
 

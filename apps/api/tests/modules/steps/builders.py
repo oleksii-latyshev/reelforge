@@ -1,0 +1,57 @@
+import json
+import wave
+from pathlib import Path
+
+from reelforge.modules.steps import Script, write_script
+from reelforge.modules.steps.domain.script import Scene
+
+
+def write_job(job_dir: Path, scenes: int = 6) -> None:
+    script = Script(
+        topic="Why octopuses have three hearts",
+        character="a small orange cartoon octopus",
+        style="soft 3D illustration, warm light.",
+        scenes=[
+            Scene(narration=" ".join(["octopus"] * 15), image_prompt=f"scene {n}.")
+            for n in range(1, scenes + 1)
+        ],
+    )
+    write_script(script, job_dir / "script")
+
+
+def write_job_script(job_dir: Path, scenes: int = 6) -> None:
+    script = Script(
+        topic="Why octopuses have three hearts",
+        character="a small orange cartoon octopus",
+        style="soft 3D illustration, warm light",
+        scenes=[Scene(narration="Three hearts.", image_prompt="a reef")] * scenes,
+    )
+    path = job_dir / "script" / "script.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(script.model_dump_json(), encoding="utf-8")
+
+
+def write_wav(path: Path, seconds: float, rate: int = 24000) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(rate)
+        audio.writeframes(b"\0\0" * round(seconds * rate))
+
+
+def write_voice(job_dir: Path) -> None:
+    (job_dir / "voice").mkdir()
+    for n in range(1, 7):
+        (job_dir / "voice" / f"scene-{n:02d}.wav").touch()
+
+
+def draft(scenes: int = 6, words_per_scene: int = 15, word: str = "octopus") -> str:
+    narration = " ".join([word] * words_per_scene)
+    return json.dumps(
+        {
+            "character": "a small orange cartoon octopus",
+            "style": "soft 3D illustration, warm light",
+            "scenes": [{"narration": narration, "image_prompt": "a reef"}] * scenes,
+        }
+    )

@@ -55,7 +55,7 @@ Modules, and the legacy package each one replaces:
 | `jobs` | creating, listing, retrying and reviewing jobs; job files; job events; the job queue the worker claims from | `app.py`, `queue/` (moved) |
 | `workflows` | the graph model, its check, templates, sharing, the scheduler and cache | `workflow/` |
 | `saved_workflows` | the user's saved workflows | `queue/saved.py` and most of `workflow_routes.py` (moved: the pilot) |
-| `steps` | each node's work (script, keyframes, voice, subtitles, depth, motion, assemble, agent) and the model manager | `pipeline/` |
+| `steps` | each node's work (script, keyframes, voice, subtitles, depth, motion, assemble, agent) and the model manager; layered `service · infra · errors · domain`, and never imports the workflow package | `pipeline/` (moved; running and regenerating a job moved to `workflow/run.py` until the `workflows` module) |
 | `providers` | the ports each step uses and their local and cloud adapters | `providers/` |
 | `notifications` | webhook and macOS notifications | `notify.py` |
 | `mcp` | the MCP server, an inbound adapter over the `jobs` and `workflows` services | `mcp/` |

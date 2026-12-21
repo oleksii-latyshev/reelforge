@@ -5,7 +5,7 @@ without loading their model. `reelforge regenerate <dir> --scene N` redoes one s
 video.
 
 The engine (`reelforge.workflow.engine`) runs one node at a time; the model manager
-(`pipeline/manager.py`) keeps only one model in memory. Providers are imported only when their node
+(`modules/steps`) keeps only one model in memory. Providers are imported only when their node
 runs, so this module imports on any platform.
 """
 
@@ -17,18 +17,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from reelforge.pipeline.agent import AgentError
-from reelforge.pipeline.assemble import AssembleError
-from reelforge.pipeline.job import JobError, regenerate_scene
-from reelforge.pipeline.job import topic as job_topic
-from reelforge.pipeline.script import ScriptError
-from reelforge.pipeline.subtitles import SubtitlesError
+from reelforge.modules.steps import AgentError, AssembleError, ScriptError, SubtitlesError
 from reelforge.providers.cloud.jobs import CloudError
 from reelforge.providers.image import ImageError
 from reelforge.providers.llm import LLMError
 from reelforge.providers.motion import MotionError
 from reelforge.workflow.engine import WORKFLOW_FILE, job_workflow, run_workflow
 from reelforge.workflow.model import Workflow, WorkflowError, parse, template, with_params
+from reelforge.workflow.run import JobError, regenerate_scene
+from reelforge.workflow.run import topic as job_topic
 
 # Errors whose message says what to do; anything else is a bug and shows its traceback.
 STEP_ERRORS = (
