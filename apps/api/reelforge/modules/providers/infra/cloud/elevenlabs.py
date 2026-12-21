@@ -1,14 +1,13 @@
-import os
-import time
+from dataclasses import dataclass
 
 import httpx
 
+from reelforge.core import ELEVENLABS_KEY
 from reelforge.modules.providers.domain.media import Speech
 from reelforge.modules.providers.errors import CloudError
-from reelforge.modules.providers.infra.cloud.polling import Backoff, Sleep, request
+from reelforge.modules.providers.infra.cloud.polling import Call, Retries, request
 
 API_URL = "https://api.elevenlabs.io"
-KEY_VARIABLE = "ELEVENLABS_API_KEY"
 DEFAULT_VOICE_ID = "JBFqnCBsd6RMkjVDRZzb"
 DEFAULT_MODEL = "eleven_flash_v2_5"
 SAMPLE_RATE = 24000
@@ -16,26 +15,29 @@ OUTPUT_FORMAT = f"pcm_{SAMPLE_RATE}"
 TIMEOUT_SECONDS = 60.0
 
 
+@dataclass(frozen=True)
+class Voice:
+    voice_id: str = DEFAULT_VOICE_ID
+    model: str = DEFAULT_MODEL
+
+
 class ElevenLabsProvider:
-    def __init__(  # noqa: PLR0913, PLR0917
+    def __init__(
         self,
-        voice_id: str = DEFAULT_VOICE_ID,
-        model: str = DEFAULT_MODEL,
-        api_key: str | None = None,
+        api_key: str | None,
+        voice: Voice | None = None,
+        retries: Retries | None = None,
         transport: httpx.BaseTransport | None = None,
-        sleep: Sleep = time.sleep,
-        backoff: Backoff | None = None,
     ) -> None:
-        key = api_key or os.environ.get(KEY_VARIABLE)
-        if not key:
-            message = f"{KEY_VARIABLE} is not set. Add it to .env (see .env.example)."
+        if not api_key:
+            message = f"{ELEVENLABS_KEY} is not set. Add it to .env (see .env.example)."
             raise CloudError(message, transient=False)
-        self.voice_id = voice_id
-        self.model = model
-        self._key = key
+        chosen = voice or Voice()
+        self.voice_id = chosen.voice_id
+        self.model = chosen.model
+        self._key = api_key
         self._transport = transport
-        self._sleep = sleep
-        self._backoff = backoff or Backoff()
+        self._retries = retries or Retries()
         self._client: httpx.Client | None = None
 
     def speak(self, text: str) -> Speech:
@@ -46,15 +48,13 @@ class ElevenLabsProvider:
                 timeout=TIMEOUT_SECONDS,
                 transport=self._transport,
             )
-        response = request(
-            self._client,
+        call = Call(
             "POST",
             f"/v1/text-to-speech/{self.voice_id}",
-            sleep=self._sleep,
-            backoff=self._backoff,
             params={"output_format": OUTPUT_FORMAT},
             json={"text": text, "model_id": self.model},
         )
+        response = request(self._client, call, self._retries)
         return Speech(pcm=response.content, sample_rate=SAMPLE_RATE)
 
     def unload(self) -> None:

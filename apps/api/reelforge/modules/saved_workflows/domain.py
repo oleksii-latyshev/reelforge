@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from reelforge.modules.workflows import Draft
+from reelforge.modules.workflows.domain.graph import Draft
 
 MAX_NAME_LENGTH = 100
 

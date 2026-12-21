@@ -1,6 +1,7 @@
 import subprocess
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -41,27 +42,27 @@ def launch(command: list[str], cwd: Path, log: Path) -> subprocess.Popen[bytes]:
         )
 
 
+@dataclass(frozen=True)
+class Runtime:
+    start: Launch = launch
+    sleep: Sleep = time.sleep
+    clock: Callable[[], float] = time.monotonic
+    stopped: Stopped = ignore_stopped
+
+
 class ComfyUI:
-    def __init__(  # noqa: PLR0913
+    def __init__(
         self,
         home: Path,
-        *,
-        port: int = COMFYUI_PORT,
         arguments: tuple[str, ...] = (),
         client: httpx.Client | None = None,
-        start: Launch = launch,
-        sleep: Sleep = time.sleep,
-        clock: Callable[[], float] = time.monotonic,
-        stopped: Stopped = ignore_stopped,
+        runtime: Runtime | None = None,
     ) -> None:
         self.home = home
-        self.port = port
+        self.port = COMFYUI_PORT
         self.arguments = arguments
-        self.client = client or httpx.Client(base_url=f"http://{HOST}:{port}", timeout=60)
-        self.start = start
-        self.sleep = sleep
-        self.clock = clock
-        self.stopped = stopped
+        self.client = client or httpx.Client(base_url=f"http://{HOST}:{COMFYUI_PORT}", timeout=60)
+        self.runtime = runtime or Runtime()
         self.process: subprocess.Popen[bytes] | None = None
 
     @property
@@ -95,16 +96,16 @@ class ComfyUI:
             pass
         else:
             raise PortTakenError(self.port)
-        self.process = self.start(self.command(), self.home, self.log)
-        deadline = self.clock() + START_TIMEOUT
-        while self.clock() < deadline:
+        self.process = self.runtime.start(self.command(), self.home, self.log)
+        deadline = self.runtime.clock() + START_TIMEOUT
+        while self.runtime.clock() < deadline:
             if self.process.poll() is not None:
                 self.process = None
                 raise ComfyUIExitedError(self.log_tail())
             try:
                 self.client.get("/system_stats").raise_for_status()
             except httpx.TransportError:
-                self.sleep(1.0)
+                self.runtime.sleep(1.0)
             else:
                 return
         self.stop()
@@ -127,8 +128,8 @@ class ComfyUI:
             raise ComfyUIRejectedError(response.text[:2000])
         self.check(response)
         prompt_id = response.json()["prompt_id"]
-        deadline = self.clock() + RUN_TIMEOUT
-        while self.clock() < deadline:
+        deadline = self.runtime.clock() + RUN_TIMEOUT
+        while self.runtime.clock() < deadline:
             history = self.client.get(f"/history/{prompt_id}")
             self.check(history)
             entry = history.json().get(prompt_id)
@@ -138,7 +139,7 @@ class ComfyUI:
                 raise ComfyUIFailedError(failure(entry["status"]))
             if self.process is not None and self.process.poll() is not None:
                 raise ComfyUIStoppedError(self.log_tail())
-            self.sleep(POLL_SECONDS)
+            self.runtime.sleep(POLL_SECONDS)
         raise ComfyUIRunTimeoutError(RUN_TIMEOUT)
 
     def download(self, file: dict[str, str]) -> bytes:
@@ -157,7 +158,7 @@ class ComfyUI:
         process, self.process = self.process, None
         if process is None:
             return
-        self.stopped(process.pid)
+        self.runtime.stopped(process.pid)
         process.terminate()
         try:
             process.wait(timeout=30)

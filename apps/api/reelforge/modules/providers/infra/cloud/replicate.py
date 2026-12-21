@@ -1,7 +1,5 @@
 import math
-import time
 from collections.abc import Iterator, Sequence
-from typing import Any
 
 import httpx
 
@@ -15,13 +13,14 @@ from reelforge.modules.providers.errors import (
     MotionError,
 )
 from reelforge.modules.providers.infra.cloud.polling import (
-    Backoff,
-    Sleep,
+    Call,
+    Retries,
     data_uri,
     poll,
     request,
     retry,
 )
+from reelforge.shared import JsonValue
 
 API = "https://api.replicate.com/v1"
 FLUX_SCHNELL = "black-forest-labs/flux-schnell"
@@ -32,42 +31,29 @@ TRANSIENT_CODES = ("E1000", "E6716")
 
 class ReplicateRunner:
     def __init__(
-        self,
-        token: str,
-        client: httpx.Client | None = None,
-        sleep: Sleep = time.sleep,
-        backoff: Backoff | None = None,
+        self, token: str, client: httpx.Client | None = None, retries: Retries | None = None
     ) -> None:
         self.auth = {"Authorization": f"Bearer {token}"}
         self.client = client or httpx.Client(timeout=60)
-        self.sleep = sleep
-        self.backoff = backoff or Backoff()
+        self.retries = retries or Retries()
 
-    def _call(self, method: str, url: str, **kwargs: Any) -> httpx.Response:  # noqa: ANN401
-        return request(
-            self.client,
-            method,
-            url,
-            sleep=self.sleep,
-            backoff=self.backoff,
-            headers=self.auth,
-            **kwargs,
-        )
+    def _call(self, method: str, url: str, body: JsonValue = None) -> httpx.Response:
+        return request(self.client, Call(method, url, headers=self.auth, json=body), self.retries)
 
-    def run(self, model: str, inputs: dict[str, Any]) -> Any:  # noqa: ANN401
-        return retry(lambda: self._run_once(model, inputs), sleep=self.sleep, backoff=self.backoff)
+    def run(self, model: str, inputs: dict[str, JsonValue]) -> str:
+        return retry(lambda: self._run_once(model, inputs), self.retries)
 
-    def _run_once(self, model: str, inputs: dict[str, Any]) -> Any:  # noqa: ANN401
-        created = self._call("POST", f"{API}/models/{model}/predictions", json={"input": inputs})
+    def _run_once(self, model: str, inputs: dict[str, JsonValue]) -> str:
+        created = self._call("POST", f"{API}/models/{model}/predictions", {"input": inputs})
         url = created.json()["urls"]["get"]
 
-        def check() -> list[Any] | None:
+        def check() -> str | None:
             prediction = self._call("GET", url).json()
             status = prediction["status"]
             if status in ("starting", "processing"):
                 return None
             if status == "succeeded":
-                return [prediction["output"]]
+                return output_url(model, prediction["output"])
             error = str(prediction.get("error") or status)
             raise JobFailedError(
                 "Replicate",
@@ -76,10 +62,17 @@ class ReplicateRunner:
                 transient=status == "aborted" or any(code in error for code in TRANSIENT_CODES),
             )
 
-        return poll(check, sleep=self.sleep, backoff=self.backoff)[0]
+        return poll(check, self.retries)
 
     def download(self, url: str) -> bytes:
         return self._call("GET", url).content
+
+
+def output_url(model: str, output: JsonValue) -> str:
+    url = output[0] if isinstance(output, list) and output else output
+    if not isinstance(url, str):
+        raise JobFailedError("Replicate", model, "returned no output URL", transient=False)
+    return url
 
 
 def aspect_ratio(width: int, height: int) -> str:
@@ -93,7 +86,7 @@ class ReplicateImages:
 
     def draw(self, requests: Sequence[ImageRequest], width: int, height: int) -> Iterator[bytes]:
         for item in requests:
-            inputs = {
+            inputs: dict[str, JsonValue] = {
                 "prompt": item.prompt,
                 "seed": item.seed,
                 "aspect_ratio": aspect_ratio(width, height),
@@ -102,7 +95,7 @@ class ReplicateImages:
             }
             try:
                 output = self.runner.run(FLUX_SCHNELL, inputs)
-                yield self.runner.download(output[0])
+                yield self.runner.download(output)
             except CloudError as error:
                 raise ImageError(str(error)) from error
 
@@ -118,7 +111,7 @@ class ReplicateMotion:
         duration = next((d for d in KLING_SECONDS if d >= math.ceil(clip.seconds)), None)
         if duration is None:
             raise ClipTooLongError("Kling", "Replicate", KLING_SECONDS[-1], clip.seconds)
-        inputs = {
+        inputs: dict[str, JsonValue] = {
             "prompt": motion_prompt(clip.move),
             "start_image": data_uri(clip.keyframe, "image/png"),
             "duration": duration,

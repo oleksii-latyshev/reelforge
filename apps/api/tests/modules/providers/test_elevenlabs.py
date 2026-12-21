@@ -8,7 +8,7 @@ import pytest
 
 from reelforge.modules.providers.errors import CloudError
 from reelforge.modules.providers.infra.cloud.elevenlabs import ElevenLabsProvider
-from reelforge.modules.providers.infra.cloud.polling import Backoff
+from reelforge.modules.providers.infra.cloud.polling import Backoff, Retries
 from reelforge.modules.steps.infra.files import write_wav
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "elevenlabs"
@@ -42,8 +42,10 @@ def provider(
     return ElevenLabsProvider(
         api_key="test-key",
         transport=transport,
-        sleep=(sleeps if sleeps is not None else []).append,
-        backoff=Backoff(initial=1.0, factor=2.0, attempts=3),
+        retries=Retries(
+            (sleeps if sleeps is not None else []).append,
+            Backoff(initial=1.0, factor=2.0, attempts=3),
+        ),
     )
 
 
@@ -121,11 +123,9 @@ def test_transient_failure_gives_up_after_three_attempts() -> None:
     assert sleeps == [1.0, 2.0]
 
 
-def test_missing_key_fails_before_any_request(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
-
+def test_missing_key_fails_before_any_request() -> None:
     with pytest.raises(CloudError, match="ELEVENLABS_API_KEY is not set"):
-        ElevenLabsProvider()
+        ElevenLabsProvider(None)
 
 
 def test_unload_closes_the_client_and_speak_reopens_it() -> None:

@@ -16,7 +16,7 @@ dependencies = [
 
 [project.scripts]
 reelforge = "reelforge.cli:main"
-reelforge-mcp = "reelforge.mcp.server:main"
+reelforge-mcp = "reelforge.mcp_server:main"
 
 [project.optional-dependencies]
 # Apple-Silicon-only models, imported only in reelforge/modules/providers/infra/local/ (AGENTS.md).

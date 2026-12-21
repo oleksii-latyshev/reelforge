@@ -8,7 +8,7 @@ import pytest
 from reelforge.modules.providers.domain.media import ClipRequest, ImageRequest
 from reelforge.modules.providers.errors import ImageError, MotionError
 from reelforge.modules.providers.infra.cloud.fal import FalImages, FalMotion, FalQueue
-from reelforge.modules.providers.infra.cloud.polling import Backoff
+from reelforge.modules.providers.infra.cloud.polling import Backoff, Retries
 from tests.modules.providers.replay import (
     FAKE_KEY,
     FAL_REQUEST,
@@ -36,7 +36,9 @@ def fal_routes(recorded: Recorded, model: str, result: str, media: str) -> dict[
 
 def fal_queue(replay: Replay) -> FalQueue:
     return FalQueue(
-        FAKE_KEY, replay.client(), replay.sleep, Backoff(initial=1, factor=2, maximum=3)
+        FAKE_KEY,
+        replay.client(),
+        Retries(replay.sleep, Backoff(initial=1, factor=2, maximum=3)),
     )
 
 
@@ -169,7 +171,9 @@ def test_fal_gives_up_after_the_timeout(recorded: Recorded) -> None:
     routes = fal_routes(recorded, "fal-ai/flux/schnell", "result-flux-schnell", "https://x/y.png")
     routes[f"GET {FAL_REQUEST}/status"] = [ok(recorded("fal", "status-in-progress"))]
     replay = Replay(routes)
-    queue = FalQueue(FAKE_KEY, replay.client(), replay.sleep, Backoff(initial=5, timeout=20))
+    queue = FalQueue(
+        FAKE_KEY, replay.client(), Retries(replay.sleep, Backoff(initial=5, timeout=20))
+    )
 
     with pytest.raises(ImageError, match="gave up"):
         list(FalImages(queue).draw([ImageRequest("a reef", 1)], 576, 1024))

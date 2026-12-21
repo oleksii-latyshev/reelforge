@@ -134,7 +134,7 @@ def test_render_starts_the_server_and_writes_the_fitted_clip(
         return subprocess.CompletedProcess(command, 0, "", "")
 
     monkeypatch.setattr(subprocess, "run", run)
-    provider = LtxVideoProvider(video_scenes(2, 4), server)
+    provider = LtxVideoProvider(video_scenes(2, 4), job_dir, server)
     output = job_dir / "scene-02.tmp.mp4"
 
     depth = job_dir / "depth.png"
@@ -153,7 +153,7 @@ def test_render_starts_the_server_and_writes_the_fitted_clip(
 
 
 def test_render_reports_a_run_without_a_clip(job_dir: Path) -> None:
-    provider = LtxVideoProvider(video_scenes(1), FakeServer({}))
+    provider = LtxVideoProvider(video_scenes(1), job_dir, FakeServer({}))
     clip = ClipRequest(keyframe(job_dir, 1), job_dir / "d.png", "push_in", 2.0, job_dir / "o")
 
     with pytest.raises(MotionError, match="without saving a clip"):
@@ -161,7 +161,7 @@ def test_render_reports_a_run_without_a_clip(job_dir: Path) -> None:
 
 
 def test_render_refuses_a_scene_not_marked_video(job_dir: Path) -> None:
-    provider = LtxVideoProvider(video_scenes(1), FakeServer({}))
+    provider = LtxVideoProvider(video_scenes(1), job_dir, FakeServer({}))
     clip = ClipRequest(keyframe(job_dir, 3), job_dir / "d.png", "push_in", 2.0, job_dir / "o")
 
     with pytest.raises(MotionError, match="scene-03 is not marked 'video'"):
@@ -189,7 +189,7 @@ def test_fitted_clip_is_vertical_and_as_long_as_the_scene(job_dir: Path, recorde
         check=True,
     )
     provider = LtxVideoProvider(
-        video_scenes(1), FakeServer(recorded_outputs(recorded), clip.read_bytes())
+        video_scenes(1), job_dir, FakeServer(recorded_outputs(recorded), clip.read_bytes())
     )
     output = tmp_path / "scene-01.tmp.mp4"
 

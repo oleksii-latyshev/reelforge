@@ -1,8 +1,8 @@
 import base64
-from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+import time
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 import httpx
 
@@ -12,8 +12,9 @@ from reelforge.modules.providers.errors import (
     ResponseFailedError,
     StillRunningError,
 )
+from reelforge.shared import JsonValue
 
-Sleep = Callable[[float], None]
+type Sleep = Callable[[float], None]
 
 TRANSIENT_STATUS = {408, 429, 500, 502, 503, 504}
 
@@ -33,6 +34,22 @@ class Backoff:
             delay = min(delay * self.factor, self.maximum)
 
 
+@dataclass(frozen=True)
+class Retries:
+    sleep: Sleep = time.sleep
+    backoff: Backoff = field(default_factory=Backoff)
+
+
+@dataclass(frozen=True)
+class Call:
+    method: str
+    url: str
+    headers: Mapping[str, str] | None = None
+    params: Mapping[str, str] | None = None
+    json: JsonValue = None
+    content: bytes | None = None
+
+
 def error_message(response: httpx.Response) -> str:
     try:
         body = response.json()
@@ -48,38 +65,39 @@ def error_message(response: httpx.Response) -> str:
     return response.text[:300]
 
 
-def request(  # noqa: PLR0913
-    client: httpx.Client,
-    method: str,
-    url: str,
-    *,
-    sleep: Sleep,
-    backoff: Backoff,
-    **kwargs: Any,  # noqa: ANN401
-) -> httpx.Response:
+def request(client: httpx.Client, call: Call, retries: Retries) -> httpx.Response:
+    backoff = retries.backoff
     delays = backoff.delays()
     for attempt in range(1, backoff.attempts + 1):
         failure: CloudError
         try:
-            response = client.request(method, url, **kwargs)
+            response = client.request(
+                call.method,
+                call.url,
+                headers=call.headers,
+                params=call.params,
+                json=call.json,
+                content=call.content,
+            )
         except httpx.TransportError as error:
-            failure = RequestFailedError(method, url, error)
+            failure = RequestFailedError(call.method, call.url, error)
         else:
             if response.is_success:
                 return response
             failure = ResponseFailedError(
                 response.status_code,
-                url,
+                call.url,
                 error_message(response),
                 transient=response.status_code in TRANSIENT_STATUS,
             )
         if not failure.transient or attempt == backoff.attempts:
             raise failure
-        sleep(next(delays))
+        retries.sleep(next(delays))
     raise AssertionError("unreachable")
 
 
-def poll[T](check: Callable[[], T | None], *, sleep: Sleep, backoff: Backoff) -> T:
+def poll[T](check: Callable[[], T | None], retries: Retries) -> T:
+    backoff = retries.backoff
     waited = 0.0
     for delay in backoff.delays():
         result = check()
@@ -87,12 +105,13 @@ def poll[T](check: Callable[[], T | None], *, sleep: Sleep, backoff: Backoff) ->
             return result
         if waited >= backoff.timeout:
             raise StillRunningError(waited)
-        sleep(delay)
+        retries.sleep(delay)
         waited += delay
     raise AssertionError("unreachable")
 
 
-def retry[T](job: Callable[[], T], *, sleep: Sleep, backoff: Backoff) -> T:
+def retry[T](job: Callable[[], T], retries: Retries) -> T:
+    backoff = retries.backoff
     delays = backoff.delays()
     for attempt in range(1, backoff.attempts + 1):
         try:
@@ -100,7 +119,7 @@ def retry[T](job: Callable[[], T], *, sleep: Sleep, backoff: Backoff) -> T:
         except CloudError as error:
             if not error.transient or attempt == backoff.attempts:
                 raise
-        sleep(next(delays))
+        retries.sleep(next(delays))
     raise AssertionError("unreachable")
 
 

@@ -1,5 +1,4 @@
 import math
-import time
 from collections.abc import Iterator, Sequence
 from typing import Any, Literal
 
@@ -15,8 +14,8 @@ from reelforge.modules.providers.errors import (
     MotionError,
 )
 from reelforge.modules.providers.infra.cloud.polling import (
-    Backoff,
-    Sleep,
+    Call,
+    Retries,
     data_uri,
     poll,
     request,
@@ -50,34 +49,28 @@ TRANSIENT_ERRORS = {
 
 class FalQueue:
     def __init__(
-        self,
-        key: str,
-        client: httpx.Client | None = None,
-        sleep: Sleep = time.sleep,
-        backoff: Backoff | None = None,
+        self, key: str, client: httpx.Client | None = None, retries: Retries | None = None
     ) -> None:
         self.auth = {"Authorization": f"Key {key}"}
         self.client = client or httpx.Client(timeout=60)
-        self.sleep = sleep
-        self.backoff = backoff or Backoff()
+        self.retries = retries or Retries()
 
-    def _call(self, method: str, url: str, **kwargs: Any) -> dict[str, Any]:  # noqa: ANN401
-        body: dict[str, Any] = request(
-            self.client, method, url, sleep=self.sleep, backoff=self.backoff, **kwargs
-        ).json()
+    def _call(
+        self, method: str, url: str, arguments: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        call = Call(method, url, headers=self.auth, json=arguments)
+        body: dict[str, Any] = request(self.client, call, self.retries).json()
         return body
 
     def run(self, model: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        return retry(
-            lambda: self._run_once(model, arguments), sleep=self.sleep, backoff=self.backoff
-        )
+        return retry(lambda: self._run_once(model, arguments), self.retries)
 
     def _run_once(self, model: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        submitted = self._call("POST", f"{QUEUE}/{model}", json=arguments, headers=self.auth)
+        submitted = self._call("POST", f"{QUEUE}/{model}", arguments)
         status_url, response_url = submitted["status_url"], submitted["response_url"]
 
         def check() -> bool | None:
-            status = self._call("GET", status_url, headers=self.auth)
+            status = self._call("GET", status_url)
             if status["status"] != "COMPLETED":
                 return None
             if status.get("error"):
@@ -90,11 +83,11 @@ class FalQueue:
                 )
             return True
 
-        poll(check, sleep=self.sleep, backoff=self.backoff)
-        return self._call("GET", response_url, headers=self.auth)
+        poll(check, self.retries)
+        return self._call("GET", response_url)
 
     def download(self, url: str) -> bytes:
-        return request(self.client, "GET", url, sleep=self.sleep, backoff=self.backoff).content
+        return request(self.client, Call("GET", url), self.retries).content
 
 
 class FalImages:

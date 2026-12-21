@@ -65,7 +65,7 @@ tables made from the current schema, row for row.
 ## Notifications
 
 When a job ends or stops at a review, the worker sends one event through every channel the environment turns on
-(`reelforge/notify.py`). Like the [keys](providers.md#keys), the variables come from the worker's
+(`reelforge/modules/notifications/`). Like the [keys](providers.md#keys), the variables come from the worker's
 environment; `.env.example` lists them. Sending runs in the background: a slow, failing or
 unreachable channel is logged by the worker and never fails the job or holds up the next one.
 
@@ -149,7 +149,7 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 | `POST /api/workflows/import` | Check the bytes of a file and answer with its `workflow.json` |
 
 Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelforge/modules/jobs/contracts.py`,
-`reelforge/modules/saved_workflows/contracts.py` and `reelforge/modules/workflows/contracts.py` (and `JobProviders` in `reelforge/cli.py`); this section is the contract, and the web client
+`reelforge/modules/saved_workflows/contracts.py` and `reelforge/modules/workflows/contracts.py` (and `JobProviders` in `reelforge/modules/jobs/domain.py`); this section is the contract, and the web client
 (`apps/web/src/api.ts`) and its dev mock (`apps/web/dev/mock-api.ts`) follow it.
 
 | Shape | Fields |
@@ -220,7 +220,7 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
 
 `reelforge-mcp` lets other agents (Claude Code, Claude Desktop, n8n's MCP client) start and follow
 jobs. It is a stdio [MCP](https://modelcontextprotocol.io) server built on the official Python SDK
-(`mcp` 2.x) in `reelforge/mcp/server.py`. It only calls the [HTTP API](#http-and-sse-api) and
+(`mcp` 2.x) in `reelforge/modules/mcp/`, started by `reelforge/mcp_server.py`. It only calls the [HTTP API](#http-and-sse-api) and
 imports nothing from the pipeline or the queue, so the API and the worker must be running
 (`bun run start`). Editing workflows over MCP is not built.
 
@@ -235,7 +235,7 @@ imports nothing from the pipeline or the queue, so the API and the worker must b
 | `wait_for_job` | `job_id`, `timeout_seconds?` (0–3600, default 600) | Polls every 5 s until `done`, `failed` or `waiting`; returns the Job plus `timed_out` |
 | `get_video` | `job_id` | For a `done` job: `{ job_id, path, url }` of `final.mp4` |
 
-- An API error reaches the agent as a tool error with the API's `message` (or `detail`); an unreachable API gets a
+- An API error reaches the agent as a tool error with the API's `message`; an unreachable API gets a
   line that says to start it.
 - `get_video` gives `path` only if the file is on this machine under the job folder (`--jobs`);
   `url` serves it from the API.

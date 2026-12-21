@@ -1,7 +1,9 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from reelforge.modules.workflows import Workflow, loops, reaches
+from pydantic import BaseModel, ConfigDict
+
+from reelforge.modules.workflows import Workflow, loops, reaches, template, with_params
 
 JobStatus = Literal["queued", "running", "waiting", "done", "failed"]
 StepStatus = Literal["pending", "running", "waiting", "done", "failed", "skipped"]
@@ -10,6 +12,21 @@ StreamEventName = Literal["step", "node", "scene", "job"]
 TOPIC_NODE_TYPE = "topic"
 SETTLED = frozenset[JobStatus](("done", "failed", "waiting"))
 REGENERABLE = frozenset[JobStatus](("done", "failed"))
+
+
+class JobProviders(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    voice: Literal["kokoro", "elevenlabs"] = "kokoro"
+
+
+def job_workflow_for(
+    topic: str, workflow: Workflow | None = None, providers: JobProviders | None = None
+) -> Workflow:
+    chosen = workflow or template()
+    if providers is not None and "voice" in providers.model_fields_set:
+        chosen = with_params(chosen, "voice", provider=providers.voice)
+    return with_params(chosen, "topic", text=topic)
 
 
 @dataclass(frozen=True)

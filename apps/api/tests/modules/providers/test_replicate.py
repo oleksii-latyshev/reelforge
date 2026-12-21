@@ -6,7 +6,7 @@ import pytest
 
 from reelforge.modules.providers.domain.media import ClipRequest, ImageRequest
 from reelforge.modules.providers.errors import ImageError
-from reelforge.modules.providers.infra.cloud.polling import Backoff
+from reelforge.modules.providers.infra.cloud.polling import Backoff, Retries
 from reelforge.modules.providers.infra.cloud.replicate import (
     ReplicateImages,
     ReplicateMotion,
@@ -38,7 +38,9 @@ def replicate_routes(recorded: Recorded, model: str, done: str, media: str) -> d
 
 
 def runner(replay: Replay) -> ReplicateRunner:
-    return ReplicateRunner(FAKE_KEY, replay.client(), replay.sleep, Backoff(initial=1, factor=2))
+    return ReplicateRunner(
+        FAKE_KEY, replay.client(), Retries(replay.sleep, Backoff(initial=1, factor=2))
+    )
 
 
 def test_replicate_images_create_poll_and_download(recorded: Recorded) -> None:

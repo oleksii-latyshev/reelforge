@@ -14,14 +14,17 @@ feature is split into `helpers / services / model / components`:
 ```text
 apps/api/reelforge/
   app.py                 composition root: settings → adapters → services → routers; nothing else
-  cli.py, worker.py      other entry points: parse arguments, build the same services, run
+  cli.py, worker.py,     other entry points: read the settings, parse arguments, build the same
+  mcp_server.py          services, run; no module imports them
   core/                  cross-cutting infrastructure used by every module
     api_error.py         ApiError { code, message } and the one exception handler that writes it
     database.py          SQLite connection, migrations
-    settings.py          paths and environment, read once at startup
+    settings.py          one frozen `Settings`: paths, URLs, provider keys and notification
+                         channels, read from the environment once by each entry point
     clock.py             Clock port (real + fake) so time-dependent rules are testable
     process.py           bounded child-process runner (timeouts, private temp folders)
-  shared/                product-agnostic helpers: no jobs, workflows or providers in them
+  shared/                product-agnostic helpers (the `JsonValue` type): no jobs, workflows or
+                         providers in them
   modules/
     <module>/            jobs, workflows, saved_workflows, steps, providers, notifications, mcp
       __init__.py        public surface: imports only what other modules and app.py use
@@ -39,7 +42,8 @@ Dependency direction inside a module: `routes → service → domain`, `service 
 but the standard library, Pydantic and other modules' `domain`. Modules talk to each other through
 the other module's `__init__.py`, never its internals. A module that grows past ~10 files splits
 into sub-modules, not into `utils.py`. Across the package, imports go
-`app → modules → core → shared`: `core` and `shared` never import a module.
+`app → modules → core → shared`: `core` and `shared` never import a module, and nothing under
+`modules/`, `core/` or `shared/` imports an entry point (`app`, `cli`, `worker`, `mcp_server`).
 [import-linter](https://import-linter.readthedocs.io) contracts in the root `pyproject.toml`
 enforce these rules (`lint-imports`, run by `bun run lint`).
 
@@ -48,17 +52,17 @@ Why: `app.py` held request models, SQL reads, file serving and every route in on
 directly. Slicing by module and layering inside makes each rule testable without SQLite, FastAPI or
 a model, and keeps routes from reaching into storage.
 
-Modules, and the legacy package each one replaces:
+Modules:
 
-| Module | Owns | Replaces |
-| --- | --- | --- |
-| `jobs` | creating, listing, retrying and reviewing jobs; job files; job events; the job queue the worker claims from | `app.py`, `queue/` (moved) |
-| `workflows` | the graph model, the node registry, its check, templates, sharing, the scheduler, cache and loops, running and regenerating a job; layered `routes · contracts · service · infra · errors · domain`, with a pure domain (no provider, step or SDK import) | `workflow/`, `workflow_routes.py` (moved) |
-| `saved_workflows` | the user's saved workflows | `queue/saved.py` and most of `workflow_routes.py` (moved: the pilot) |
-| `steps` | each node's work (script, keyframes, voice, subtitles, depth, motion, assemble, agent) and the model manager; layered `service · infra · errors · domain`, and never imports the workflows module; a step with many inputs takes one request object | `pipeline/` (moved) |
-| `providers` | the ports each step uses, the value types and errors that cross them, and the local and cloud adapters; layered `infra · ports · errors · domain`, imports nothing above it (no step, workflow or job code), and its adapters are reached only through the module's public API | `providers/` (moved) |
-| `notifications` | webhook and macOS notifications | `notify.py` |
-| `mcp` | the MCP server, an inbound adapter over the `jobs` and `workflows` services | `mcp/` |
+| Module | Owns |
+| --- | --- |
+| `jobs` | creating, listing, retrying and reviewing jobs; job files; job events; the job queue the worker claims from; running one claimed job (`runner`, beside `service`); the workflow a job runs |
+| `workflows` | the graph model, the node registry, its check, templates, sharing, the scheduler, cache and loops, running and regenerating a job, the default provider factories; layered `routes · contracts · service · infra · errors · domain`, with a pure domain (no provider, step or SDK import) |
+| `saved_workflows` | the user's saved workflows |
+| `steps` | each node's work (script, keyframes, voice, subtitles, depth, motion, assemble, agent) and the model manager; layered `service · infra · errors · domain`, and never imports the workflows module; a step with many inputs takes one request object |
+| `providers` | the ports each step uses, the value types and errors that cross them, and the local and cloud adapters; layered `infra · ports · errors · domain`, imports nothing above it (no step, workflow or job code), and its adapters are reached only through the module's public API |
+| `notifications` | the event a finished job sends and its webhook and macOS channels; layered `service · infra · ports · errors · domain`; a failing channel is logged and never fails the job |
+| `mcp` | the MCP server for other agents: an HTTP client of the API, layered `tools · service · infra · ports · errors · domain`, importing no other module and no `core` |
 
 ## 2. Routes
 
@@ -151,9 +155,15 @@ FastAPI puts it in the OpenAPI document.
   torch, transformers) are imported inside the function that loads the model, only in
   `modules/providers/infra/local/`, each import line carrying `# noqa: PLC0415`. CI on Linux never
   imports them.
-- Modules that have not moved to a module yet are listed in
-  `[tool.ruff.lint.per-file-ignores]`. The conventions check skips the same paths. The list only
-  shrinks.
+- `[tool.ruff.lint.per-file-ignores]` holds only `apps/api/tests/**` and `apps/api/scripts/**`
+  (standalone uv scripts). Nothing under `reelforge/` is exempt; a new rule violation is fixed, not
+  listed.
+- Entry points write with `sys.stdout.write`, not `print` (`T201`).
+- The environment is read in one place: `core/settings.py`. No other module touches `os.environ`;
+  the entry points call `Settings.from_environment()` once and pass what they need down. The one
+  process-wide piece of state is the set of provider keys that are present (`use_keys` in the
+  workflows module): Pydantic validates a workflow, including "this provider needs its key", where
+  no argument can reach it.
 
 ## 7. Tests
 

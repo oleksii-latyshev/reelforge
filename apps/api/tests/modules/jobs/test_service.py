@@ -1,9 +1,11 @@
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from reelforge.cli import JobProviders
+from reelforge.core import ELEVENLABS_KEY
+from reelforge.modules.jobs import JobProviders
 from reelforge.modules.jobs.domain import JobState, StreamEvent
 from reelforge.modules.jobs.errors import (
     ElevenLabsKeyMissingError,
@@ -17,7 +19,6 @@ from reelforge.modules.jobs.errors import (
     SceneNotFoundError,
 )
 from reelforge.modules.jobs.service import JobService
-from reelforge.modules.providers import KEY_VARIABLE
 from reelforge.modules.workflows import template
 from tests.modules.jobs.builders import STEPS, TOPIC, a_scene
 from tests.modules.jobs.fakes import FakeFolders, InMemoryJobStore
@@ -63,11 +64,11 @@ def test_only_the_voice_the_request_chose_is_stored(
     assert store.records[kokoro.record.id].providers == '{"voice":"kokoro"}'
 
 
-def test_elevenlabs_needs_its_key(service: JobService, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_elevenlabs_needs_its_key(service: JobService, provider_keys: Callable[..., None]) -> None:
     with pytest.raises(ElevenLabsKeyMissingError):
         service.create(TOPIC, JobProviders(voice="elevenlabs"), None)
 
-    monkeypatch.setenv(KEY_VARIABLE, "test-key")
+    provider_keys(ELEVENLABS_KEY)
     assert service.create(TOPIC, JobProviders(voice="elevenlabs"), None).record.status == "queued"
 
 

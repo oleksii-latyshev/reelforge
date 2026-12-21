@@ -1,9 +1,8 @@
 import hashlib
 import json
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
-
-import pytest
 
 from reelforge.modules.steps import read_script, write_script
 from reelforge.modules.workflows import Workflow, job_workflow, plan, run_workflow, with_params
@@ -40,9 +39,9 @@ def test_a_finished_workflow_is_all_cache_hits(tmp_path: Path) -> None:
 
 
 def test_a_changed_param_redoes_that_node_and_nothing_upstream(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, provider_keys: Callable[..., None]
 ) -> None:
-    monkeypatch.setenv("FAL_KEY", "test-key")
+    provider_keys("FAL_KEY")
     run_workflow(drawing("keyframes"), tmp_path, fakes(Models()), QUIET)
     models = Models()
     providers, created = counting(models)

@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 from reelforge.modules.steps import (
     GB,
@@ -19,7 +18,7 @@ from reelforge.modules.workflows.domain.node_types import NODE_TYPES
 from reelforge.modules.workflows.domain.workflow import Workflow, order
 from reelforge.modules.workflows.errors import AwaitingReviewError, TopicMissingError
 from reelforge.modules.workflows.infra.approvals import approved
-from reelforge.modules.workflows.infra.providers import Providers, default_providers
+from reelforge.modules.workflows.infra.providers import Providers
 from reelforge.modules.workflows.service.cache import Check, check, scene_keys
 from reelforge.modules.workflows.service.context import Attempt, Job, Progress, Run
 from reelforge.modules.workflows.service.layout import WORKFLOW_FILE, loop_of, video_file
@@ -88,18 +87,17 @@ def report_done(prefix: str, metrics: StepMetrics, progress: Progress) -> None:
 def run_workflow(
     workflow: Workflow,
     job_dir: Path,
-    providers: Providers | None = None,
+    providers: Providers,
     progress: Progress | None = None,
 ) -> Path | None:
     progress = progress or Progress()
     for node in workflow.of_type("topic"):
         if not node.params["text"].strip():
             raise TopicMissingError(node.id)
-    factories: dict[str, Callable[[], Any]] = {**default_providers(), **(providers or {})}
     job_dir.mkdir(parents=True, exist_ok=True)
     write_atomic(job_dir / WORKFLOW_FILE, workflow.model_dump_json(by_alias=True, indent=2) + "\n")
     job = Job(workflow, job_dir)
-    run = Run(factories, Loaded(), progress)
+    run = Run(providers, Loaded(), progress)
     plan_order = order(workflow)
     in_loop = loop_of(workflow)
     try:

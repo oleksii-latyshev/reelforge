@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reelforge.app import create_app
+from reelforge.core import Settings
 from reelforge.modules.workflows.domain.providers import PROVIDERS
 
 STEPS = ("script", "keyframes", "depth", "voice", "subtitles", "motion", "assemble")
@@ -13,7 +14,7 @@ STEPS = ("script", "keyframes", "depth", "voice", "subtitles", "motion", "assemb
 
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
-    with TestClient(create_app(tmp_path / "jobs")) as client:
+    with TestClient(create_app(Settings(jobs=tmp_path / "jobs"))) as client:
         yield client
 
 

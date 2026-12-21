@@ -1,6 +1,7 @@
-import os
+from collections.abc import Iterable
 from dataclasses import dataclass
 
+from reelforge.core.settings import ELEVENLABS_KEY, FAL_KEY, REPLICATE_KEY
 from reelforge.modules.workflows.domain.violations import ProviderKeyMissingError
 
 
@@ -14,10 +15,6 @@ class Provider:
     def local(self) -> bool:
         return self.key is None
 
-
-FAL_KEY = "FAL_KEY"
-REPLICATE_KEY = "REPLICATE_API_TOKEN"
-ELEVENLABS_KEY = "ELEVENLABS_API_KEY"
 
 PROVIDERS: dict[str, Provider] = {
     "ollama": Provider("Ollama, Qwen3 8B"),
@@ -36,12 +33,24 @@ PROVIDERS: dict[str, Provider] = {
 }
 
 
+KEYS_SET: set[str] = set()
+
+
+def use_keys(names: Iterable[str]) -> None:
+    KEYS_SET.clear()
+    KEYS_SET.update(names)
+
+
+def has_key(variable: str) -> bool:
+    return variable in KEYS_SET
+
+
 def is_available(provider: Provider) -> bool:
-    return provider.key is None or bool(os.environ.get(provider.key))
+    return provider.key is None or has_key(provider.key)
 
 
 def available(provider: str) -> str:
     key = PROVIDERS[provider].key
-    if key is not None and not os.environ.get(key):
+    if key is not None and not has_key(key):
         raise ProviderKeyMissingError(provider, key)
     return provider

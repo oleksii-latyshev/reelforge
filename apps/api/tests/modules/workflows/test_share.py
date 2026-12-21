@@ -1,5 +1,5 @@
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reelforge.app import create_app
-from reelforge.core import connect
+from reelforge.core import Settings, connect
 from reelforge.modules.jobs import ClaimedJob, SqliteJobStore
 from reelforge.modules.workflows import template
 
@@ -16,7 +16,7 @@ NOTE = {"id": "note-1", "text": "Slow step", "position": {"x": 0, "y": 320}}
 
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
-    with TestClient(create_app(tmp_path / "jobs")) as client:
+    with TestClient(create_app(Settings(jobs=tmp_path / "jobs"))) as client:
         yield client
 
 
@@ -44,9 +44,9 @@ def refusal(client: TestClient, content: object) -> str:
 
 
 def test_an_unfinished_workflow_and_one_without_its_key_can_be_kept(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, provider_keys: Callable[..., None]
 ) -> None:
-    monkeypatch.delenv("FAL_KEY", raising=False)
+    provider_keys()
     workflow = named("Draft", edges=[])
     workflow["nodes"][2]["params"]["provider"] = "fal-flux"
 
@@ -122,7 +122,7 @@ def test_a_database_from_before_saved_workflows_opens(tmp_path: Path) -> None:
         del definition["notes"]
         db.execute("UPDATE workflows SET definition = ?", (json.dumps(definition),))
 
-    with TestClient(create_app(tmp_path / "jobs")) as client:
+    with TestClient(create_app(Settings(jobs=tmp_path / "jobs"))) as client:
         assert client.get("/api/workflows").json() == []
         assert client.get(f"/api/jobs/{job}/workflow").json()["notes"] == []
         assert save(client, named("Reel"))["name"] == "Reel"

@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
@@ -113,11 +114,11 @@ def test_a_loop_without_a_round_limit_is_refused() -> None:
         )
 
 
-def test_a_cloud_provider_needs_its_key(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_cloud_provider_needs_its_key(provider_keys: Callable[..., None]) -> None:
     with pytest.raises(WorkflowError, match="needs ELEVENLABS_API_KEY, which is not set"):
         with_params(template(), "voice", provider="elevenlabs")
 
-    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
+    provider_keys("ELEVENLABS_API_KEY")
     voice = with_params(template(), "voice", provider="elevenlabs").node("voice")
     assert voice.params == {"provider": "elevenlabs"}
 
