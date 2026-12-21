@@ -132,7 +132,8 @@ comes in four pull requests:
    ([pipeline](../architecture/pipeline.md#loops)); the checks before a run accept the loop, and the
    canvas draws it as "Up to 3 rounds".
 3. **Review:** a step that pauses the job until the user approves the script, and resumes it after
-   a restart.
+   a restart ([pipeline](../architecture/pipeline.md#review)); the editor, the webhook, macOS and
+   the MCP server say it waits, and the user approves from the job screen or over MCP.
 4. **Template:** "Explainer with critic", runnable from Create.
 
 - **Done when:** the "Explainer with critic" template runs end to end, the loop stops at its

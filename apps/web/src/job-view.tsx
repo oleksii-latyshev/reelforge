@@ -7,11 +7,12 @@ type Props = {
   job: Job;
   notice: string | null;
   onRetry: () => void;
+  onApprove: () => void;
   onRegenerate: (number: number, imagePrompt: string) => Promise<void>;
   onNewVideo: () => void;
 };
 
-export function JobView({ job, notice, onRetry, onRegenerate, onNewVideo }: Props) {
+export function JobView({ job, notice, onRetry, onApprove, onRegenerate, onNewVideo }: Props) {
   return (
     <>
       <section className="card" aria-labelledby="progress-title">
@@ -42,7 +43,14 @@ export function JobView({ job, notice, onRetry, onRegenerate, onNewVideo }: Prop
             );
           })}
         </ol>
-        <JobProblem job={job} notice={notice} onRetry={onRetry} onNewVideo={onNewVideo} />
+        <JobProblem
+          job={job}
+          notice={notice}
+          onRetry={onRetry}
+          onApprove={onApprove}
+          onNewVideo={onNewVideo}
+          scenesBelow
+        />
       </section>
 
       {job.scenes.length > 0 && <SceneGrid job={job} onRegenerate={onRegenerate} />}

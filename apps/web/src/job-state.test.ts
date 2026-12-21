@@ -117,6 +117,12 @@ describe('describeJob', () => {
     const steps = [step({ name: 'voice', status: 'failed' })];
     expect(describeJob(job({ status: 'failed', steps }))).toBe('Voice step failed');
   });
+
+  it('says when the script waits for a review', () => {
+    expect(describeJob(job({ status: 'waiting' }))).toBe('The script waits for your review');
+    const review = step({ name: 'review', status: 'waiting' });
+    expect([stepDetail(review), stepFill(review)]).toEqual(['Needs your review', 0]);
+  });
 });
 
 describe('step display', () => {

@@ -8,8 +8,9 @@ only edits the scene in `script.json`; deleting its outputs shows the change at 
 from pathlib import Path
 
 from reelforge.pipeline.script import read_script, script_path, write_script
-from reelforge.workflow.engine import first_folder, job_workflow
-from reelforge.workflow.model import loops, reaches
+from reelforge.workflow import review
+from reelforge.workflow.engine import first_folder, input_folders, job_workflow
+from reelforge.workflow.model import Workflow, loops, reaches
 from reelforge.workflow.nodes import NODE_TYPES
 
 
@@ -53,6 +54,10 @@ def regenerate_scene(job_dir: Path, number: int, image_prompt: str | None = None
     else:
         scene.seed += 1
     write_script(script, folder)
+    # The user edited the script after approving it: the edit needs no second approval.
+    for node_id, script_folder in reviewed(workflow, job_dir):
+        if (job_dir / node_id / review.APPROVAL_FILE).exists():
+            review.approve(script_folder, job_dir / node_id)
     deleted = []
     # A critic in a loop judged the script before this edit; asking it again would rewrite the
     # script the user just changed.
@@ -70,3 +75,24 @@ def regenerate_scene(job_dir: Path, number: int, image_prompt: str | None = None
                 path.unlink()
                 deleted.append(path)
     return deleted
+
+
+def reviewed(workflow: Workflow, job_dir: Path) -> list[tuple[str, Path]]:
+    """Every review step whose script is written, with the folder of that script."""
+    found = []
+    for node in workflow.of_type("review"):
+        folder = input_folders(workflow, node, job_dir)["script"]
+        if script_path(folder).exists():
+            found.append((node.id, folder))
+    return found
+
+
+def approve(job_dir: Path) -> list[str]:
+    """Approve the script of every review that has one, as it is now; return their ids."""
+    workflow = job_workflow(job_dir)
+    approved = []
+    for node_id, folder in reviewed(workflow, job_dir):
+        if not review.approved(folder, job_dir / node_id):
+            review.approve(folder, job_dir / node_id)
+            approved.append(node_id)
+    return approved

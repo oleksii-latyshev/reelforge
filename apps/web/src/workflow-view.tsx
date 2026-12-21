@@ -17,6 +17,7 @@ export type ViewProps = {
   notice: string | null;
   onRun: () => Promise<void>;
   onRetry: () => void;
+  onApprove: () => void;
   onNewVideo: () => void;
 };
 
@@ -49,7 +50,9 @@ export function WorkflowView(props: ViewProps) {
           job={problemJob}
           notice={notice}
           onRetry={props.onRetry}
+          onApprove={props.onApprove}
           onNewVideo={props.onNewVideo}
+          scenesBelow={false}
         />
       </div>
       {error && (

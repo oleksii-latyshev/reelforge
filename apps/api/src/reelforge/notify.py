@@ -1,5 +1,5 @@
-"""Job notifications: tell the owner when a job is done or failed (docs/architecture/overview.md ›
-Notifications).
+"""Job notifications: tell the owner when a job is done, failed or waiting for a review
+(docs/architecture/overview.md › Notifications).
 
 `notify(event)` sends one `JobEvent` through every channel the environment turns on: a webhook
 (`REELFORGE_WEBHOOK_URL`) and a macOS notification (`REELFORGE_MACOS_NOTIFY=1`). A failing channel
@@ -36,6 +36,17 @@ TIMEOUT = httpx.Timeout(5.0)
 # Three tries within about ten seconds: a receiver that is down longer misses the event.
 BACKOFF = Backoff(initial=1.0, factor=2.0, maximum=4.0, attempts=3)
 
+EVENTS: dict[str, Literal["job.done", "job.failed", "job.waiting"]] = {
+    "done": "job.done",
+    "failed": "job.failed",
+    "waiting": "job.waiting",
+}
+TITLES = {
+    "done": "Reelforge: video ready",
+    "failed": "Reelforge: job failed",
+    "waiting": "Reelforge: the script needs your review",
+}
+
 log = logging.getLogger(__name__)
 
 
@@ -43,10 +54,10 @@ log = logging.getLogger(__name__)
 class JobEvent:
     """What the webhook receives as JSON; fields are `None` when not known."""
 
-    event: Literal["job.done", "job.failed"]
+    event: Literal["job.done", "job.failed", "job.waiting"]
     job_id: str
     topic: str
-    status: Literal["done", "failed"]
+    status: Literal["done", "failed", "waiting"]
     failed_step: str | None
     error: str | None
     video_path: str | None  # absolute path of the final MP4 on the worker's disk
@@ -90,8 +101,8 @@ def macos(run: Callable[..., Any] = subprocess.run) -> Channel:
     """Show a notification with `osascript`; the text is passed as arguments, never as script."""
 
     def send(event: JobEvent) -> None:
-        title = "Reelforge: video ready" if event.status == "done" else "Reelforge: job failed"
-        message = event.topic if event.status == "done" else f"{event.topic}: {event.error}"
+        title = TITLES[event.status]
+        message = f"{event.topic}: {event.error}" if event.status == "failed" else event.topic
         script = [
             "on run argv",
             "display notification (item 2 of argv) with title (item 1 of argv)",
@@ -123,11 +134,11 @@ def notify(event: JobEvent, to: list[Channel] | None = None) -> None:
 
 
 def job_event(db: sqlite3.Connection, job_id: str, job_dir: Path) -> JobEvent:
-    """The event for a job that has reached `done` or `failed`, read from the queue."""
+    """The event for a job that has reached `done`, `failed` or `waiting`, read from the queue."""
     job = store.get_job(db, job_id)
     status = job["status"] if job else None
-    if job is None or status not in ("done", "failed"):
-        raise ValueError(f"Job {job_id} has not finished")
+    if job is None or status not in ("done", "failed", "waiting"):
+        raise ValueError(f"Job {job_id} has not finished or stopped for a review")
     steps = store.get_steps(db, job_id)
     failed = next((step for step in steps if step["status"] == "failed"), None)
     seconds = [step["seconds"] for step in steps if step["seconds"] is not None]
@@ -135,10 +146,10 @@ def job_event(db: sqlite3.Connection, job_id: str, job_dir: Path) -> JobEvent:
     video = video_file(job_workflow(job_dir), job_dir)
     has_video = status == "done" and video is not None and video.exists()
     return JobEvent(
-        event="job.done" if status == "done" else "job.failed",
+        event=EVENTS[status],
         job_id=job_id,
         topic=job["topic"],
-        status="done" if status == "done" else "failed",
+        status=status,
         failed_step=failed["name"] if failed else None,
         error=failed["error"] if failed else None,
         video_path=str(video.resolve()) if video and has_video else None,
@@ -153,7 +164,8 @@ def job_event(db: sqlite3.Connection, job_id: str, job_dir: Path) -> JobEvent:
 
 
 def notify_job(db: sqlite3.Connection, job_id: str, job_dir: Path) -> None:
-    """Notify that a job finished, in the background so a slow receiver never holds the worker."""
+    """Notify that a job finished or waits for a review, in the background so a slow receiver
+    never holds the worker."""
     try:
         event = job_event(db, job_id, job_dir)
     except Exception:

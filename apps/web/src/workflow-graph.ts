@@ -78,6 +78,8 @@ export function runDetail(step: Step, critique?: Critique, rounds?: number): str
   switch (step.status) {
     case 'pending':
       return 'Waiting';
+    case 'waiting':
+      return 'Needs your review';
     case 'running':
       if (rounds !== undefined && step.round !== null) return `Round ${step.round} of ${rounds}`;
       return capitalize(sceneText(step) ?? 'running');

@@ -4,6 +4,8 @@ import type { Job, JobEvent, Step } from './api.js';
 // any other id goes by that id.
 const STEP_LABELS: Record<string, { short: string; doing: string }> = {
   script: { short: 'Script', doing: 'Writing the script' },
+  agent: { short: 'Critic', doing: 'Critiquing the script' },
+  review: { short: 'Review', doing: 'Passing the approved script on' },
   keyframes: { short: 'Keyframes', doing: 'Drawing keyframes' },
   depth: { short: 'Depth', doing: 'Estimating depth' },
   voice: { short: 'Voice', doing: 'Recording the voice-over' },
@@ -47,6 +49,8 @@ export function describeJob(job: Job): string {
   switch (job.status) {
     case 'queued':
       return 'Waiting for the worker to start';
+    case 'waiting':
+      return 'The script waits for your review';
     case 'done':
       return job.video ? 'Your video is ready' : 'Finished. This workflow makes no video.';
     case 'failed': {
@@ -71,6 +75,7 @@ export function stepFill(step: Step): number | null {
     case 'failed':
       return 1;
     case 'pending':
+    case 'waiting':
       return 0;
     case 'running':
       return step.scenes_total ? step.scenes_done / step.scenes_total : null;
@@ -82,6 +87,8 @@ export function stepDetail(step: Step): string {
   switch (step.status) {
     case 'pending':
       return 'Waiting';
+    case 'waiting':
+      return 'Needs your review';
     case 'skipped':
       return 'Skipped';
     case 'failed':

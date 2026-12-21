@@ -6,8 +6,8 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import type { Job, JobStatus, Step, Workflow } from '../src/api.js';
-import { critiqueFile, firstRound, nextRound } from './mock-critic.js';
+import { isFinal, type Job, type JobStatus, type Step, type Workflow } from '../src/api.js';
+import { critiqueFile, firstRound, nextRound, RESUMES, startStatus } from './mock-critic.js';
 import { readBody, send, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
 import { refusal } from './mock-regenerate.js';
@@ -74,8 +74,9 @@ export function mockApi(): Plugin {
   ): Promise<void> {
     if (!action && req.method === 'GET') send(res, 200, mock.job);
     else if (action === 'events') openStream(mock, res);
-    else if (action === 'retry' && req.method === 'POST') retry(mock, res);
-    else if (action === 'scenes' && file[1] === 'regenerate' && req.method === 'POST') {
+    else if (req.method === 'POST' && (action === 'retry' || action === 'review')) {
+      resume(mock, res, RESUMES[action]);
+    } else if (action === 'scenes' && file[1] === 'regenerate' && req.method === 'POST') {
       await regenerate(mock, Number(file[0]), req, res);
     } else if (action === 'files') await sendFile(mock, file.join('/'), res);
     else send(res, 404, { detail: 'Not found.' });
@@ -101,16 +102,17 @@ export function mockApi(): Plugin {
     send(res, 201, mock.job);
   }
 
-  function retry(mock: MockJob, res: ServerResponse): void {
-    if (mock.job.status !== 'failed') {
-      send(res, 409, { detail: 'Only a failed job can be retried.' });
+  /** Retries a failed job, or approves a waiting job's script: its review then finishes. */
+  function resume(mock: MockJob, res: ServerResponse, from: 'failed' | 'waiting'): void {
+    if (mock.job.status !== from) {
+      const detail = from === 'failed' ? 'a failed job can be retried' : 'a waiting job approved';
+      send(res, 409, { detail: `Only ${detail}.` });
       return;
     }
     mock.job.status = 'queued';
-    for (const step of mock.job.steps) {
-      if (step.status === 'failed') {
-        Object.assign(step, { status: 'pending', error: null, scenes_done: 0 });
-      }
+    for (const step of mock.job.steps.filter(({ status }) => status === from)) {
+      const status = from === 'waiting' ? 'running' : 'pending';
+      Object.assign(step, { status, error: null, scenes_done: 0 });
     }
     run(mock);
     send(res, 202, mock.job);
@@ -203,7 +205,7 @@ export function mockApi(): Plugin {
     for (const again of nextRound(job, mock.workflow, step)) push(mock, 'step', again);
     if (step.name === 'script' && step.status === 'done') writeScript(mock);
     if (step.name === 'keyframes') drawKeyframe(mock, step.scenes_done);
-    if (step.status === 'failed') setJob(mock, 'failed');
+    if (step.status === 'failed' || step.status === 'waiting') setJob(mock, step.status);
   }
 
   function writeScript(mock: MockJob): void {
@@ -240,7 +242,7 @@ export function mockApi(): Plugin {
 
   function advance(mock: MockJob, step: Step): void {
     if (step.status === 'pending') {
-      step.status = 'running';
+      step.status = startStatus(mock.workflow, step.name);
       mock.ticks = 0;
     } else if (step.name === 'voice' && mock.failOnce && step.scenes_done === 2) {
       mock.failOnce = false;
@@ -259,7 +261,7 @@ export function mockApi(): Plugin {
   function setJob(mock: MockJob, status: JobStatus): void {
     mock.job.status = status;
     push(mock, 'job', { status, video: mock.job.video });
-    if (status === 'done' || status === 'failed') {
+    if (isFinal(status)) {
       if (mock.timer) clearInterval(mock.timer);
       for (const stream of mock.streams) stream.end();
       mock.streams.clear();
@@ -275,7 +277,7 @@ export function mockApi(): Plugin {
     for (const step of mock.job.steps) write(res, 'step', step);
     for (const scene of mock.job.scenes) write(res, 'scene', scene);
     write(res, 'job', { status: mock.job.status, video: mock.job.video });
-    if (mock.job.status === 'done' || mock.job.status === 'failed') {
+    if (isFinal(mock.job.status)) {
       res.end();
       return;
     }

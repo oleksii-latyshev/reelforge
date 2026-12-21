@@ -36,8 +36,10 @@ CREATE TABLE IF NOT EXISTS jobs (
     topic TEXT NOT NULL,
     providers TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL DEFAULT 'queued'
-        CHECK (status IN ('queued', 'running', 'done', 'failed')),
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+        CHECK (status IN ('queued', 'running', 'waiting', 'done', 'failed')),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    -- NULL: a job from before workflows, which runs the `explainer-reel` template.
+    workflow_id TEXT REFERENCES workflows (id)
 );
 CREATE TABLE IF NOT EXISTS node_runs (
     job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
@@ -45,7 +47,7 @@ CREATE TABLE IF NOT EXISTS node_runs (
     node_id TEXT NOT NULL,
     type TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending', 'running', 'done', 'failed', 'skipped')),
+        CHECK (status IN ('pending', 'running', 'waiting', 'done', 'failed', 'skipped')),
     scenes_done INTEGER NOT NULL DEFAULT 0,
     scenes_total INTEGER,
     seconds REAL,
@@ -89,7 +91,39 @@ def connect(path: Path) -> sqlite3.Connection:
                 """
             )
             db.execute("DROP TABLE steps")
+    allow_waiting(db)
     return db
+
+
+def allow_waiting(db: sqlite3.Connection) -> None:
+    """Give a database from before the review step the `waiting` status.
+
+    SQLite cannot change a CHECK constraint, so each table is copied into one created from SCHEMA.
+    Foreign keys are off meanwhile, so dropping `jobs` keeps the node runs that refer to it.
+    """
+    db.execute("PRAGMA foreign_keys = OFF")
+    try:
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            for table in ("jobs", "node_runs"):
+                (sql,) = db.execute(
+                    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
+                ).fetchone()
+                if "'waiting'" in sql:
+                    continue
+                # The columns are SCHEMA's: the migrations above have added the missing ones.
+                columns = ", ".join(
+                    row["name"] for row in db.execute(f"PRAGMA table_info({table})")
+                )
+                start = SCHEMA.index(f"CREATE TABLE IF NOT EXISTS {table} (")
+                db.execute(
+                    SCHEMA[start : SCHEMA.index(";", start)].replace(table, f"{table}_new", 1)
+                )
+                db.execute(f"INSERT INTO {table}_new ({columns}) SELECT {columns} FROM {table}")
+                db.execute(f"DROP TABLE {table}")
+                db.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
+    finally:
+        db.execute("PRAGMA foreign_keys = ON")
 
 
 def save_workflow(db: sqlite3.Connection, workflow: Workflow) -> str:
@@ -220,6 +254,30 @@ def get_steps(db: sqlite3.Connection, job_id: str) -> list[sqlite3.Row]:
         """,
         (job_id,),
     ).fetchall()
+
+
+def wait_for_review(db: sqlite3.Connection, job_id: str, node_id: str) -> None:
+    """Stop a running job at a review: the job and the review `waiting`."""
+    with db:
+        db.execute(
+            "UPDATE node_runs SET status = 'waiting' WHERE job_id = ? AND node_id = ?",
+            (job_id, node_id),
+        )
+        db.execute("UPDATE jobs SET status = 'waiting' WHERE id = ?", (job_id,))
+
+
+def approve_review(db: sqlite3.Connection, job_id: str) -> bool:
+    """Queue a `waiting` job again with its review `pending`; False if it is not waiting."""
+    with db:
+        changed = db.execute(
+            "UPDATE jobs SET status = 'queued' WHERE id = ? AND status = 'waiting'", (job_id,)
+        ).rowcount
+        if changed:
+            db.execute(
+                "UPDATE node_runs SET status = 'pending' WHERE job_id = ? AND status = 'waiting'",
+                (job_id,),
+            )
+    return changed == 1
 
 
 def retry_job(db: sqlite3.Connection, job_id: str) -> bool:

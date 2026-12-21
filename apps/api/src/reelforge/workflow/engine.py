@@ -33,6 +33,7 @@ from reelforge.pipeline.manager import (
 )
 from reelforge.pipeline.script import Feedback, read_script, write_script
 from reelforge.workflow import loop as rounds_on_disk
+from reelforge.workflow import review
 from reelforge.workflow.loop import Measured, Round
 from reelforge.workflow.model import (
     Loop,
@@ -242,6 +243,9 @@ def run_workflow(
     `on_scenes` gets the number of finished scenes of a per-scene node as it starts, which is not 0
     for a resumed one, and after every scene. `on_round` gets the round a loop's writer and critic
     are in as it starts, and the number of rounds once the loop has ended.
+
+    A review whose script is not approved raises `review.AwaitingReview` before it starts, after
+    the model is released; approving the script and running again goes on from that review.
     """
     for node in workflow.of_type("topic"):
         if not node.params["text"].strip():
@@ -264,6 +268,11 @@ def run_workflow(
                     run_loop(workflow, loop, job_dir, hasher, factories, loaded, callbacks)
                 continue
             state = check(workflow, node, job_dir, hasher)
+            if not state.hit and node.type == "review":
+                script = input_folders(workflow, node, job_dir)["script"]
+                if not review.approved(script, job_dir / node.id):
+                    report(f"{prefix} waits for the script to be approved")
+                    raise review.AwaitingReview(node.id)
             if state.hit:
                 if state.adopted:
                     per_scene = NODE_TYPES[node.type].suffix is not None

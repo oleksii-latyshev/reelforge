@@ -20,7 +20,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ValidationError, field_validator
 
 from reelforge.cli import JobProviders, job_workflow_for
-from reelforge.pipeline.job import JobError, regenerate_scene
+from reelforge.pipeline.job import JobError, approve, regenerate_scene
 from reelforge.pipeline.keyframes import keyframe_path
 from reelforge.pipeline.script import Script, read_script, script_path
 from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
@@ -45,8 +45,8 @@ MAX_TOPIC = 200
 MAX_IMAGE_PROMPT = 1000
 MAX_LIST = 100
 
-JobStatus = Literal["queued", "running", "done", "failed"]
-StepStatus = Literal["pending", "running", "done", "failed", "skipped"]
+JobStatus = Literal["queued", "running", "waiting", "done", "failed"]
+StepStatus = Literal["pending", "running", "waiting", "done", "failed", "skipped"]
 
 
 class StepModel(BaseModel):
@@ -410,6 +410,20 @@ def create_app(jobs: Path) -> FastAPI:
         assert job is not None
         return job
 
+    @app.post("/api/jobs/{job_id}/review", status_code=202)
+    def approve_script(job_id: Existing) -> JobModel:
+        """Approve the script a waiting job's review holds, and queue the job to go on."""
+        with closing(connect()) as db:
+            job = store.get_job(db, job_id)
+            assert job is not None
+            if job["status"] != "waiting":
+                raise HTTPException(409, "Only a job that waits for a review can be approved.")
+            approve(jobs / job_id)
+            store.approve_review(db, job_id)
+            answer = read_job(db, job_id, reader(db, jobs, job_id))
+        assert answer is not None
+        return answer
+
     @app.post("/api/jobs/{job_id}/scenes/{number}/regenerate", status_code=202)
     def regenerate(
         job_id: Existing, number: int, request: RegenerateRequest | None = None
@@ -499,7 +513,7 @@ def create_app(jobs: Path) -> FastAPI:
                 if current != last:
                     last = current
                     yield ServerSentEvent(data=current, event="job")
-                    if current.status in ("done", "failed"):
+                    if current.status in ("done", "failed", "waiting"):
                         return
                 await asyncio.sleep(POLL_SECONDS)
 
