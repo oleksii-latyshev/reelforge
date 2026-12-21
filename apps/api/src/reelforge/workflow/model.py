@@ -25,7 +25,7 @@ from reelforge.workflow.nodes import NODE_TYPES, PortType
 
 NODE_ID = r"^[a-z][a-z0-9-]{0,39}$"
 PORT_REF = r"^[a-z][a-z0-9-]{0,39}\.[a-z][a-z0-9_]{0,39}$"
-TEMPLATES = ("explainer-reel",)
+TEMPLATES = ("explainer-reel", "explainer-with-critic")
 MAX_NOTE = 1000
 # Far outside any real canvas; a larger number would make the rest of the graph a dot.
 FAR = 100_000

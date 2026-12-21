@@ -632,6 +632,220 @@
         ],
         "notes": []
       }
+    },
+    {
+      "id": "explainer-with-critic",
+      "workflow": {
+        "version": 1,
+        "name": "Explainer with critic",
+        "nodes": [
+          {
+            "id": "topic",
+            "type": "topic",
+            "params": {
+              "text": ""
+            },
+            "position": {
+              "x": 0.0,
+              "y": 200.0
+            }
+          },
+          {
+            "id": "script",
+            "type": "script",
+            "params": {
+              "provider": "ollama",
+              "instructions": ""
+            },
+            "position": {
+              "x": 240.0,
+              "y": 200.0
+            }
+          },
+          {
+            "id": "critic",
+            "type": "agent",
+            "params": {
+              "role": "critic",
+              "provider": "ollama",
+              "instructions": "",
+              "pass_score": 9
+            },
+            "position": {
+              "x": 480.0,
+              "y": 200.0
+            }
+          },
+          {
+            "id": "review",
+            "type": "review",
+            "params": {},
+            "position": {
+              "x": 720.0,
+              "y": 200.0
+            }
+          },
+          {
+            "id": "keyframes",
+            "type": "keyframes",
+            "params": {
+              "provider": "mflux",
+              "style": ""
+            },
+            "position": {
+              "x": 960.0,
+              "y": 80.0
+            }
+          },
+          {
+            "id": "depth",
+            "type": "depth",
+            "params": {
+              "provider": "depth-anything"
+            },
+            "position": {
+              "x": 1200.0,
+              "y": 80.0
+            }
+          },
+          {
+            "id": "voice",
+            "type": "voice",
+            "params": {
+              "provider": "kokoro"
+            },
+            "position": {
+              "x": 960.0,
+              "y": 320.0
+            }
+          },
+          {
+            "id": "subtitles",
+            "type": "subtitles",
+            "params": {
+              "provider": "whisper"
+            },
+            "position": {
+              "x": 1200.0,
+              "y": 320.0
+            }
+          },
+          {
+            "id": "motion",
+            "type": "motion",
+            "params": {
+              "provider": "parallax",
+              "video": false
+            },
+            "position": {
+              "x": 1440.0,
+              "y": 80.0
+            }
+          },
+          {
+            "id": "assemble",
+            "type": "assemble",
+            "params": {},
+            "position": {
+              "x": 1680.0,
+              "y": 200.0
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "topic.topic",
+            "to": "script.topic",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "critic.script",
+            "max_rounds": null
+          },
+          {
+            "from": "critic.notes",
+            "to": "script.notes",
+            "max_rounds": 3
+          },
+          {
+            "from": "script.script",
+            "to": "review.script",
+            "max_rounds": null
+          },
+          {
+            "from": "review.script",
+            "to": "keyframes.script",
+            "max_rounds": null
+          },
+          {
+            "from": "review.script",
+            "to": "depth.script",
+            "max_rounds": null
+          },
+          {
+            "from": "keyframes.images",
+            "to": "depth.images",
+            "max_rounds": null
+          },
+          {
+            "from": "review.script",
+            "to": "voice.script",
+            "max_rounds": null
+          },
+          {
+            "from": "review.script",
+            "to": "subtitles.script",
+            "max_rounds": null
+          },
+          {
+            "from": "voice.audio",
+            "to": "subtitles.audio",
+            "max_rounds": null
+          },
+          {
+            "from": "review.script",
+            "to": "motion.script",
+            "max_rounds": null
+          },
+          {
+            "from": "keyframes.images",
+            "to": "motion.images",
+            "max_rounds": null
+          },
+          {
+            "from": "depth.depth",
+            "to": "motion.depth",
+            "max_rounds": null
+          },
+          {
+            "from": "voice.audio",
+            "to": "motion.audio",
+            "max_rounds": null
+          },
+          {
+            "from": "review.script",
+            "to": "assemble.script",
+            "max_rounds": null
+          },
+          {
+            "from": "motion.clips",
+            "to": "assemble.clips",
+            "max_rounds": null
+          },
+          {
+            "from": "voice.audio",
+            "to": "assemble.audio",
+            "max_rounds": null
+          },
+          {
+            "from": "subtitles.words",
+            "to": "assemble.words",
+            "max_rounds": null
+          }
+        ],
+        "notes": []
+      }
     }
   ]
 }

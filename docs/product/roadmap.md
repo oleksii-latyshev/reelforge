@@ -120,7 +120,7 @@ The web app shows the workflow as a canvas (`@xyflow/react`) and lets the user c
 - **Not checked:** the last point ran only against a second API with a clean data folder on the same
   Mac, where the exported file opened unchanged and a job was queued with it.
 
-## Stage 12 — Agents
+## Stage 12 — Agents (done)
 
 An Agent node (role, instructions, Ollama model, answer schema), a Critic → Writer loop with a
 required round limit, and a review gate that pauses a run until the user approves the script. It
@@ -134,10 +134,29 @@ comes in four pull requests:
 3. **Review:** a step that pauses the job until the user approves the script, and resumes it after
    a restart ([pipeline](../architecture/pipeline.md#review)); the editor, the webhook, macOS and
    the MCP server say it waits, and the user approves from the job screen or over MCP.
-4. **Template:** "Explainer with critic", runnable from Create.
+4. **Template:** "Explainer with critic" (topic → script ⇄ critic, up to 3 rounds → review → the
+   usual steps), opened from the Workflows dialog beside the built-in Explainer reel. Its critic
+   has a pass score of 9, so the script goes back with the critic's notes until it scores 9 or
+   the rounds run out; the notes drive the rewrite, and the score is not yet a reliable signal
+   ([critic scores](../engineering/benchmarks.md#critic-scores)).
 
 - **Done when:** the "Explainer with critic" template runs end to end, the loop stops at its
   limit, and a paused run resumes after approval.
+  - The template ran end to end through the API and the worker, then with a pass score of 8: its
+    loop passed in round 1, the job waited at the review, was approved and made a 41 s video
+    ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)). With the pass score of 9 its
+    loop ran all 3 rounds through the engine
+    ([critic scores](../engineering/benchmarks.md#critic-scores)).
+  - The loop stopped at its limit in the run of pull request 2 (three rounds of 8 against a pass
+    score of 9; the best round kept).
+  - A paused run resumed after approval in the run of pull request 3, across a restart of the API
+    and the worker, approved over MCP.
+- **Critic:** on four topics its score was 8 in every round, whether the script changed or not;
+  its notes are specific and the writer acts on some of them. A prompt that ties the score to the
+  notes did not clearly help, so the prompt is unchanged
+  ([benchmarks](../engineering/benchmarks.md#critic-scores)).
+- **Not checked:** a job stopped in the middle of a loop and resumed, and a workflow with two
+  Review steps, ran only in tests.
 
 ## Stage 13 — Runs
 
