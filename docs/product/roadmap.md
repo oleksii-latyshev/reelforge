@@ -139,8 +139,9 @@ comes in four pull requests:
 
 - **Done when:** the "Explainer with critic" template runs end to end, the loop stops at its
   limit, and a paused run resumes after approval.
-  - The template ran end to end through the API and the worker: its loop passed in round 1, the
-    job waited at the review, was approved and made the video
+  - The template ran end to end through the API and the worker: its loop passed in round 1 (8 of
+    10 at the default pass score of 8), the job waited at the review, was approved and made a 41 s
+    video
     ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)).
   - The loop stopped at its limit in the run of pull request 2 (three rounds of 8 against a pass
     score of 9; the best round kept).

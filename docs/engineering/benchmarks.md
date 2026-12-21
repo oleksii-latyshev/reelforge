@@ -103,7 +103,7 @@ check before a run uses the last column (`apps/api/src/reelforge/workflow/check.
 | topic | None | 38 | 0.1 |
 | script | Ollama, Qwen3 8B | 6328 | 6.2 |
 | agent (critic) | Ollama, Qwen3 8B | 6327 | 6.2, as the script: one model |
-| review | None | 29 | 0.1 |
+| review | None | 36 | 0.1 |
 | keyframes | mflux, FLUX.1 schnell | 10963 | 10.8 |
 | depth | Depth Anything V2 Small | 1687 | 1.7 |
 | voice | Kokoro | recorded as 4.2 GB | 4.3 |
@@ -121,7 +121,14 @@ and the worker, pass score 9, up to 3 rounds (2026-12-21): every round scored 8,
 limit and kept round 3. The script took 24.6, 22.3 and 21.6 s a round and the critic 7.8, 6.4 and
 5.9 s, 89 s in all, on one load of the model. A run with a review step (2026-12-21) paused after the
 script (29.5 s, 5792 MB) with no model loaded, waited through a restart of the API and the worker,
-and after the approval the review took 0.0 s at 29 MB and the critic 12.4 s at 6303 MB. Steps on a cloud provider were not measured.
+and after the approval the review took 0.0 s at 29 MB and the critic 12.4 s at 6303 MB. The
+"Explainer with critic" template then ran through the API and the worker (2026-12-21): script 27.0 s
+at 4466 MB, critic 6.8 s at 4505 MB (score 8, passed in round 1), a pause at the review, then after
+the approval review 0.0 s at 36 MB, keyframes 691.9 s at 10716 MB, depth 21.9 s at 1660 MB, voice
+13.4 s at 3998 MB, subtitles 20.0 s at 3210 MB, motion 43.7 s at 1399 MB and assemble 14.0 s at
+646 MB, for a 41 s video. Keyframes took longer than the usual 80 s a scene because the Mac had
+10 GB in swap from other programs; the peaks are as measured. Steps on a cloud provider were not
+measured.
 
 One number is left out: the run from the app recorded 7737 MB for `depth`. The peak counter was
 reset before Flux was unloaded, so the step's peak started from Flux's weights. Measured at that
