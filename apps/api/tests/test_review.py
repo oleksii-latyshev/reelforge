@@ -7,8 +7,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from test_loop import Writer
-from test_pipeline import TOPIC
 
 from reelforge.app import create_app
 from reelforge.notify import job_event
@@ -19,6 +17,8 @@ from reelforge.queue.worker import run_next
 from reelforge.workflow.engine import run_workflow
 from reelforge.workflow.model import Workflow
 from reelforge.workflow.review import APPROVAL_FILE, AwaitingReview
+from tests.test_loop import Writer
+from tests.test_pipeline import TOPIC
 
 
 class Counted(Writer):

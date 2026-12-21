@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_pipeline import NARRATION, SCENES, TOPIC
 
 from reelforge.pipeline.job import regenerate_scene
 from reelforge.pipeline.script import read_script
@@ -15,6 +14,7 @@ from reelforge.workflow.check import check_workflow
 from reelforge.workflow.engine import plan, run_workflow
 from reelforge.workflow.loop import read_state
 from reelforge.workflow.model import Draft, Workflow, WorkflowError, loops, parse
+from tests.test_pipeline import NARRATION, SCENES, TOPIC
 
 
 class Writer:

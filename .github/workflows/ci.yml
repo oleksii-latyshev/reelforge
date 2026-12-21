@@ -51,3 +51,6 @@ jobs:
 
       - name: Script tests
         run: bun test scripts
+
+      - name: HTTP bindings are up to date
+        run: bun run check:bindings

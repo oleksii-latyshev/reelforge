@@ -2,7 +2,6 @@ import json
 from pathlib import Path
 
 import pytest
-from test_script import BrokenLLM, FakeLLM
 
 from reelforge.pipeline.agent import (
     ANSWER_FILE,
@@ -15,6 +14,7 @@ from reelforge.pipeline.agent import (
 )
 from reelforge.pipeline.script import Scene, Script, write_script
 from reelforge.providers.llm import LLMError
+from tests.test_script import BrokenLLM, FakeLLM
 
 SCRIPT = Script(
     topic="Why octopuses have three hearts",

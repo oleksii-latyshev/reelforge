@@ -33,8 +33,8 @@ apps/api/src/reelforge/
 ```
 
 Dependency direction inside a context: `routes → service → domain`, `service → ports`,
-`infra → ports + domain`. `domain` depends on nothing but the standard library, Pydantic and other
-contexts' `domain`. Contexts talk to each other through the other context's `__init__.py`, never its
+`infra → ports + domain`; every layer may raise the context's `errors`. `domain` depends on nothing
+but the standard library, Pydantic and other contexts' `domain`. Contexts talk to each other through the other context's `__init__.py`, never its
 internals. A context that grows past ~10 modules splits into sub-contexts, not into `utils.py`.
 [import-linter](https://import-linter.readthedocs.io) contracts in the root `pyproject.toml`
 enforce both rules (`lint-imports`, run by `bun run lint`).
@@ -50,7 +50,7 @@ Contexts, and the legacy package each one replaces:
 | --- | --- | --- |
 | `jobs` | creating, listing, retrying and reviewing jobs; job files; job events | `app.py`, `queue/store.py` |
 | `workflows` | the graph model, its check, templates, sharing, the scheduler and cache | `workflow/` |
-| `saved_workflows` | the user's saved workflows | `workflow_routes.py`, `queue/saved.py` |
+| `saved_workflows` | the user's saved workflows | `queue/saved.py` and most of `workflow_routes.py` (moved: the pilot) |
 | `steps` | each node's work (script, keyframes, voice, subtitles, depth, motion, assemble, agent) and the model manager | `pipeline/` |
 | `providers` | the ports each step uses and their local and cloud adapters | `providers/` |
 | `notifications` | webhook and macOS notifications | `notify.py` |
@@ -62,17 +62,18 @@ Contexts, and the legacy package each one replaces:
 def saved_workflow_routes(service: SavedWorkflowService) -> APIRouter:
     router = APIRouter(prefix="/api/workflows")
 
-    @router.get("/{saved_id}")
+    @router.get("/{saved_id}", responses=error_responses(SavedWorkflowNotFoundError))
     def get_saved(saved_id: str) -> SavedWorkflowBody:
-        return SavedWorkflowBody.of(service.get(saved_id))
+        return SavedWorkflowBody.of_saved(service.get(saved_id))
 
     return router
 ```
 
 - A route parses its arguments, calls **one** service method and turns the result into a
   `contracts.py` model. No SQL, no file paths, no provider calls, no business rules.
-- A route declares its response model in its return type, so the OpenAPI document, and the
-  TypeScript bindings generated from it, are exact.
+- A route declares its response model in its return type and its errors with
+  `responses=error_responses(...)`, so the OpenAPI document, and the TypeScript bindings generated
+  from it, are exact.
 - The service is passed in when `app.py` builds the router; routes never construct dependencies and
   never read settings.
 - Server-sent events are produced by the service as an iterator of `contracts.py` models; the route
@@ -85,7 +86,7 @@ class SavedWorkflowError(ReelforgeError):
     pass
 
 
-class SavedWorkflowNotFound(SavedWorkflowError):
+class SavedWorkflowNotFoundError(SavedWorkflowError):
     code: ClassVar[ErrorCode] = "saved_workflow_not_found"
     status: ClassVar[HTTPStatus] = HTTPStatus.NOT_FOUND
 
@@ -94,9 +95,9 @@ class SavedWorkflowNotFound(SavedWorkflowError):
         self.saved_id = saved_id
 ```
 
-- Each context defines one error base class with subclasses in `errors.py`. A subclass carries the
-  data needed to recover, a `code` from the closed `ErrorCode` literal union in `core/api_error.py`,
-  the HTTP status, and a user-facing message that says what failed and how to recover.
+- Each context defines one error base class with subclasses in `errors.py`; class names end in
+  `Error` (Ruff `N818`). A subclass carries the data needed to recover, a `code` from the closed
+  `ErrorCode` literal union in `core/api_error.py`, the HTTP status, and a user-facing message that says what failed and how to recover.
 - Exactly one error body crosses HTTP: `ApiError { code: ErrorCode, message: str }`, written by one
   exception handler registered in `app.py`. Internal details (paths, SQL, tracebacks) go to the log
   and the step record, never to the message.
@@ -153,8 +154,10 @@ FastAPI puts it in the OpenAPI document.
 | Domain rules | `tests/<context>/test_domain.py`, no I/O |
 | Services | `tests/<context>/test_service.py` with fakes of the ports |
 | SQLite adapters | against a temporary database per test |
-| Routes | `TestClient` over `create_app()` with fake services; asserts the `ApiError` code |
+| Routes | `TestClient` over `create_app()` on a temporary job folder; asserts the status and the `ApiError` code |
 | Pipeline | a full job with fake providers producing tiny placeholder files |
 | Cloud adapters | recorded fixtures, no network ([providers](../architecture/providers.md#recorded-fixtures)) |
 
-No mocks of code we own: fakes implement our ports and live in `tests/<context>/fakes.py`.
+No mocks of code we own: fakes implement our ports and live in `tests/<context>/fakes.py`, builders
+in `tests/<context>/builders.py`. `tests/` is a package, so tests import them as
+`tests.<context>.fakes`.

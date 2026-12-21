@@ -20,11 +20,17 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ValidationError, field_validator
 
 from reelforge.cli import JobProviders, job_workflow_for
+from reelforge.core import register_api_errors
 from reelforge.pipeline.job import JobError, approve, regenerate_scene
 from reelforge.pipeline.keyframes import keyframe_path
 from reelforge.pipeline.script import Script, read_script, script_path
 from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
 from reelforge.queue import store
+from reelforge.saved_workflows import (
+    SavedWorkflowService,
+    SqliteSavedWorkflowStore,
+    saved_workflow_routes,
+)
 from reelforge.workflow.check import WorkflowCheck, check_workflow
 from reelforge.workflow.engine import first_folder, video_file
 from reelforge.workflow.model import (
@@ -294,6 +300,7 @@ def read_job(db: sqlite3.Connection, job_id: str, scenes: SceneReader) -> JobMod
 def create_app(jobs: Path) -> FastAPI:
     """The API for the queue and job folders in `jobs`; the worker must use the same folder."""
     app = FastAPI(title="Reelforge")
+    register_api_errors(app)
 
     def connect() -> sqlite3.Connection:
         # A connection belongs to the thread that opened it, so every request opens its own.
@@ -337,7 +344,11 @@ def create_app(jobs: Path) -> FastAPI:
         """What a run would meet, without running anything or creating a job."""
         return check_workflow(workflow)
 
-    app.include_router(workflow_routes(connect))
+    saved_workflows = SavedWorkflowService(
+        SqliteSavedWorkflowStore(connect), built_in_name=template().name
+    )
+    app.include_router(workflow_routes())
+    app.include_router(saved_workflow_routes(saved_workflows))
 
     @app.post("/api/jobs", status_code=201)
     def create_job(request: JobRequest) -> JobModel:

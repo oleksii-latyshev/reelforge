@@ -6,7 +6,13 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!bun.lock", "!landing/public"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!bun.lock",
+      "!landing/public",
+      "!apps/web/src/core/api/bindings"
+    ]
   },
   "formatter": {
     "enabled": true,

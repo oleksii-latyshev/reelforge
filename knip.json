@@ -5,7 +5,8 @@
     ".": {},
     "apps/web": {
       "entry": ["src/main.tsx", "src/**/*.test.{ts,tsx}"],
-      "project": ["src/**/*.{ts,tsx}"]
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignore": ["src/core/api/bindings/**"]
     },
     "landing": {
       "entry": ["src/pages/**/*.astro", "src/**/*.test.ts", "scripts/*.ts"],

@@ -282,9 +282,10 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 async function errorMessage(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json();
-    if (typeof body === 'object' && body !== null && 'detail' in body) {
-      const { detail } = body;
-      if (typeof detail === 'string' && detail.length > 0) return detail;
+    if (typeof body === 'object' && body !== null) {
+      const { message, detail } = body as { message?: unknown; detail?: unknown };
+      const text = message ?? detail;
+      if (typeof text === 'string' && text.length > 0) return text;
     }
   } catch {
     // Not JSON: fall through to the generic messages.
