@@ -117,14 +117,14 @@ numbers below are the pull requests of the [roadmap's list](roadmap.md#stage-11-
 | Missing input | "Needs Voice" in `destructive` in place of the model, and a 1 px `destructive` border |
 | Ports | One dot at each side while steps can be connected; an arrow joins the output to the input of the same type |
 | Model | The provider's title, or the topic on the Topic step; "Cloud ·" in `link` before a cloud provider |
-| Status | Only in a job. Waiting, Running ("Scene 3 of 7" on a per-scene step), Skipped or Failed; once done, the measured time and peak memory ("9 min 25 s · 10.6 GB") |
+| Status | Only in a job. Waiting, Running ("Scene 3 of 7" on a per-scene step), Skipped or Failed; once done, the measured time and peak memory ("9 min 25 s · 10.6 GB"); a critic shows its score and time instead ("7 of 10 · 34 s") |
 
 The icon's colour says what kind of work a step does. It never carries status.
 
 | Kind | Steps | Ink on tint |
 | --- | --- | --- |
 | Start | Topic, any unknown type | `#3A3A3C` on `#F0F0F3` |
-| Story | Script | `#4B49C8` on `#EEEEFC` |
+| Story | Script, Critic | `#4B49C8` on `#EEEEFC` |
 | Pictures | Keyframes, Depth | `#C25E00` on `#FFF0E0` |
 | Sound | Voice, Subtitles | `#C0306A` on `#FCE9F0` |
 | Video | Motion, Assemble | `#0E7C86` on `#E2F3F5` |
@@ -147,6 +147,7 @@ unless the system asks for reduced motion.
 | Cannot run | The line above the canvas names the first step that misses an input, and Run opens it. The Video form shows the same line | 3 |
 | Checks before a run | Lines above the canvas, gone while the job runs: the peak memory against the limit and its step ("Peak memory 10.8 of 11 GB, at Keyframes."), in `destructive` above the limit; the steps not measured; the steps whose result nothing uses. None of them stops a run. Without a step that makes a video, the main line says that the workflow makes none. An unused step has a dashed border and "Nothing uses it" in place of the model | 4 |
 | Your instructions | A text on the Script step, up to 1000 characters, added to Reelforge's own rules | 5 |
+| Critic | Your instructions, added to Reelforge's own rules for the critic, and Pass score, 1 to 10 of 10. Once it ran, Answer in the panel: the score, whether it passes and the weakest scene, then the notes | Stage 12, 1 |
 | Style | A text on the Keyframes step, up to 200 characters; empty means the script's own style. Ready styles are pills below the field that fill it in: From the script, Soft 3D, Watercolor, Comic, Flat. A ready style is added only after FLUX.1 schnell drew it on the Mac and it looked like its name; pixel art and paper cut-outs did not. Below them the full prompt of a picture, with what the script will write in italics. Typing is one step of Undo | 5 |
 | Notes | Yellow, 200 × 120 px, as plain text that is cut at the edge; the panel has all of it and deletes the note. A new one stands under the graph. Moved, opened and deleted like a step. A note keeps the job's times on the canvas | 6 |
 | Saved workflows | Beside the name: Built in, Saved or Not saved; Save while something is not saved; and Workflows, a dialog to save under a new name, open, rename, duplicate and delete. Delete asks in its row. The built-in workflow is always in the list and cannot be changed; a copy of it gets a number. A deleted workflow that is on the canvas stays there, not saved | 6 |

@@ -122,6 +122,8 @@ class NodeTypeModel(BaseModel):
     outputs: dict[str, PortType]
     params: dict[str, Any]
     providers: list[ProviderModel]
+    # JSON Schema of an agent's answer; None for a step that is not an agent.
+    answer: dict[str, Any] | None = None
 
 
 class TemplateModel(BaseModel):
@@ -249,6 +251,7 @@ def node_types() -> list[NodeTypeModel]:
             inputs=kind.inputs,
             outputs=kind.outputs,
             params=kind.params.model_json_schema(),
+            answer=kind.answer.model_json_schema() if kind.answer else None,
             providers=[
                 ProviderModel(
                     id=provider,

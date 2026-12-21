@@ -123,7 +123,16 @@ The web app shows the workflow as a canvas (`@xyflow/react`) and lets the user c
 ## Stage 12 — Agents
 
 An Agent node (role, instructions, Ollama model, answer schema), a Critic → Writer loop with a
-required round limit, and a review gate that pauses a run until the user approves the script.
+required round limit, and a review gate that pauses a run until the user approves the script. It
+comes in four pull requests:
+
+1. **Critic:** an Agent step that scores the script from 1 to 10 against a pass score and writes
+   notes ([pipeline](../architecture/pipeline.md#agents)); the editor shows the score and the notes.
+2. **Loop:** the notes go back to the script until it passes or `max_rounds` is reached; the
+   checks before a run accept the loop.
+3. **Review:** a step that pauses the job until the user approves the script, and resumes it after
+   a restart.
+4. **Template:** "Explainer with critic", runnable from Create.
 
 - **Done when:** the "Explainer with critic" template runs end to end, the loop stops at its
   limit, and a paused run resumes after approval.

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import './step-panel.css';
-import type { NodeType, Provider, Step, Workflow, WorkflowNode } from './api.js';
+import type { Critique, NodeType, Provider, Step, Workflow, WorkflowNode } from './api.js';
 import { formatMemory, formatSeconds } from './job-state.js';
 import { StepConnections } from './step-connections.js';
 import { StepSettings } from './step-settings.js';
@@ -13,6 +13,8 @@ type Props = {
   node: WorkflowNode;
   /** How the step went in the job on screen; undefined before a run. */
   step: Step | undefined;
+  /** What the step answered, if it is a critic that finished. */
+  critique?: Critique | undefined;
   /** Why nothing can be changed now, or null when it can. */
   locked: string | null;
   topic: string;
@@ -21,7 +23,7 @@ type Props = {
   takeFocus: boolean;
   onTopic: (topic: string) => void;
   /** Sets a param; changes in a row with the same key, as in typing, are one step of Undo. */
-  onParam: (name: string, value: string, key?: string) => void;
+  onParam: (name: string, value: string | number, key?: string) => void;
   /** Joins an input, `node.port`, to an output, or frees it with null. */
   onConnect: (to: string, from: string | null) => void;
   onDelete: () => void;
@@ -60,6 +62,7 @@ export function StepPanel(props: Props) {
       </div>
       <p className="footnote">{type?.description}</p>
       {step?.error && <p className="callout-error">{step.error}</p>}
+      {props.critique && <CritiqueAnswer critique={props.critique} />}
       {node.type === 'topic' && <TopicField {...props} />}
       {local.length > 0 && (
         <Choices title="This Mac" providers={local} {...choice} onProvider={onProvider} />
@@ -84,6 +87,22 @@ export function StepPanel(props: Props) {
         </button>
       )}
     </section>
+  );
+}
+
+function CritiqueAnswer({ critique }: { critique: Critique }) {
+  const verdict = `${critique.passed ? 'Passes' : 'Below'} the pass score of ${critique.pass_score}.`;
+  return (
+    <div className="step-panel-field critique">
+      <h4 className="subhead">Answer</h4>
+      <p className="critique-score">
+        <span className="critique-number">{critique.score}</span> of 10
+      </p>
+      <p className="footnote" data-passed={critique.passed}>
+        {verdict} Weakest: scene {critique.weakest_scene}.
+      </p>
+      <p className="critique-notes">{critique.notes}</p>
+    </div>
   );
 }
 

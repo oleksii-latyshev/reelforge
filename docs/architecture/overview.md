@@ -132,7 +132,7 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 | `POST /api/jobs/{id}/scenes/{n}/regenerate` | Regenerate one scene, optionally with an edited prompt |
 | `POST /api/jobs/{id}/retry` | Resume a failed job from the failed step |
 | `GET /api/jobs/{id}/files/{path}` | Artifacts: keyframes, audio, the final MP4 |
-| `GET /api/nodes` | The node registry: ports, params as JSON Schema, providers |
+| `GET /api/nodes` | The node registry: ports, params as JSON Schema, providers, and an agent's answer as JSON Schema |
 | `GET /api/workflows/templates` | The built-in workflows: `[{ id, workflow }]` |
 | `POST /api/workflows/check` | What a run of a `workflow.json` would meet, without running it |
 | `GET /api/workflows` | The saved workflows, the last changed first: `[{ id, name, updated_at }]` |

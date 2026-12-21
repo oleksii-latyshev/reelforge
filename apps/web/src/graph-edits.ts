@@ -67,7 +67,12 @@ export function moveStep(workflow: Workflow, id: string, position: Point): Workf
   return changeNode(workflow, id, (node) => ({ ...node, position }));
 }
 
-export function setParam(workflow: Workflow, id: string, name: string, value: string): Workflow {
+export function setParam(
+  workflow: Workflow,
+  id: string,
+  name: string,
+  value: string | number,
+): Workflow {
   const set = (node: WorkflowNode) => ({ ...node, params: { ...node.params, [name]: value } });
   return changeNode(workflow, id, set);
 }

@@ -6,7 +6,7 @@ There is deliberately no `CLAUDE.md`; while one exists, Claude Code reads it ins
 ## Status
 
 The pipeline, the job queue, the graph engine, the web app and its workflow editor (stages 0–8, 10
-and 11) work end to end; stage 9 is in progress and stages 12 and 13 are not started.
+and 11) work end to end; stages 9 and 12 are in progress and stage 13 is not started.
 `docs/product/roadmap.md` lists the stages. Until a part is built, its document is
 the specification: build what it says, and change the document (and `docs/decisions.md` for a
 settled choice) in the same change when the plan changes.

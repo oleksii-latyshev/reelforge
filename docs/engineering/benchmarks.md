@@ -102,6 +102,7 @@ check before a run uses the last column (`apps/api/src/reelforge/workflow/check.
 | --- | --- | --- | --- |
 | topic | None | 38 | 0.1 |
 | script | Ollama, Qwen3 8B | 6244 | 6.1 |
+| agent (critic) | Ollama, Qwen3 8B | 5925 | 6.1, as the script: one model |
 | keyframes | mflux, FLUX.1 schnell | 10963 | 10.8 |
 | depth | Depth Anything V2 Small | 1687 | 1.7 |
 | voice | Kokoro | recorded as 4.2 GB | 4.3 |
@@ -113,7 +114,8 @@ check before a run uses the last column (`apps/api/src/reelforge/workflow/check.
 The runs: the full run above, the four README examples (2026-12-12), a full run from the app
 (2026-12-20, [pull request 61](https://github.com/oleksii-latyshev/reelforge/pull/61)), a run
 with two voices and no pictures (2026-12-20), two full runs after the fix below (2026-12-20) and, for
-LTX-Video, the run in the next section. Steps on a cloud provider were not measured.
+LTX-Video, the run in the next section. The critic ran once after the script, sharing its load
+(2026-12-21, Ollama 0.40.8): 7.2 s for one answer. Steps on a cloud provider were not measured.
 
 One number is left out: the run from the app recorded 7737 MB for `depth`. The peak counter was
 reset before Flux was unloaded, so the step's peak started from Flux's weights. Measured at that

@@ -24,6 +24,7 @@ import { NotePanel } from './note-panel.js';
 import { StepLibrary } from './step-library.js';
 import { StepPanel } from './step-panel.js';
 import { tidyUp } from './tidy-up.js';
+import { useJobSteps } from './use-critiques.js';
 import { useUndoKeys } from './use-undo-keys.js';
 import type { LoadedWorkflow } from './use-workflow.js';
 import { type CanvasEdits, WorkflowCanvas } from './workflow-canvas.js';
@@ -60,7 +61,7 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
   const canvas = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
   // Times measured with other models would be wrong on a changed workflow.
-  const steps = job && !changed ? job.steps : [];
+  const { steps, critiques } = useJobSteps(changed ? null : job, workflow);
   const node = workflow.nodes.find((candidate) => candidate.id === selected);
   const note = findNote(workflow, selected);
   const running = job !== null && !isFinal(job.status);
@@ -217,6 +218,7 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
           workflow={workflow}
           types={types}
           steps={steps}
+          critiques={critiques}
           unused={unused}
           selected={selected}
           fitted={fitted}
@@ -251,6 +253,7 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
             types={types}
             node={node}
             step={steps.find((step) => step.name === node.id)}
+            critique={critiques[node.id]}
             locked={locked}
             topic={topic}
             topicMissing={topicMissing && !topic.trim()}

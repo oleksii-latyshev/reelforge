@@ -60,6 +60,8 @@ export type Provider = {
 export type ParamSchema = {
   default?: unknown;
   maxLength?: number;
+  minimum?: number;
+  maximum?: number;
   /** On a style: the whole prompt it goes into, with `{character}`, `{scene}` and `{style}`. */
   prompt?: string;
 };
@@ -73,6 +75,17 @@ export type NodeType = {
   /** JSON Schema of the step's settings. */
   params: { properties?: Record<string, ParamSchema | undefined> };
   providers: Provider[];
+  /** JSON Schema of an agent's answer; null for a step that is not an agent. */
+  answer: Record<string, unknown> | null;
+};
+
+/** `answer.json` of a critic: its score, of 10, and what to change. */
+export type Critique = {
+  score: number;
+  weakest_scene: number;
+  notes: string;
+  pass_score: number;
+  passed: boolean;
 };
 
 export type WorkflowNode = {
@@ -198,6 +211,10 @@ export function regenerateScene(id: string, number: number, imagePrompt?: string
 export function fileUrl(id: string, path: string): string {
   const parts = path.split('/').map(encodeURIComponent).join('/');
   return `/api/jobs/${encodeURIComponent(id)}/files/${parts}`;
+}
+
+export function getCritique(jobId: string, nodeId: string): Promise<Critique> {
+  return request(fileUrl(jobId, `${nodeId}/answer.json`));
 }
 
 /** The keyframe's URL with its version, so a redrawn keyframe is not served from the cache. */

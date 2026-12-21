@@ -2,7 +2,7 @@
 // `GET /api/nodes` and `GET /api/workflows/templates` with no cloud key set; save it again when
 // the registry or the template changes.
 
-import type { Job, NodeType, Workflow, WorkflowCheck, WorkflowNode } from '../src/api.js';
+import type { Critique, Job, NodeType, Workflow, WorkflowCheck, WorkflowNode } from '../src/api.js';
 import { inputsOf } from '../src/graph-edits.js';
 import { tidyUp } from '../src/tidy-up.js';
 import recorded from './mock-workflow.json' with { type: 'json' };
@@ -91,4 +91,22 @@ export function workflowRoute(
   if (path === '/workflows/templates') return templates;
   if (job && path === `/jobs/${job.id}/workflow`) return jobWorkflow(job.topic, workflow);
   return null;
+}
+
+/** `<critic>/answer.json` of a finished critic: one point below the default pass score. */
+export function critiqueFile(
+  job: Job,
+  workflow: Workflow | undefined,
+  file: string,
+): Critique | null {
+  const critic = workflow?.nodes.find(
+    ({ id, type }) => type === 'agent' && file === `${id}/answer.json`,
+  );
+  const step = job.steps.find(({ name }) => name === critic?.id);
+  if (!critic || step?.status !== 'done') return null;
+  const pass = typeof critic.params.pass_score === 'number' ? critic.params.pass_score : 8;
+  const notes =
+    'Scene 2 says octopuses are fish; they are molluscs. The hook in scene 1 asks a question ' +
+    'the video never answers. Scene 6 ends on a fact instead of a payoff.';
+  return { score: 7, weakest_scene: 2, notes, pass_score: pass, passed: 7 >= pass };
 }

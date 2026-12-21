@@ -65,6 +65,8 @@ class FakeLLM:
 
     def generate_json(self, system: str, prompt: str, schema: dict[str, Any]) -> str:
         self.models.load("llm")
+        if "score" in schema["properties"]:  # the critic
+            return json.dumps({"score": 7, "weakest_scene": 2, "notes": "Scene 2 needs a fact."})
         scene = {"narration": NARRATION, "image_prompt": "a coral reef"}
         return json.dumps(
             {"character": "an orange octopus", "style": "flat", "scenes": [scene] * SCENES}

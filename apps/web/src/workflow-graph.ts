@@ -1,6 +1,14 @@
 // From the API's workflow to what the canvas draws. Pure, so it is tested without a browser.
 
-import type { NodeType, Step, StepStatus, Workflow, WorkflowEdge, WorkflowNode } from './api.js';
+import type {
+  Critique,
+  NodeType,
+  Step,
+  StepStatus,
+  Workflow,
+  WorkflowEdge,
+  WorkflowNode,
+} from './api.js';
 import { formatMemory, formatSeconds, sceneText } from './job-state.js';
 
 export const STEP_WIDTH = 176;
@@ -33,8 +41,16 @@ type Viewport = { x: number; y: number; zoom: number };
 
 export type Connection = { id: string; source: string; target: string };
 
-/** The workflow's steps with their names and models and, for a job, how far each one is. */
-export function canvasSteps(workflow: Workflow, types: NodeType[], steps: Step[]): CanvasStep[] {
+/**
+ * The workflow's steps with their names and models and, for a job, how far each one is and what
+ * each finished critic scored.
+ */
+export function canvasSteps(
+  workflow: Workflow,
+  types: NodeType[],
+  steps: Step[],
+  critiques: Record<string, Critique> = {},
+): CanvasStep[] {
   return workflow.nodes.map((node) => {
     const type = types.find((candidate) => candidate.type === node.type);
     const provider = type?.providers.find((candidate) => candidate.id === node.params.provider);
@@ -47,13 +63,16 @@ export function canvasSteps(workflow: Workflow, types: NodeType[], steps: Step[]
       subtitle: provider?.title ?? (text || null),
       cloud: provider !== undefined && !provider.local,
       position: node.position,
-      run: step ? { status: step.status, detail: runDetail(step) } : null,
+      run: step ? { status: step.status, detail: runDetail(step, critiques[node.id]) } : null,
     };
   });
 }
 
-/** The status in a word or, once the step is measured, its time and peak memory. */
-export function runDetail(step: Step): string {
+/**
+ * The status in a word or, once the step is measured, its time and peak memory. A critic shows its
+ * score and time instead, since both do not fit beside the memory.
+ */
+export function runDetail(step: Step, critique?: Critique): string {
   switch (step.status) {
     case 'pending':
       return 'Waiting';
@@ -64,6 +83,10 @@ export function runDetail(step: Step): string {
     case 'failed':
       return 'Failed';
     case 'done': {
+      if (critique) {
+        const time = step.seconds === null ? null : formatSeconds(step.seconds);
+        return [`${critique.score} of 10`, time].filter((part) => part !== null).join(' · ');
+      }
       const measured = [
         step.seconds === null ? null : formatSeconds(step.seconds),
         step.peak_memory_mb === null ? null : formatMemory(step.peak_memory_mb),
