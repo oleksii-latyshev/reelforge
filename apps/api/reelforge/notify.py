@@ -24,8 +24,8 @@ from typing import Any, Literal
 import httpx
 
 from reelforge.modules.jobs import JobStore, steps_of
+from reelforge.modules.providers import Backoff, Sleep, request
 from reelforge.modules.workflows import job_workflow, video_file
-from reelforge.providers.cloud.jobs import Backoff, Sleep, request
 
 URL_VARIABLE = "REELFORGE_WEBHOOK_URL"
 SECRET_VARIABLE = "REELFORGE_WEBHOOK_SECRET"

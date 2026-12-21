@@ -2,14 +2,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from reelforge.modules.providers import (
+    DepthProvider,
+    ImageProvider,
+    LLMProvider,
+    MotionProvider,
+    TranscribeProvider,
+)
 from reelforge.modules.steps.domain.critique import Role
 from reelforge.modules.steps.domain.progress import OnScene, no_progress
 from reelforge.modules.steps.domain.script import Feedback
-from reelforge.providers.depth import DepthProvider
-from reelforge.providers.image import ImageProvider
-from reelforge.providers.llm import LLMProvider
-from reelforge.providers.motion import MotionProvider
-from reelforge.providers.transcribe import TranscribeProvider
 
 
 @dataclass(frozen=True)

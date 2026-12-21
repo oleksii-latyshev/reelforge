@@ -195,7 +195,7 @@ landing/src/
 - **Resumable.** A step writes outputs atomically and records time and peak memory.
 - **Honest status.** A provider is "Verified live" only after a real run; numbers in docs come from
   measurements.
-- Apple-Silicon-only libraries are imported only in `providers/local` infra modules and in
+- Apple-Silicon-only libraries are imported only in `modules/providers/infra/local` modules and in
   standalone uv scripts under `apps/api/scripts/`.
 
 ## 6. Tests

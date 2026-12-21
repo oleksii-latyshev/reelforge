@@ -23,7 +23,7 @@ start_in_background() {
 
 script_model() {
   uv run --frozen --all-packages python -c \
-    'from reelforge.providers.local.ollama import DEFAULT_MODEL; print(DEFAULT_MODEL)'
+    'from reelforge.modules.providers.infra.local.ollama import DEFAULT_MODEL; print(DEFAULT_MODEL)'
 }
 
 is_running || start_in_background

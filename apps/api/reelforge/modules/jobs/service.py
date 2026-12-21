@@ -33,8 +33,8 @@ from reelforge.modules.jobs.errors import (
     SceneNotFoundError,
 )
 from reelforge.modules.jobs.ports import JobFolders, JobStore, SceneReader
+from reelforge.modules.providers import KEY_VARIABLE
 from reelforge.modules.workflows import Workflow, WorkflowError, parse, template
-from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
 
 POLL_SECONDS = 0.5
 STILL_RUNNING_AFTER_RACE = "The video is still being made. Wait until it finishes."

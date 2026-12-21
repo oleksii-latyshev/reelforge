@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from reelforge.modules.providers import ImageError
 from reelforge.modules.steps import (
     KeyframesRequest,
     keyframe_path,
@@ -10,7 +11,6 @@ from reelforge.modules.steps import (
     write_script,
 )
 from reelforge.modules.steps.domain.rendering import KEYFRAME_HEIGHT, KEYFRAME_WIDTH
-from reelforge.providers.image import ImageError
 from tests.modules.steps.builders import write_job
 from tests.modules.steps.fakes import FakeImages
 

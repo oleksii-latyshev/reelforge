@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
+from reelforge.modules.providers import LLMError
 from reelforge.modules.steps import Script, ScriptError, ScriptRequest, run_script
 from reelforge.modules.steps.domain.script import SYSTEM_PROMPT, ScriptDraft
 from reelforge.modules.steps.service.script import generate_script
-from reelforge.providers.llm import LLMError
 from tests.modules.steps.builders import draft
 from tests.modules.steps.fakes import BrokenLLM, FakeLLM
 

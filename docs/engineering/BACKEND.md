@@ -56,7 +56,7 @@ Modules, and the legacy package each one replaces:
 | `workflows` | the graph model, the node registry, its check, templates, sharing, the scheduler, cache and loops, running and regenerating a job; layered `routes · contracts · service · infra · errors · domain`, with a pure domain (no provider, step or SDK import) | `workflow/`, `workflow_routes.py` (moved) |
 | `saved_workflows` | the user's saved workflows | `queue/saved.py` and most of `workflow_routes.py` (moved: the pilot) |
 | `steps` | each node's work (script, keyframes, voice, subtitles, depth, motion, assemble, agent) and the model manager; layered `service · infra · errors · domain`, and never imports the workflows module; a step with many inputs takes one request object | `pipeline/` (moved) |
-| `providers` | the ports each step uses and their local and cloud adapters | `providers/` |
+| `providers` | the ports each step uses, the value types and errors that cross them, and the local and cloud adapters; layered `infra · ports · errors · domain`, imports nothing above it (no step, workflow or job code), and its adapters are reached only through the module's public API | `providers/` (moved) |
 | `notifications` | webhook and macOS notifications | `notify.py` |
 | `mcp` | the MCP server, an inbound adapter over the `jobs` and `workflows` services | `mcp/` |
 
@@ -147,6 +147,10 @@ FastAPI puts it in the OpenAPI document.
   the 300-line module limit in `bun run check:conventions` keep units small.
 - `bun run check:conventions` rejects comments and docstrings. The only inline text allowed is a
   tool directive: `# noqa: <code>`, `# type: ignore[<code>]`, `# pragma: no cover`.
+- The one permanent exception: Apple-Silicon-only libraries (MLX, mflux, mlx-audio, mlx-whisper,
+  torch, transformers) are imported inside the function that loads the model, only in
+  `modules/providers/infra/local/`, each import line carrying `# noqa: PLC0415`. CI on Linux never
+  imports them.
 - Modules that have not moved to a module yet are listed in
   `[tool.ruff.lint.per-file-ignores]`. The conventions check skips the same paths. The list only
   shrinks.

@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from reelforge.modules.providers import ClipRequest
 from reelforge.modules.steps.domain.layout import depth_path, keyframe_path, motion_path, wav_path
 from reelforge.modules.steps.domain.rendering import camera_move
 from reelforge.modules.steps.domain.requests import MotionRequest
@@ -40,11 +41,13 @@ def run_motion(request: MotionRequest) -> list[Path]:
         provider = video if scene.motion == "video" and video is not None else request.motion
         with atomic_path(path) as temporary:
             provider.render(
-                keyframe_path(request.keyframes, number),
-                depth_path(request.depth, number),
-                camera_move(number),
-                lengths[number],
-                temporary,
+                ClipRequest(
+                    keyframe_path(request.keyframes, number),
+                    depth_path(request.depth, number),
+                    camera_move(number),
+                    lengths[number],
+                    temporary,
+                )
             )
         request.on_scene()
     return paths

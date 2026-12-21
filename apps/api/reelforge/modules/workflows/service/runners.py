@@ -3,6 +3,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from reelforge.modules.providers import (
+    DepthProvider,
+    ImageProvider,
+    LLMProvider,
+    MotionProvider,
+    TranscribeProvider,
+    VoiceProvider,
+)
 from reelforge.modules.steps import (
     AgentRequest,
     AssembleRequest,
@@ -29,12 +37,6 @@ from reelforge.modules.workflows.domain.graph import Node
 from reelforge.modules.workflows.domain.node_types import NODE_TYPES
 from reelforge.modules.workflows.service.context import Attempt, Job
 from reelforge.modules.workflows.service.review import run_review
-from reelforge.providers.depth import DepthProvider
-from reelforge.providers.image import ImageProvider
-from reelforge.providers.llm import LLMProvider
-from reelforge.providers.motion import MotionProvider
-from reelforge.providers.transcribe import TranscribeProvider
-from reelforge.providers.voice import VoiceProvider
 
 
 @dataclass(frozen=True)

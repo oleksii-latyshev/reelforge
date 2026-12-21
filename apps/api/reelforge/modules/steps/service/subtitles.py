@@ -1,12 +1,12 @@
 from pathlib import Path
 
+from reelforge.modules.providers import TranscribeProvider
 from reelforge.modules.steps.domain.layout import subtitles_path, wav_path
 from reelforge.modules.steps.domain.progress import OnScene, no_progress
 from reelforge.modules.steps.domain.requests import SubtitlesRequest
 from reelforge.modules.steps.domain.subtitles import Subtitles
 from reelforge.modules.steps.errors import VoiceFilesMissingError
 from reelforge.modules.steps.infra.documents import read_script, write_subtitles
-from reelforge.providers.transcribe import TranscribeProvider
 
 
 def transcribe_scenes(

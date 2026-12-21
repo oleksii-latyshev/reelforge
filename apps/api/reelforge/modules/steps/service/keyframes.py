@@ -1,11 +1,11 @@
 from pathlib import Path
 
+from reelforge.modules.providers import ImageRequest
 from reelforge.modules.steps.domain.layout import keyframe_path
 from reelforge.modules.steps.domain.rendering import KEYFRAME_HEIGHT, KEYFRAME_WIDTH, image_prompt
 from reelforge.modules.steps.domain.requests import KeyframesRequest
 from reelforge.modules.steps.infra.documents import read_script
 from reelforge.modules.steps.infra.files import write_atomic
-from reelforge.providers.image import ImageRequest
 
 
 def run_keyframes(request: KeyframesRequest) -> list[Path]:

@@ -14,9 +14,8 @@ import pytest
 from reelforge.cli import JobProviders
 from reelforge.core import connect
 from reelforge.modules.jobs import SqliteJobStore, steps_of
+from reelforge.modules.providers import ImageRequest, LLMError
 from reelforge.modules.workflows import Providers, parse
-from reelforge.providers.image import ImageRequest
-from reelforge.providers.llm import LLMError
 from reelforge.worker import UNEXPECTED, run_next
 from tests.modules.workflows.fakes import SCENES, Models, fakes
 

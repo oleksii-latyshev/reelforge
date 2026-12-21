@@ -1,5 +1,5 @@
+from reelforge.modules.providers import CameraMove
 from reelforge.modules.steps.domain.script import Scene, Script
-from reelforge.providers.motion import CameraMove
 
 KEYFRAME_WIDTH = 576
 KEYFRAME_HEIGHT = 1024

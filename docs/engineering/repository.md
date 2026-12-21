@@ -12,10 +12,10 @@ reelforge/
 │       │   ├── app.py        # FastAPI app: the composition root
 │       │   ├── worker.py     # the worker process: runs queued jobs through the jobs module
 │       │   ├── core/         # ApiError, the SQLite schema and connect, the health route
-│       │   ├── modules/      # layered modules: jobs, saved_workflows, steps, workflows (BACKEND.md)
-│       │   └── providers/
-│       │       ├── local/    # ollama, mflux, depth, kokoro, whisper, ltx
-│       │       └── cloud/    # elevenlabs, fal, replicate               (stage 7)
+│       │   └── modules/      # layered modules: jobs, saved_workflows, steps, workflows, providers (BACKEND.md)
+│       │       └── providers/infra/
+│       │           ├── local/  # ollama, mflux, depth, kokoro, whisper, parallax, comfyui, ltx
+│       │           └── cloud/  # elevenlabs, fal, replicate
 │       └── tests/
 │           └── fixtures/     # recorded cloud API responses
 ├── landing/                  # public site: 3D scroll story (Astro, three.js) and the demo
@@ -94,7 +94,7 @@ specific to this repository's setup:
 
 - Python dependencies that only work on Apple Silicon (MLX, mflux, mlx-audio, mlx-whisper, PyTorch
   MPS) go into the optional extra `local` of `apps/api/pyproject.toml` with a
-  `sys_platform == 'darwin'` marker, and code that imports them lives only in `providers/local/`,
+  `sys_platform == 'darwin'` marker, and code that imports them lives only in `modules/providers/infra/local/`,
   imported inside the function that loads the model. Their modules are listed under
   `[[tool.mypy.overrides]]` in the root `pyproject.toml`, because CI type-checks without them. A standalone uv script in `apps/api/scripts/` (such as the
   [benchmark](benchmarks.md)) declares them inline instead. CI runs on Linux and must never import
@@ -115,7 +115,7 @@ mise run start
 | Task | What it does |
 | --- | --- |
 | `mise run install` | `bun install` and `uv sync --all-packages --extra local` |
-| `mise run ollama` | starts Ollama in the background unless it is running (log in `jobs/ollama.log`), pulls the script model (`DEFAULT_MODEL` in `providers/local/ollama.py`) unless it is there |
+| `mise run ollama` | starts Ollama in the background unless it is running (log in `jobs/ollama.log`), pulls the script model (`DEFAULT_MODEL` in `modules/providers/infra/local/ollama.py`) unless it is there |
 | `mise run start` | both of the above, then `bun run start` |
 
 Each task installs a missing tool first, and a repeated run only checks what is there. mise asks

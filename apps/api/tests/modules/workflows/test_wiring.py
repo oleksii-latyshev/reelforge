@@ -1,5 +1,6 @@
 from typing import get_args
 
+from reelforge.modules.providers import KEY_VARIABLE
 from reelforge.modules.steps import ANSWER_FILE, PROMPT
 from reelforge.modules.steps.domain.critique import Role
 from reelforge.modules.workflows import NODE_TYPES
@@ -7,7 +8,6 @@ from reelforge.modules.workflows.domain.providers import ELEVENLABS_KEY, PROVIDE
 from reelforge.modules.workflows.infra.providers import default_providers
 from reelforge.modules.workflows.service.catalog import node_types
 from reelforge.modules.workflows.service.runners import RUNNERS
-from reelforge.providers.cloud.elevenlabs import KEY_VARIABLE
 
 
 def test_every_node_type_has_a_runner() -> None:

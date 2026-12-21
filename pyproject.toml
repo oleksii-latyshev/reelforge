@@ -147,9 +147,74 @@ forbidden_modules = [
     "fastapi",
     "httpx",
     "sqlite3",
-    "reelforge.providers",
+    "reelforge.modules.providers",
     "reelforge.modules.steps",
 ]
+
+[[tool.importlinter.contracts]]
+name = "providers is layered"
+type = "layers"
+containers = ["reelforge.modules.providers"]
+layers = ["infra", "ports", "errors", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "provider adapters do not import each other across local and cloud"
+type = "independence"
+modules = [
+    "reelforge.modules.providers.infra.local",
+    "reelforge.modules.providers.infra.cloud",
+]
+
+[[tool.importlinter.contracts]]
+name = "providers domain and ports are pure"
+type = "forbidden"
+source_modules = [
+    "reelforge.modules.providers.domain",
+    "reelforge.modules.providers.ports",
+    "reelforge.modules.providers.errors",
+]
+forbidden_modules = [
+    "fastapi",
+    "httpx",
+    "sqlite3",
+    "ollama",
+    "mlx",
+    "mflux",
+    "mlx_audio",
+    "mlx_whisper",
+    "torch",
+    "transformers",
+]
+
+[[tool.importlinter.contracts]]
+name = "providers depend on nothing above them"
+type = "forbidden"
+source_modules = ["reelforge.modules.providers"]
+forbidden_modules = [
+    "reelforge.modules.steps",
+    "reelforge.modules.workflows",
+    "reelforge.modules.jobs",
+    "reelforge.cli",
+    "reelforge.worker",
+    "reelforge.notify",
+    "reelforge.mcp",
+]
+
+[[tool.importlinter.contracts]]
+name = "provider adapters are reached through the public API"
+type = "forbidden"
+source_modules = [
+    "reelforge.modules.steps",
+    "reelforge.modules.jobs",
+    "reelforge.modules.saved_workflows",
+    "reelforge.cli",
+    "reelforge.worker",
+    "reelforge.notify",
+    "reelforge.mcp",
+    "reelforge.app",
+]
+forbidden_modules = ["reelforge.modules.providers.infra"]
+allow_indirect_imports = true
 
 [tool.pytest.ini_options]
 addopts = "-ra"
@@ -180,14 +245,7 @@ addopts = "-ra"
 "apps/api/reelforge/cli.py" = ["T201"]
 "apps/api/reelforge/mcp/**" = ["ANN401", "C901", "PLR0915", "RUF002", "TRY003"]
 "apps/api/reelforge/notify.py" = ["RUF002", "S105", "TRY003"]
-"apps/api/reelforge/providers/**" = ["ANN401", "ARG002", "PLC0415", "PLR0913", "PLR0917", "PLR2004", "RUF002", "RUF003", "S603", "TRY003", "TRY300"]
 "apps/api/tests/conftest.py" = []
-"apps/api/tests/test_cloud.py" = []
-"apps/api/tests/test_comfyui.py" = []
-"apps/api/tests/test_elevenlabs.py" = []
-"apps/api/tests/test_ltx_video.py" = ["RUF003"]
 "apps/api/tests/test_mcp.py" = []
 "apps/api/tests/test_notify.py" = []
-"apps/api/tests/test_ollama.py" = []
-"apps/api/tests/test_parallax.py" = ["RUF003"]
 "apps/api/tests/test_worker.py" = []

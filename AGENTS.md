@@ -61,7 +61,7 @@ step; until it lands, the engineering docs are the specification): `apps/web/src
 - Bun is the package manager (`bun install`, `bun run <task>`); Turborepo runs tasks across
   workspaces; Python uses `uv` with one workspace at the root.
 - Apple-Silicon-only libraries (MLX, mflux, mlx-audio, mlx-whisper) are imported only in
-  `providers/local` infra modules and in standalone uv scripts under `apps/api/scripts/` (own inline
+  `modules/providers/infra/local` modules and in standalone uv scripts under `apps/api/scripts/` (own inline
   dependencies); CI runs on Linux and must never import them.
 - **Look things up instead of guessing.** Effect 4, FastAPI, MLX, mflux, Ollama, fal, Replicate,
   ElevenLabs, Turborepo, Astro and Bun APIs change between versions: read the installed package's

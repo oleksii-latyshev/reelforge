@@ -2,6 +2,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from reelforge.modules.providers import LLMProvider
 from reelforge.modules.steps.domain.problems import problems_summary
 from reelforge.modules.steps.domain.requests import ScriptRequest
 from reelforge.modules.steps.domain.script import (
@@ -15,7 +16,6 @@ from reelforge.modules.steps.domain.script import (
 )
 from reelforge.modules.steps.errors import ScriptRejectedError
 from reelforge.modules.steps.infra.documents import write_script
-from reelforge.providers.llm import LLMProvider
 
 
 def generate_script(

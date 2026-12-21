@@ -3,7 +3,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from reelforge.providers.voice import Speech
+from reelforge.modules.providers import Speech
 
 
 @contextmanager
