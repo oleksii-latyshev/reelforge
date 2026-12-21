@@ -69,6 +69,26 @@
   font-size: 15px;
   color: var(--soft);
 }
+.steps {
+  color: #b4b4ba;
+  font-size: 15px;
+}
+.steps summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #f5f5f7;
+}
+.steps-note {
+  margin-block: 12px;
+}
+.steps-note a {
+  color: #f5f5f7;
+  text-decoration: underline;
+}
+.install .sub code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.85em;
+}
 .install {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -103,29 +123,6 @@
     "SF Mono",
     Menlo,
     monospace;
-}
-.terminal .steps {
-  color: #b4b4ba;
-  font-size: 15px;
-}
-.terminal .steps summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: #f5f5f7;
-}
-.terminal .steps p {
-  margin-block: 12px;
-}
-.terminal .steps a {
-  color: #f5f5f7;
-  text-decoration: underline;
-}
-.install .sub code {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 0.85em;
-}
-.terminal .steps pre {
-  margin-top: 12px;
 }
 .night {
   --soft: #b4b4ba;
