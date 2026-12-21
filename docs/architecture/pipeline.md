@@ -37,7 +37,7 @@ per step are in [providers](providers.md).
 
 `motion` is `parallax` (default) or `video` (stage 8). `seed` is the keyframe's seed
 ([Keyframes](#keyframes)); it is optional and defaults to 42, so a script without it still loads.
-The exact schema is the `Script` model in `apps/api/src/reelforge/pipeline/script.py`.
+The exact schema is the `Script` model in `apps/api/reelforge/pipeline/script.py`.
 
 The step asks the LLM for `character`, `style` and 6–8 scenes of `narration` and `image_prompt`,
 using Ollama structured output with the model's JSON schema; `topic`, `motion: parallax` and `seed:
@@ -69,7 +69,7 @@ and makes the same script draw the same pictures. A keyframe that already exists
 after a crash draws only the missing ones, and when none is missing the model is not loaded. The
 mflux provider loads FLUX.1 schnell once, encodes every prompt first, then lets mflux's low-RAM
 settings drop the text encoders before drawing; the model is unloaded when the step ends, also on
-failure. The code is `apps/api/src/reelforge/pipeline/keyframes.py`.
+failure. The code is `apps/api/reelforge/pipeline/keyframes.py`.
 
 ### Depth and motion
 
@@ -87,7 +87,7 @@ the clip. A camera move runs on top, eased in and out:
 | 2, 6, … | Pan right across a window 1/1.15 of the frame; near things overtake the background |
 | 4, 8, … | Pan left, the same way |
 
-The filter graph is built in `apps/api/src/reelforge/providers/local/parallax.py`, which documents
+The filter graph is built in `apps/api/reelforge/providers/local/parallax.py`, which documents
 each filter.
 
 A scene marked `motion: video` gets generated motion from LTX-Video 2B (0.9.8 distilled, bf16) in
@@ -110,7 +110,7 @@ scene (Kokoro's memory grows with the length of one call). Kokoro runs through m
 benchmarked model `mlx-community/Kokoro-82M-bf16`, voice `af_heart`, American English, speed 1.0.
 Each file is a standard mono 16-bit PCM WAV at Kokoro's 24 kHz, readable with Python's `wave`
 module. The model loads on the first scene and is unloaded when the step ends, also on failure.
-The code is `apps/api/src/reelforge/pipeline/voice.py`.
+The code is `apps/api/reelforge/pipeline/voice.py`.
 
 ### Subtitles format
 
@@ -131,7 +131,7 @@ and writes `subtitles/scene-NN.json`, which `assemble` reads:
 Whisper's spelling, with punctuation attached to the word and no surrounding spaces. The step
 checks that every scene's WAV exists before loading the model, and unloads it when the step ends,
 also on failure. The exact schema is the `Subtitles` model in
-`apps/api/src/reelforge/pipeline/subtitles.py`.
+`apps/api/reelforge/pipeline/subtitles.py`.
 
 ### Assemble
 
@@ -146,11 +146,11 @@ starts, and a scene's last caption stays 0.4 s after its last word, within the s
 white bold text with a black outline, centred at 70 % of the height, wrapped to 88 % of the
 width. Pillow draws each caption into a transparent PNG and ffmpeg's `overlay` shows it at its
 time: Homebrew's ffmpeg has neither the `subtitles` filter (libass) nor `drawtext` (freetype).
-The code is `apps/api/src/reelforge/pipeline/assemble.py`.
+The code is `apps/api/reelforge/pipeline/assemble.py`.
 
 ### Running every step
 
-`reelforge run "<topic>"` (`apps/api/src/reelforge/cli.py`) runs the `explainer-reel` template in
+`reelforge run "<topic>"` (`apps/api/reelforge/cli.py`) runs the `explainer-reel` template in
 `jobs/<date-time>/` (or `--job-dir`), printing each node as it starts and its wall time and peak
 memory when it ends. `--workflow <file>` runs another `workflow.json` instead. The
 [model manager](#model-manager) loads and unloads each node's model; providers are imported only
@@ -165,7 +165,7 @@ setting it ran with.
 
 ## Workflows
 
-Code: `apps/api/src/reelforge/workflow/` (`model.py`, `nodes.py`, `engine.py`). The built-in
+Code: `apps/api/reelforge/workflow/` (`model.py`, `nodes.py`, `engine.py`). The built-in
 templates are in `workflow/templates/`: `explainer-reel.json`, the default, and
 `explainer-with-critic.json`, which adds a critic that sends the script back up to 3 times
 ([loops](#loops)) and a [review](#review) before the steps that read the script.
@@ -323,13 +323,13 @@ GB means 1024³ bytes everywhere in Reelforge: in the limit, the app and the doc
 `peak_memory_mb` of 10914 is therefore 10.7 GB, under the limit of 11264.
 
 `POST /api/workflows/check` gives the peak of a workflow before it runs: its heaviest step, from
-the highest measured peak of each model, rounded up (`apps/api/src/reelforge/workflow/check.py`). A step whose
+the highest measured peak of each model, rounded up (`apps/api/reelforge/workflow/check.py`). A step whose
 model was not measured is named instead of guessed. When a model is added or its settings change,
 measure it, then update the table there and in the benchmarks.
 
 ## Model manager
 
-`apps/api/src/reelforge/pipeline/manager.py`:
+`apps/api/reelforge/pipeline/manager.py`:
 
 - A step declares the model it needs; the manager loads it before the step and unloads it after,
   even when the step fails. Steps themselves never unload.
@@ -375,7 +375,7 @@ leaves at most a stale `.tmp` file, which the next run overwrites.
 
 ## Resume
 
-`apps/api/src/reelforge/workflow/engine.py` ([cache](#cache)) and `pipeline/job.py`; the CLI and
+`apps/api/reelforge/workflow/engine.py` ([cache](#cache)) and `pipeline/job.py`; the CLI and
 the worker call the same functions.
 
 - A node is finished when it is a cache hit. The runner skips a finished node without loading its

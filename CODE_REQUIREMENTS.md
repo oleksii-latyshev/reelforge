@@ -7,7 +7,7 @@ and examples are in `docs/engineering/`:
 
 - [`FRONTEND.md`](docs/engineering/FRONTEND.md): web app layers, feature anatomy, React and UI rules
 - [`EFFECT.md`](docs/engineering/EFFECT.md): services, errors, schemas, atoms, streams, tests
-- [`BACKEND.md`](docs/engineering/BACKEND.md): Python contexts, layers, errors, generated bindings
+- [`BACKEND.md`](docs/engineering/BACKEND.md): Python modules, layers, errors, generated bindings
 - [`LANDING.md`](docs/engineering/LANDING.md): landing page layers, scripts and styles
 - [`TESTING.md`](docs/engineering/TESTING.md): unit, behaviour, pipeline and E2E patterns
 
@@ -58,10 +58,12 @@ apps/web/src/
   features/     user-facing capabilities; never import each other
   core/         app-wide capabilities without UI: api (+ generated bindings), runtime, events
   shared/       product-agnostic: ui kit, pure helpers
-apps/api/src/reelforge/
+apps/api/reelforge/
   app.py        composition root: builds adapters and services, mounts routers
   core/         ApiError, database, settings, clock, process runner
-  <context>/    domain · ports · service · infra · routes · errors · contracts (BACKEND.md §1)
+  modules/      one package per module: domain · ports · service · infra · routes · errors ·
+                contracts (BACKEND.md §1)
+  shared/       product-agnostic pure helpers
 landing/src/
   pages/        Astro routes; compose sections only
   app/          page boot, the global stylesheet
@@ -70,8 +72,8 @@ landing/src/
   shared/       product-agnostic: ui kit, pure helpers
 ```
 
-- Imports go down only: `app → screens → features → core → shared` (web) and
-  `pages → app → sections → core → shared` (landing). Features and sections never import each
+- Imports go down only: `app → screens → features → core → shared` (web),
+  `pages → app → sections → core → shared` (landing) and `app → modules → core → shared` (API). Features and sections never import each
   other; a screen or page composes them. What two of them share moves to `core/` or `shared/`.
 - Each feature, section and core module has one public `index.ts` with explicit named exports.
   Other layers import only that (`@/features/saved-workflows`), never a deep path. No other
@@ -81,7 +83,7 @@ landing/src/
   `styles.ts`), `helpers/<name>/index.ts` (+ `<name>.test.ts`), `model/` (runtime and atoms),
   `services/` (Effect services), `tests/` (behaviour tests), `flow.md` (sequence diagram).
   Create a file only when it has content.
-- Python: one package per bounded context, layered inside; routes are thin; `domain` is pure.
+- Python: one package per module under `modules/`, layered inside; routes are thin; `domain` is pure.
 - **Python owns jobs, workflows and their rules.** The web app renders results and captures input.
   A rule the UI needs without a round trip lives once in a feature `helpers/` and names its Python
   counterpart.
@@ -149,7 +151,7 @@ landing/src/
 
 ### Python
 
-- Each context has one error base class in `errors.py`; its subclasses carry the data needed to
+- Each module has one error base class in `errors.py`; its subclasses carry the data needed to
   recover and a closed `code`. `ApiError { code, message }` is the only error body that crosses
   HTTP, produced by one exception handler in `core`. Routes never raise `HTTPException`.
 - Never catch `Exception` except at a process boundary (the worker loop, a route handler in `core`),
@@ -204,7 +206,7 @@ Patterns and examples: [`TESTING.md`](docs/engineering/TESTING.md).
 | :--- | :--- | :--- |
 | Pure TS helpers (+ properties) | `helpers/<name>/<name>.test.ts` | `bun test` |
 | Web feature behaviour | `features/<x>/tests/*.test.ts`: atoms + test layers, no DOM | `bun test` |
-| Python domain and services | `apps/api/tests/<context>/`, fakes for ports | `pytest` |
+| Python domain and services | `apps/api/tests/modules/<module>/`, fakes for ports | `pytest` |
 | Pipeline | `apps/api/tests/pipeline/`, fake providers | `pytest` |
 | Web user flows | `apps/web/e2e/specs/*.e2e.ts` | `bun run test:e2e` |
 | Landing | Lighthouse budget in CI | `bun run --cwd landing lighthouse` |

@@ -30,8 +30,8 @@ section (`grep -n '^#' <file>`, then that range); never read the docs end to end
 
 The reference implementation of every pattern is the pilot slice (built in the first migration
 step; until it lands, the engineering docs are the specification): `apps/web/src/features/saved-workflows`,
-`apps/web/src/core/api`, `apps/web/src/core/runtime`, `apps/api/src/reelforge/saved_workflows`,
-`apps/api/src/reelforge/core`. Copy its shape.
+`apps/web/src/core/api`, `apps/web/src/core/runtime`, `apps/api/reelforge/modules/saved_workflows`,
+`apps/api/reelforge/core`. Copy its shape.
 
 ## Product invariants
 
@@ -53,8 +53,8 @@ step; until it lands, the engineering docs are the specification): `apps/web/src
   effects are Effects, state is atoms, errors are tagged values, functions use `function`, types use
   `type`, files are `kebab-case`. Basic controls come from `src/shared/ui/` on Base UI + Tailwind
   (`ui-component` skill); no `.css` besides `src/app/styles.css`.
-- Python: one context package layered `domain · ports · service · infra · routes · errors ·
-  contracts`; routes thin; `ApiError` is the only error body over HTTP. After changing a
+- Python: one package per module under `reelforge/modules/`, layered `domain · ports · service ·
+  infra · routes · errors · contracts`; routes thin; `ApiError` is the only error body over HTTP. After changing a
   `contracts.py` model run `bun run bindings` and commit the regenerated
   `apps/web/src/core/api/bindings` with it.
 - Landing: layers `pages → app → sections → core → shared`, Tailwind only, no Effect.

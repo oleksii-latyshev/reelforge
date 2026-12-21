@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reelforge.app import create_app
-from tests.saved_workflows.builders import A_NOTE, a_workflow_body
+from tests.modules.saved_workflows.builders import A_NOTE, a_workflow_body
 
 
 @pytest.fixture

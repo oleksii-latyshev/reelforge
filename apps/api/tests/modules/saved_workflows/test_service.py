@@ -2,14 +2,14 @@ from collections.abc import Callable
 
 import pytest
 
-from reelforge.saved_workflows.errors import (
+from reelforge.modules.saved_workflows.errors import (
     SavedWorkflowNotFoundError,
     WorkflowNameTakenError,
     WorkflowNotKeepableError,
 )
-from reelforge.saved_workflows.service import SavedWorkflowService
-from tests.saved_workflows.builders import a_draft
-from tests.saved_workflows.fakes import InMemorySavedWorkflowStore
+from reelforge.modules.saved_workflows.service import SavedWorkflowService
+from tests.modules.saved_workflows.builders import a_draft
+from tests.modules.saved_workflows.fakes import InMemorySavedWorkflowStore
 
 BUILT_IN_NAME = "Explainer reel"
 

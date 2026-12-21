@@ -15,7 +15,7 @@ import {
 const PYPROJECT = [
   '[tool.ruff.lint.per-file-ignores]',
   '"apps/api/tests/**" = ["S101"]',
-  '"apps/api/src/reelforge/old/**" = ["TRY003"]',
+  '"apps/api/reelforge/old/**" = ["TRY003"]',
   '"apps/api/tests/test_old.py" = []',
 ].join('\n');
 
@@ -209,11 +209,11 @@ it('rejects Python comments and docstrings but allows tool directives', () => {
   ];
   withProject(
     {
-      'apps/api/src/reelforge/ok.py': clean,
-      'apps/api/src/reelforge/bad.py': dirty.join('\n'),
+      'apps/api/reelforge/ok.py': clean,
+      'apps/api/reelforge/bad.py': dirty.join('\n'),
     },
     (root) => {
-      const bad = join('apps', 'api', 'src', 'reelforge', 'bad.py');
+      const bad = join('apps', 'api', 'reelforge', 'bad.py');
       expect(locationsOf(root)).toEqual([`${bad}:1`, `${bad}:2`, `${bad}:4`]);
     },
   );
@@ -221,7 +221,7 @@ it('rejects Python comments and docstrings but allows tool directives', () => {
 
 it('rejects a bare noqa and a type: ignore without a code', () => {
   withProject(
-    { 'apps/api/src/reelforge/bad.py': 'import os  # noqa\nx: int = "a"  # type: ignore\n' },
+    { 'apps/api/reelforge/bad.py': 'import os  # noqa\nx: int = "a"  # type: ignore\n' },
     (root) => expect(collectViolations(root)).toHaveLength(2),
   );
 });
@@ -229,7 +229,7 @@ it('rejects a bare noqa and a type: ignore without a code', () => {
 it('skips Python files matched by the legacy globs in pyproject.toml', () => {
   withProject(
     {
-      'apps/api/src/reelforge/old/a.py': '# note\nx = 1',
+      'apps/api/reelforge/old/a.py': '# note\nx = 1',
       'apps/api/tests/test_old.py': '# note\nx = 1',
       'apps/api/tests/test_new.py': '# note\nx = 1',
     },
@@ -242,11 +242,11 @@ it('skips Python files matched by the legacy globs in pyproject.toml', () => {
 it('rejects a Python module longer than 300 lines', () => {
   withProject(
     {
-      'apps/api/src/reelforge/long.py': `${'x = 1\n'.repeat(301)}`,
-      'apps/api/src/reelforge/short.py': `${'x = 1\n'.repeat(300)}`,
+      'apps/api/reelforge/long.py': `${'x = 1\n'.repeat(301)}`,
+      'apps/api/reelforge/short.py': `${'x = 1\n'.repeat(300)}`,
     },
     (root) => {
-      expect(locationsOf(root)).toEqual([join('apps', 'api', 'src', 'reelforge', 'long.py')]);
+      expect(locationsOf(root)).toEqual([join('apps', 'api', 'reelforge', 'long.py')]);
     },
   );
 });

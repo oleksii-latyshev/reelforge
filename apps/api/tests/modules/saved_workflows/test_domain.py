@@ -1,6 +1,6 @@
 import pytest
 
-from reelforge.saved_workflows.domain import MAX_NAME_LENGTH, free_name
+from reelforge.modules.saved_workflows.domain import MAX_NAME_LENGTH, free_name
 
 
 @pytest.mark.parametrize(

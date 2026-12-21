@@ -8,8 +8,10 @@ reelforge/
 │   ├── web/                  # React + Vite client
 │   └── api/                  # Python package `reelforge`: FastAPI server, worker, pipeline
 │       ├── scripts/          # standalone uv scripts, e.g. the model benchmark
-│       ├── src/reelforge/
-│       │   ├── app.py        # FastAPI app
+│       ├── reelforge/
+│       │   ├── app.py        # FastAPI app: the composition root
+│       │   ├── core/         # ApiError and other app-wide infrastructure
+│       │   ├── modules/      # layered modules, e.g. saved_workflows (BACKEND.md)
 │       │   ├── queue/        # SQLite job queue and worker loop        (stage 4)
 │       │   ├── pipeline/     # steps: script … assemble; model manager and metrics
 │       │   ├── workflow/     # workflow.json model, node registry, scheduler, cache (stage 10)

@@ -3,13 +3,13 @@ from http import HTTPStatus
 from fastapi import APIRouter
 
 from reelforge.core import error_responses
-from reelforge.saved_workflows.contracts import SavedWorkflowBody, SavedWorkflowSummaryBody
-from reelforge.saved_workflows.errors import (
+from reelforge.modules.saved_workflows.contracts import SavedWorkflowBody, SavedWorkflowSummaryBody
+from reelforge.modules.saved_workflows.errors import (
     SavedWorkflowNotFoundError,
     WorkflowNameTakenError,
     WorkflowNotKeepableError,
 )
-from reelforge.saved_workflows.service import SavedWorkflowService
+from reelforge.modules.saved_workflows.service import SavedWorkflowService
 from reelforge.workflow.model import Draft
 
 
