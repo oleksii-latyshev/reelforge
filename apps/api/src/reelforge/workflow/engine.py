@@ -340,8 +340,9 @@ def run_loop(
         feedback = Feedback(rounds[-1].script, last.score, last.notes) if last is not None else None
         measured: dict[str, Measured] = {}
         for node in nodes:
-            callbacks.on_node(node.id, None)
             callbacks.on_round(node.id, number)
+        for node in nodes:
+            callbacks.on_node(node.id, None)
             given = feedback if node is writer else None
             step = node_step(workflow, node, job_dir, factories, no_progress, given)
             metrics = run_step(step, job_dir, loaded)

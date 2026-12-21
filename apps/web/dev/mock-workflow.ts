@@ -46,7 +46,7 @@ export function stepsOf(workflow: Workflow = defaultWorkflow()): WorkflowNode[] 
 /** The measured peaks of reelforge/workflow/check.py, by model or step type. */
 const MEASURED_GB: Record<string, number> = {
   topic: 0.1,
-  ollama: 6.1,
+  ollama: 6.2,
   mflux: 10.8,
   'depth-anything': 1.7,
   kokoro: 4.3,

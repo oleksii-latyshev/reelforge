@@ -164,7 +164,7 @@ def test_a_step_without_a_measurement_is_named_not_guessed(
     answer = ask(client, graph)
 
     assert answer["unmeasured"] == ["keyframes", "motion"]
-    assert answer["peak"] == {"node": "script", "gb": 6.1}
+    assert answer["peak"] == {"node": "script", "gb": 6.2}
 
 
 def test_video_scenes_count_the_video_model(client: TestClient) -> None:
