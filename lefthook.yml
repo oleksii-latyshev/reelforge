@@ -9,6 +9,8 @@ pre-commit:
       run: bun run check-types
     conventions:
       run: bun run check:conventions
+    effect:
+      run: bun run check:effect
     knip:
       run: bun run check:knip
     test:

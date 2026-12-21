@@ -9,8 +9,10 @@ Versions: `effect` and `@effect/atom-react` are pinned to the same exact version
 `effect/reactivity`.
 
 `bun run check:effect` runs `@effect/language-service` diagnostics in strict mode. The service loads
-the TypeScript JS API through `require("typescript")`, so the root `typescript` stays on 6.x while
-type checking itself runs on TypeScript 7 (CODE_REQUIREMENTS › Tooling).
+the TypeScript JS API through `require("typescript")`. `apps/web` depends on `typescript` 6.x for
+it (`scripts/typescript-6.cjs` points the service at that copy, because the root is on 7) and on
+`typescript-native` (TypeScript 7) for `check-types`, so type checking itself runs on 7
+(CODE_REQUIREMENTS › Tooling).
 
 The compiling reference is the pilot feature `src/features/saved-workflows` with `src/core/api`;
 copy from there. Snippets below are trimmed. Effect 4 differs from Effect 3 and from most examples
@@ -174,7 +176,7 @@ export const removeSavedAtom = runtime
 Components use the hooks from `@effect/atom-react`:
 
 ```tsx
-export function SavedList() {
+export function SavedRows() {
   const saved = useAtomValue(savedListAtom);
   const remove = useAtomSet(removeSavedAtom);
   return AsyncResult.match(saved, {
@@ -234,7 +236,7 @@ test('removing a saved workflow refreshes the list', async () => {
       [
         runtime.layer,
         SavedWorkflowsService.layer.pipe(
-          Layer.provide(fakeApi(withSavedWorkflows([aSavedWorkflow({ id: 'a' })]))),
+          Layer.provide(fakeApi([{ id: 'a', name: 'Night' }])),
           Layer.provideMerge(Reactivity.layer),
         ),
       ],

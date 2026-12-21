@@ -14,6 +14,7 @@
       "!apps/web/src/core/api/bindings"
     ]
   },
+  "css": { "parser": { "tailwindDirectives": true } },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",

@@ -5,15 +5,20 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "check-types": "tsc",
+    "check-types": "node node_modules/typescript-native/bin/tsc",
     "dev": "vite",
     "dev:mock": "vite --mode mock",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:effect": "node --require ./scripts/typescript-6.cjs node_modules/@effect/language-service/cli.js diagnostics --project tsconfig.json --strict"
   },
   "dependencies": {
     "@xyflow/react": "13.1.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@base-ui/react": "1.9.0",
+    "@effect/atom-react": "4.2.1",
+    "effect": "4.2.1",
+    "tailwind-variants": "4.1.0"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
@@ -21,6 +26,11 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "vite": "8.4.1",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "@effect/language-service": "0.87.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "typescript-native": "npm:typescript@7.0.2"
   }
 }

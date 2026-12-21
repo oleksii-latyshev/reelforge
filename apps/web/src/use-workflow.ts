@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  getNodeTypes,
-  getSaved,
-  getWorkflow,
-  type NodeType,
-  type SavedWorkflow,
-  type Workflow,
-} from './api.js';
+import { getNodeTypes, getWorkflow, type NodeType, type Workflow } from './api.js';
 import { messageOf } from './message-of.js';
+import { type SavedWorkflow, useSavedCommands } from './saved-workflow.js';
 
 export type LoadedWorkflow = { workflow: Workflow; types: NodeType[] };
 type State = {
@@ -31,6 +25,7 @@ export type Source = {
 /** The workflow of a job or, for null, of a new video; waits while `ready` is false. */
 export function useWorkflow(jobId: string | null, first: string | null, ready: boolean): Source {
   const [{ base, error }, setState] = useState<State>(LOADING);
+  const commands = useSavedCommands();
   const [saved, setSaved] = useState<SavedWorkflow | null>(null);
   // The address names a saved workflow before it is loaded.
   const [waiting, setWaiting] = useState(first);
@@ -40,7 +35,7 @@ export function useWorkflow(jobId: string | null, first: string | null, ready: b
     if (!ready) return;
     let current = true;
     setState(LOADING);
-    const open = waiting === null ? null : getSaved(waiting).catch(messageOf);
+    const open = waiting === null ? null : commands.get(waiting).catch(messageOf);
     const job = jobId === null ? null : getWorkflow(jobId);
     void Promise.all([getWorkflow(null), getNodeTypes(), job, open]).then(
       ([builtIn, types, job, opened]) => {

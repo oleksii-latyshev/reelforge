@@ -18,7 +18,8 @@
     "check:conventions": "bun scripts/check-conventions.ts",
     "check:knip": "knip",
     "bindings": "bun scripts/generate-bindings.ts",
-    "check:bindings": "bun run bindings && git diff --exit-code -- apps/web/src/core/api/bindings && test -z \"$(git ls-files --others --exclude-standard -- apps/web/src/core/api/bindings)\""
+    "check:bindings": "bun run bindings && git diff --exit-code -- apps/web/src/core/api/bindings && test -z \"$(git ls-files --others --exclude-standard -- apps/web/src/core/api/bindings)\"",
+    "check:effect": "bun run --filter @reelforge/web check:effect"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

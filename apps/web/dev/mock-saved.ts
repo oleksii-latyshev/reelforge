@@ -2,7 +2,10 @@
 // also checks every step, model and setting.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { SavedWorkflow, Workflow } from '../src/api.js';
+import type { Workflow } from '../src/api.js';
+
+type SavedWorkflow = { id: string; name: string; updated_at: string; workflow: Workflow };
+
 import { readBody, send } from './mock-http.js';
 import { check, defaultWorkflow, nodeTypes } from './mock-workflow.js';
 
@@ -19,7 +22,10 @@ export function savedWorkflows(): (
     if (!id && req.method === 'GET') return send(res, 200, [...saved.values()].reverse());
     if (!id) return send(res, 201, store(crypto.randomUUID().slice(0, 8), await read(req), true));
     if (!saved.has(id)) {
-      return send(res, 404, { detail: 'This workflow is not saved any more. Open another one.' });
+      return send(res, 404, {
+        code: 'saved_workflow_not_found',
+        message: 'This workflow is not saved any more. Open another one.',
+      });
     }
     if (req.method === 'PUT') return replace(id, await read(req), res);
     if (req.method === 'DELETE') {
@@ -55,8 +61,8 @@ export function savedWorkflows(): (
 
   function replace(id: string, workflow: Workflow, res: ServerResponse): void {
     if (taken(workflow.name, id)) {
-      const detail = `Another workflow is called '${workflow.name}'. Choose another name.`;
-      send(res, 409, { detail });
+      const message = `Another workflow is called '${workflow.name}'. Choose another name.`;
+      send(res, 409, { code: 'workflow_name_taken', message });
     } else send(res, 200, store(id, workflow, false));
   }
 }
