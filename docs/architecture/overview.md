@@ -194,8 +194,11 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
 - A step's `error` is one line for people: what happened and one way forward ("Ollama is not
   running. Start it and press Retry."). Unexpected failures get a generic line; tracebacks go to
   the API log, never to the client.
-- An error response has the status code and `{ "detail": "…" }` worded the same way; a rejected
-  request (`422`) also gets one line, not a list.
+- An error response has the status code and a body worded the same way. Endpoints moved to a
+  layered context (`/api/workflows` list, get, save, replace, delete so far) answer
+  `{ "code": "…", "message": "…" }` (`ApiError`, docs/engineering/BACKEND.md › Errors); the rest
+  still answer `{ "detail": "…" }` until their context moves. A rejected request (`422`) also gets
+  one line, not a list.
 - `scenes` is empty until `script.json` exists. It is read from the job folder, not the database. The
   client appends `?v=<keyframe_version>` to the keyframe URL, so a redrawn keyframe is not shown from
   the browser cache.

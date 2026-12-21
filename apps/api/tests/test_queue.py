@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_pipeline import SCENES, Models, fakes
 
 from reelforge.cli import JobProviders
 from reelforge.providers.image import ImageRequest
@@ -18,6 +17,7 @@ from reelforge.queue import store
 from reelforge.queue.worker import UNEXPECTED, run_next
 from reelforge.workflow.engine import Providers
 from reelforge.workflow.model import order, parse, template
+from tests.test_pipeline import SCENES, Models, fakes
 
 TOPIC = "Why octopuses have three hearts"
 # The steps a job of the `explainer-reel` template shows, and those that count scenes.

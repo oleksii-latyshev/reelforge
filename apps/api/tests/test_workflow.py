@@ -8,12 +8,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_pipeline import SCENES, TOPIC, FakeImages, Models, fakes
 
 from reelforge.pipeline.script import read_script, write_script
 from reelforge.workflow.engine import Providers, digest, job_workflow, plan, run_workflow
 from reelforge.workflow.model import Workflow, WorkflowError, order, template, with_params
 from reelforge.workflow.nodes import NODE_TYPES
+from tests.test_pipeline import SCENES, TOPIC, FakeImages, Models, fakes
 
 
 def drawing(*keyframes: str, params: dict[str, Any] | None = None) -> Workflow:

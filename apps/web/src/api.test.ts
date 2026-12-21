@@ -166,6 +166,12 @@ describe('requests', () => {
     );
   });
 
+  it('shows the message of an ApiError body', async () => {
+    const message = "Another workflow is called 'Reel'. Choose another name.";
+    stubFetch(Response.json({ code: 'workflow_name_taken', message }, { status: 409 }));
+    await expect(getJob('abc')).rejects.toThrow(new ApiError(message));
+  });
+
   it('says the API is not running when the request cannot reach it', async () => {
     stubFetch(new TypeError('fetch failed'));
     await expect(createJob('Tides')).rejects.toThrow(new ApiError(API_UNREACHABLE));

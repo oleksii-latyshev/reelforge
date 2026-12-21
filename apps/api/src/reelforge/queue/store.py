@@ -1,7 +1,8 @@
 """The SQLite job queue: workflows, jobs (one run of a workflow each) and their node runs.
 
 `workflows` holds what jobs ran and never changes; the user's named workflows are in
-`saved_workflows` (`reelforge.queue.saved`), so editing or deleting one leaves every job as it was.
+`saved_workflows` (`reelforge.saved_workflows`), so editing or deleting one
+leaves every job as it was.
 
 Statuses follow docs/architecture/overview.md › Statuses. The API and the worker are separate
 processes on one database file; WAL mode lets the API read while the worker writes. A database from

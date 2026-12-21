@@ -15,7 +15,13 @@ override-dependencies = ["mlx>=0.32.4,<0.33 ; sys_platform == 'darwin'"]
 members = ["apps/api"]
 
 [dependency-groups]
-dev = ["httpx", "mypy", "pytest", "ruff"]
+dev = [
+    "httpx",
+    "import-linter>=2.18",
+    "mypy",
+    "pytest",
+    "ruff",
+]
 
 [tool.ruff]
 line-length = 100
@@ -55,6 +61,29 @@ module = [
 ]
 ignore_missing_imports = true
 
+[tool.importlinter]
+root_packages = ["reelforge"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "saved_workflows is layered"
+type = "layers"
+containers = ["reelforge.saved_workflows"]
+layers = ["routes", "contracts", "service", "infra", "ports", "errors", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "saved_workflows service depends on ports, not adapters"
+type = "forbidden"
+source_modules = ["reelforge.saved_workflows.service"]
+forbidden_modules = ["reelforge.saved_workflows.infra"]
+
+[[tool.importlinter.contracts]]
+name = "saved_workflows domain is pure"
+type = "forbidden"
+source_modules = ["reelforge.saved_workflows.domain", "reelforge.saved_workflows.ports"]
+forbidden_modules = ["fastapi", "httpx", "sqlite3"]
+allow_indirect_imports = true
+
 [tool.pytest.ini_options]
 addopts = "-ra"
 
@@ -89,7 +118,6 @@ addopts = "-ra"
 "apps/api/src/reelforge/providers/**" = ["ANN401", "ARG002", "PLC0415", "PLR0913", "PLR0917", "PLR2004", "RUF002", "RUF003", "S603", "TRY003", "TRY300"]
 "apps/api/src/reelforge/queue/**" = ["C901", "PLR0913", "PLR0917", "RUF002", "S608", "TRY003"]
 "apps/api/src/reelforge/workflow/**" = ["ANN401", "ARG001", "ARG005", "FBT001", "FBT002", "FBT003", "N818", "PLC0207", "PLC0415", "PLR0913", "PLR0917", "RUF001", "RUF002", "RUF003", "TRY003"]
-"apps/api/src/reelforge/workflow_routes.py" = ["C901", "RUF002"]
 "apps/api/tests/conftest.py" = []
 "apps/api/tests/test_agent.py" = []
 "apps/api/tests/test_api.py" = []

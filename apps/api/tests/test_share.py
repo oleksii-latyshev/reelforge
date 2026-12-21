@@ -1,4 +1,4 @@
-"""Saved workflows, notes, and the check of an imported file, over the HTTP API."""
+"""Notes, and the check of an imported file, over the HTTP API."""
 
 import json
 import sqlite3
@@ -41,60 +41,6 @@ def refusal(client: TestClient, content: object) -> str:
     detail: str = response.json()["detail"]
     assert "\n" not in detail
     return detail
-
-
-def test_a_saved_workflow_opens_with_its_notes(client: TestClient) -> None:
-    workflow = named("Night reel", notes=[NOTE])
-    saved = save(client, workflow)
-
-    assert saved["workflow"] == workflow
-    assert client.get(f"/api/workflows/{saved['id']}").json() == saved
-    assert [item["name"] for item in client.get("/api/workflows").json()] == ["Night reel"]
-
-
-def test_a_taken_name_gets_a_number_and_replaces_nothing(client: TestClient) -> None:
-    first = save(client, named("Reel"))
-    second = save(client, named("reel", notes=[NOTE]))
-    built_in = save(client, named("Explainer reel"))
-    long = [save(client, named("x" * 100))["name"] for _ in range(2)]
-
-    assert (second["name"], second["workflow"]["name"]) == ("reel 2", "reel 2")
-    assert built_in["name"] == "Explainer reel 2"
-    assert client.get(f"/api/workflows/{first['id']}").json() == first
-    assert long == ["x" * 100, "x" * 98 + " 2"]
-
-
-def test_saving_again_and_renaming_keep_the_id(client: TestClient) -> None:
-    saved = save(client, named("Reel"))
-    url = f"/api/workflows/{saved['id']}"
-    save(client, named("Other"))
-
-    renamed = client.put(url, json=named("Reel of mine", notes=[NOTE])).json()
-    assert (renamed["id"], renamed["name"]) == (saved["id"], "Reel of mine")
-    assert client.get(url).json()["workflow"]["notes"] == [NOTE]
-    for name in ("other", "Explainer reel"):
-        response = client.put(url, json=named(name))
-        assert (response.status_code, "another name" in response.json()["detail"]) == (409, True)
-    assert client.get(url).json()["name"] == "Reel of mine"
-
-
-def test_a_deleted_workflow_is_gone(client: TestClient) -> None:
-    url = f"/api/workflows/{save(client, named('Reel'))['id']}"
-
-    assert client.delete(url).status_code == 204
-    assert client.get(url).status_code == 404
-    assert client.put(url, json=named("Reel")).status_code == 404
-    assert client.delete(url).status_code == 404
-
-
-def test_deleting_a_workflow_leaves_the_jobs_it_ran(client: TestClient) -> None:
-    saved = save(client, named("Reel"))
-    body = {"topic": "Tides", "workflow": saved["workflow"]}
-    job = client.post("/api/jobs", json=body).json()
-
-    client.delete(f"/api/workflows/{saved['id']}")
-
-    assert client.get(f"/api/jobs/{job['id']}/workflow").json()["name"] == "Reel"
 
 
 def test_an_unfinished_workflow_and_one_without_its_key_can_be_kept(
