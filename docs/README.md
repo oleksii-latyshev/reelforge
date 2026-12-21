@@ -27,8 +27,14 @@ it where this table says and link to it from elsewhere. Paths are relative to `d
 
 | Question | Where |
 | --- | --- |
-| The public landing page and demo: structure, sources of its data, deployment | `engineering/repository.md#landing-page` |
-| Repository layout, workspace tasks, conventions, local setup, tests | `engineering/repository.md` |
+| How code is written: principles, layers, style, errors, state, tooling (normative) | `../CODE_REQUIREMENTS.md` |
+| Web app layers, feature anatomy, React and UI kit rules | `engineering/FRONTEND.md` |
+| Effect in the web app: services, errors, schemas, atoms, streams, tests | `engineering/EFFECT.md` |
+| Python contexts and layers, routes, errors, generated HTTP bindings | `engineering/BACKEND.md` |
+| Landing page layers, fallback, styles, Lighthouse budget | `engineering/LANDING.md` |
+| What to test where; test patterns; E2E page objects | `engineering/TESTING.md` |
+| The public landing page and demo: what it shows, sources of its data, deployment | `engineering/repository.md#landing-page` |
+| Repository layout, workspace tasks, local setup | `engineering/repository.md` |
 | How long each local model takes and how much memory it needs; how to rerun the benchmark | `engineering/benchmarks.md` |
 | Issue → PR workflow, labels, milestones, commits | `../CONTRIBUTING.md` |
 | Rules for agents and what enforces them | `../AGENTS.md` |

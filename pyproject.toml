@@ -22,7 +22,17 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM"]
+select = [
+    "E", "F", "I", "B", "UP", "SIM",
+    "N", "C4", "C90", "RET", "PTH", "ERA", "PL", "TRY", "FBT", "PIE", "T20", "ARG", "ANN", "BLE",
+    "S", "SLF", "RUF",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.pylint]
+max-args = 4
 
 [tool.ruff.lint.isort]
 known-first-party = ["reelforge"]
@@ -47,3 +57,63 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "-ra"
+
+[tool.ruff.lint.per-file-ignores]
+"apps/api/tests/**" = [
+    "ANN401",
+    "ARG001",
+    "ARG002",
+    "ARG005",
+    "FBT001",
+    "FBT002",
+    "PLC0415",
+    "PLR0913",
+    "PLR0917",
+    "PLR2004",
+    "RUF043",
+    "S101",
+    "S105",
+    "S106",
+    "S307",
+    "S603",
+    "S607",
+    "SLF001",
+    "TRY003",
+]
+"apps/api/scripts/**" = ["PLC0415", "PLW1510", "RUF003", "S310", "S603", "S607", "T201", "TRY003"]
+"apps/api/src/reelforge/app.py" = ["ARG001", "C901", "N806", "PLR0915", "RUF002", "S101", "TRY003", "TRY301"]
+"apps/api/src/reelforge/cli.py" = ["T201"]
+"apps/api/src/reelforge/mcp/**" = ["ANN401", "C901", "PLR0915", "RUF002", "TRY003"]
+"apps/api/src/reelforge/notify.py" = ["RUF002", "S105", "TRY003"]
+"apps/api/src/reelforge/pipeline/**" = ["PLC0415", "PLR0913", "PLR0917", "PLR1704", "PLW1510", "PTH105", "RUF001", "RUF002", "RUF003", "S603", "S607", "TRY003", "TRY301"]
+"apps/api/src/reelforge/providers/**" = ["ANN401", "ARG002", "PLC0415", "PLR0913", "PLR0917", "PLR2004", "RUF002", "RUF003", "S603", "TRY003", "TRY300"]
+"apps/api/src/reelforge/queue/**" = ["C901", "PLR0913", "PLR0917", "RUF002", "S608", "TRY003"]
+"apps/api/src/reelforge/workflow/**" = ["ANN401", "ARG001", "ARG005", "FBT001", "FBT002", "FBT003", "N818", "PLC0207", "PLC0415", "PLR0913", "PLR0917", "RUF001", "RUF002", "RUF003", "TRY003"]
+"apps/api/src/reelforge/workflow_routes.py" = ["C901", "RUF002"]
+"apps/api/tests/conftest.py" = []
+"apps/api/tests/test_agent.py" = []
+"apps/api/tests/test_api.py" = []
+"apps/api/tests/test_assemble.py" = []
+"apps/api/tests/test_cloud.py" = []
+"apps/api/tests/test_comfyui.py" = []
+"apps/api/tests/test_elevenlabs.py" = []
+"apps/api/tests/test_files.py" = []
+"apps/api/tests/test_health.py" = []
+"apps/api/tests/test_keyframes.py" = []
+"apps/api/tests/test_loop.py" = []
+"apps/api/tests/test_ltx_video.py" = ["RUF003"]
+"apps/api/tests/test_manager.py" = []
+"apps/api/tests/test_mcp.py" = []
+"apps/api/tests/test_motion.py" = []
+"apps/api/tests/test_notify.py" = []
+"apps/api/tests/test_ollama.py" = []
+"apps/api/tests/test_parallax.py" = ["RUF003"]
+"apps/api/tests/test_pipeline.py" = []
+"apps/api/tests/test_queue.py" = []
+"apps/api/tests/test_review.py" = []
+"apps/api/tests/test_script.py" = []
+"apps/api/tests/test_share.py" = []
+"apps/api/tests/test_subtitles.py" = []
+"apps/api/tests/test_voice.py" = []
+"apps/api/tests/test_workflow.py" = []
+"apps/api/tests/test_workflow_check.py" = []

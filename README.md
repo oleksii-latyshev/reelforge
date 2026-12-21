@@ -131,10 +131,11 @@ can melt in the first half second ([benchmarks](docs/engineering/benchmarks.md#l
 | `bun run start` | Web app, API and worker |
 | `bun run dev` | Web app and API with reload, no worker |
 | `bun run check` | Biome format and lint |
-| `bun run verify` | Everything CI runs: Biome, Ruff, mypy, pytest, type checks, build |
+| `bun run check:conventions` | Rules no linter covers: no comments, a `flow.md` per web feature, one stylesheet |
+| `bun run verify` | Everything CI runs: Biome, conventions, Knip, Ruff, mypy, tests, build |
 
-Conventions and repository layout: [docs/engineering/repository.md](docs/engineering/repository.md).
-Documentation index: [docs/README.md](docs/README.md).
+How code is written: [CODE_REQUIREMENTS.md](CODE_REQUIREMENTS.md) and
+[`docs/engineering/`](docs/engineering). Documentation index: [docs/README.md](docs/README.md).
 
 ## Licence
 

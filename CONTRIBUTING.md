@@ -35,13 +35,14 @@ Change labels there, never in the web UI.
 | Axis | Values |
 | --- | --- |
 | `type:` | `feat` · `fix` · `perf` · `refactor` · `chore` · `docs` · `test` |
-| `area:` | `pipeline` · `providers` · `api` · `web` · `ci` · `docs` |
+| `area:` | `pipeline` · `providers` · `api` · `web` · `landing` · `ci` · `docs` |
 | `priority:` | `p0` breaks a promise the product makes · `p1` next · `p2` wanted · `p3` nice to have |
 | `size:` | `xs` under an hour · `s` one session · `m` two or three · `l` four or more · `xl` split first |
-| Milestone | One per roadmap stage: `Stage 0 — Foundations` … `Stage 9 — Portfolio` ([roadmap](docs/product/roadmap.md)) |
+| Milestone | One per roadmap stage: `Stage 0 — Foundations` … `Stage 14 — Integrations` ([roadmap](docs/product/roadmap.md)); `Architecture` for moving code onto [`CODE_REQUIREMENTS.md`](CODE_REQUIREMENTS.md) |
 
 `area:` follows the code: `pipeline` (steps, model manager, resume), `providers` (local and cloud
-adapters), `api` (FastAPI, queue, worker), `web` (apps/web), `ci` (tooling), `docs`.
+adapters), `api` (FastAPI, queue, worker), `web` (apps/web), `landing` (landing), `ci` (tooling),
+`docs`.
 
 Status labels, sparingly: `blocked`, `needs-decision`. `docs/product/roadmap.md` keeps the product
 view; issues hold the work.

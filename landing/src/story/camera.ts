@@ -4,7 +4,7 @@ import type { View } from './timeline.js';
 /** The scene's camera in plain numbers, so the page can lay the video over the 3D cards. */
 export const FOV = 30;
 const SLOPE = Math.tan((FOV / 2 / 180) * Math.PI);
-export const DISTANCE = 2 / SLOPE; // from here the view is 4 units high
+const DISTANCE = 2 / SLOPE; // from here the view is 4 units high
 
 export const viewOf = ({ width, height }: Size): View => {
   const aspect = width / height;
