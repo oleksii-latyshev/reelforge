@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "uv run --frozen --all-packages --project ../.. uvicorn reelforge.app:app --reload --port 8000",
     "check-types": "uv run --frozen --all-packages --project ../.. mypy src tests",
-    "lint": "uv run --frozen --all-packages --project ../.. ruff check . && uv run --frozen --all-packages --project ../.. ruff format --check . && uv run --frozen --all-packages --project ../.. lint-imports --config ../../pyproject.toml",
+    "lint": "uv run --frozen --all-packages --project ../.. ruff check . && uv run --frozen --all-packages --project ../.. ruff format --check . && uv run --frozen --all-packages --project ../.. lint-imports ../../pyproject.toml",
     "test": "uv run --frozen --all-packages --project ../.. pytest",
     "worker": "uv run --frozen --all-packages --project ../.. python -m reelforge.queue.worker"
   }
