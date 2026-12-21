@@ -3,9 +3,9 @@ import uuid
 from collections.abc import Callable
 from contextlib import closing
 
-from reelforge.saved_workflows.domain import SavedSummary, SavedWorkflow
-from reelforge.saved_workflows.errors import WorkflowNameTakenError
-from reelforge.saved_workflows.ports import NameFromTaken
+from reelforge.modules.saved_workflows.domain import SavedSummary, SavedWorkflow
+from reelforge.modules.saved_workflows.errors import WorkflowNameTakenError
+from reelforge.modules.saved_workflows.ports import NameFromTaken
 from reelforge.workflow.model import Draft, canonical
 
 type Connect = Callable[[], sqlite3.Connection]

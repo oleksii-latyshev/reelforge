@@ -96,7 +96,7 @@ to Ollama's.
 ## Peak memory by step
 
 The highest peak of each step over the real runs on the same machine, rounded up to 0.1 GB. The
-check before a run uses the last column (`apps/api/src/reelforge/workflow/check.py`).
+check before a run uses the last column (`apps/api/reelforge/workflow/check.py`).
 
 | Step | Model | Highest peak (MB) | GB, rounded up |
 | --- | --- | --- | --- |

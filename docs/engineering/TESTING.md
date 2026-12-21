@@ -10,8 +10,8 @@ in [`CODE_REQUIREMENTS.md`](../../CODE_REQUIREMENTS.md) §6.
 | Unit (TS) | a pure helper | `bun test` | `helpers/<name>/<name>.test.ts` |
 | Property (TS) | an invariant over all valid inputs | `bun test` + Effect `Arbitrary` | beside the unit test |
 | Behaviour (web) | a feature works through its atoms and services | `bun test` + test layers | `features/<x>/tests/` |
-| Domain and service (Python) | rules and use cases with fake ports | `pytest` | `apps/api/tests/<context>/` |
-| Route (Python) | request → service → response or `ApiError` | `pytest` + `TestClient` | `apps/api/tests/<context>/` |
+| Domain and service (Python) | rules and use cases with fake ports | `pytest` | `apps/api/tests/modules/<module>/` |
+| Route (Python) | request → service → response or `ApiError` | `pytest` + `TestClient` | `apps/api/tests/modules/<module>/` |
 | Pipeline | a whole job with fake providers | `pytest` | `apps/api/tests/pipeline/` |
 | Cloud adapter | a provider against recorded responses | `pytest` | `apps/api/tests/fixtures/<provider>/` |
 | E2E (web) | a user flow in the real UI against a fake API | Playwright | `apps/web/e2e/` |
@@ -59,7 +59,7 @@ test('a removed step takes its edges with it', () => {
 Build inputs with small builders that have valid defaults and take overrides, so each test shows
 only what matters for it. TypeScript builders live in `features/<x>/tests/builders.ts` (or
 `core/api/testing/` for API types shared by many features) and are typed against the generated
-bindings. Python builders live in `apps/api/tests/<context>/builders.py`:
+bindings. Python builders live in `apps/api/tests/modules/<module>/builders.py`:
 
 ```python
 def a_job(**overrides: Unpack[JobFields]) -> Job:
@@ -86,7 +86,7 @@ strategies built from the Pydantic model on the Python side.
 - Behaviour tests drive the real atoms in a fresh `AtomRegistry` with the feature runtime's layer
   replaced ([`EFFECT.md`](EFFECT.md) §7). Fake only the edges (`Api`, `EventSource`, clock), never a
   service of our own.
-- Python services are tested with fakes of their ports from `tests/<context>/fakes.py`; a fake
+- Python services are tested with fakes of their ports from `tests/modules/<module>/fakes.py`; a fake
   honours the port's contract, errors included.
 - Assert typed errors by tag or code, never by message text.
 

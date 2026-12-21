@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { filesUnder, type Violation } from './conventions-shared';
 
-const API_SOURCE_DIR = join('apps', 'api', 'src', 'reelforge');
+const API_SOURCE_DIR = join('apps', 'api', 'reelforge');
 const API_TESTS_DIR = join('apps', 'api', 'tests');
 const PERMANENT_TESTS_KEY = 'apps/api/tests/**';
 const MAX_MODULE_LINES = 300;

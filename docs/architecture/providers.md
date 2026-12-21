@@ -44,7 +44,7 @@ Long-running cloud generations are asynchronous on every provider. An adapter:
 4. Maps provider errors to `transient` (retry with backoff) or `permanent` (fail the step with the
    provider's message).
 
-Cloud adapters live in `apps/api/src/reelforge/providers/cloud/`, with the shared
+Cloud adapters live in `apps/api/reelforge/providers/cloud/`, with the shared
 submit, poll and retry helpers and the `CloudError` they raise in `jobs.py`. An HTTP 408, 429 or 5xx, or a dropped connection, is
 retried; any other 4xx fails at once. A generation that fails on the provider's side is resubmitted
 only when the provider marks it retryable (fal `error_type`, Replicate `E1000` and `E6716`).

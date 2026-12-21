@@ -2,11 +2,11 @@ from pathlib import Path
 
 import pytest
 
+from reelforge.modules.saved_workflows.domain import free_name
+from reelforge.modules.saved_workflows.errors import WorkflowNameTakenError
+from reelforge.modules.saved_workflows.infra.sqlite import SqliteSavedWorkflowStore
 from reelforge.queue import store
-from reelforge.saved_workflows.domain import free_name
-from reelforge.saved_workflows.errors import WorkflowNameTakenError
-from reelforge.saved_workflows.infra.sqlite import SqliteSavedWorkflowStore
-from tests.saved_workflows.builders import A_NOTE, a_draft
+from tests.modules.saved_workflows.builders import A_NOTE, a_draft
 
 
 @pytest.fixture

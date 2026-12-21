@@ -1,12 +1,12 @@
 ---
 name: feature
-description: Create a new slice in Reelforge — a web feature in apps/web/src/features (or core/, shared/, screens/), a Python context in apps/api/src/reelforge, or a landing section. Use before adding such a folder or a new HTTP endpoint with its UI.
+description: Create a new slice in Reelforge — a web feature in apps/web/src/features (or core/, shared/, screens/), a Python module in apps/api/reelforge/modules, or a landing section. Use before adding such a folder or a new HTTP endpoint with its UI.
 ---
 
 # Feature slice
 
 Reference implementation: `apps/web/src/features/saved-workflows` with `apps/web/src/core/api` and
-`apps/api/src/reelforge/saved_workflows`. Open them first and mirror their shape; read
+`apps/api/reelforge/modules/saved_workflows`. Open them first and mirror their shape; read
 `docs/engineering/FRONTEND.md` §2, `BACKEND.md` §1 or `LANDING.md` §2 only if something is unclear.
 
 ## Decide the home
@@ -14,8 +14,8 @@ Reference implementation: `apps/web/src/features/saved-workflows` with `apps/web
 - User-facing web capability → `apps/web/src/features/<kebab-name>/`. Used by two features →
   `core/` (product) or `shared/` (generic). Page layout and wiring → `screens/<screen>/`.
 - Features never import each other. If you need another feature, the screen composes both.
-- Python: a new bounded context → `apps/api/src/reelforge/<snake_name>/`; a new use case of an
-  existing context → that context's `service.py`.
+- Python: a new module → `apps/api/reelforge/modules/<snake_name>/`; a new use case of an
+  existing module → that module's `service.py`.
 - Landing: one band of the page → `landing/src/sections/<kebab-name>/`.
 
 ## Build in this order
