@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { type Critique, getCritique, type Job, type Step, type Workflow } from './api.js';
+import type { Job, Step, Workflow } from './api.js';
+import { type Critique, getCritique } from './critique.js';
 
 /** The steps of the job on screen and what its critics answered; none for a changed workflow. */
 export function useJobSteps(
@@ -24,7 +25,10 @@ function useCritiques(
     .filter(({ type }) => type === 'agent')
     .flatMap(({ id }) => {
       const step = steps.find(({ name }) => name === id);
-      return step?.status === 'done' ? [`${id}@${step.seconds}`] : [];
+      const looped = workflow.edges.some(
+        (edge) => edge.max_rounds !== null && edge.from === `${id}.notes`,
+      );
+      return step?.status === 'done' ? [`${id}@${step.seconds}@${looped}`] : [];
     });
   const key = jobId === null ? '' : done.join(' ');
 
@@ -32,8 +36,8 @@ function useCritiques(
     setCritiques({});
     if (jobId === null || !key) return;
     let current = true;
-    for (const id of key.split(' ').map((entry) => entry.split('@')[0] ?? '')) {
-      getCritique(jobId, id).then(
+    for (const [id = '', , looped] of key.split(' ').map((entry) => entry.split('@'))) {
+      getCritique(jobId, id, looped === 'true').then(
         (critique) => {
           if (current) setCritiques((before) => ({ ...before, [id]: critique }));
         },

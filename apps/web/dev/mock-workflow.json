@@ -8,6 +8,7 @@
       "outputs": {
         "topic": "Topic"
       },
+      "loop_inputs": {},
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -34,6 +35,9 @@
       },
       "outputs": {
         "script": "Script"
+      },
+      "loop_inputs": {
+        "notes": "Notes"
       },
       "params": {
         "additionalProperties": false,
@@ -77,6 +81,7 @@
       "outputs": {
         "notes": "Notes"
       },
+      "loop_inputs": {},
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -170,6 +175,7 @@
       "outputs": {
         "images": "Images"
       },
+      "loop_inputs": {},
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -230,6 +236,7 @@
       "outputs": {
         "depth": "Depth"
       },
+      "loop_inputs": {},
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -265,6 +272,7 @@
       "outputs": {
         "audio": "Audio"
       },
+      "loop_inputs": {},
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -309,6 +317,7 @@
       "outputs": {
         "words": "Words"
       },
+      "loop_inputs": {},
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -347,6 +356,7 @@
       "outputs": {
         "clips": "Clips"
       },
+      "loop_inputs": {},
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -415,6 +425,7 @@
       "outputs": {
         "video": "Video"
       },
+      "loop_inputs": {},
       "params": {
         "additionalProperties": false,
         "properties": {},

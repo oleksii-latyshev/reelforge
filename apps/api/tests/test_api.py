@@ -65,6 +65,7 @@ def test_create_returns_a_queued_job_with_every_step_pending(client: TestClient)
         "seconds": None,
         "peak_memory_mb": None,
         "error": None,
+        "round": None,
     }
 
 
@@ -194,6 +195,7 @@ def test_retry_queues_a_failed_job_with_its_failed_step_pending(
         "seconds": None,
         "peak_memory_mb": None,
         "error": None,
+        "round": None,
     }
 
 
@@ -317,6 +319,7 @@ def test_regenerating_a_scene_queues_the_job_and_resets_the_steps_after_the_scri
         "seconds": None,
         "peak_memory_mb": None,
         "error": None,
+        "round": None,
     }
     assert job["scenes"][2]["image_prompt"] == "a lit reef"
     scene = read_script(jobs / job_id / "script").scenes[2]
@@ -733,7 +736,7 @@ def test_the_stream_sends_every_node_with_the_topic_input(
     assert [node["id"] for node in nodes] == ["topic", *STEPS]
     assert nodes[1] == {
         "id": "script", "type": "script", "status": "done", "scenes_done": 0,
-        "scenes_total": None, "seconds": 2.5, "peak_memory_mb": 900, "error": None,
+        "scenes_total": None, "seconds": 2.5, "peak_memory_mb": 900, "error": None, "round": None,
     }  # fmt: skip
 
 

@@ -1,5 +1,6 @@
 """Step 1, `script`: a topic becomes `script.json` in the node's folder."""
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Self
 
@@ -102,13 +103,42 @@ def system_prompt(instructions: str = "") -> str:
     )
 
 
+@dataclass(frozen=True)
+class Feedback:
+    """A critic's verdict on the previous round's script, for the writer's next round."""
+
+    script: Script
+    score: int
+    notes: str
+
+
+def request(topic: str, feedback: Feedback | None) -> str:
+    """The writer's prompt: the topic and, after a critic's round, its script and the notes."""
+    if feedback is None:
+        return f"Topic: {topic}"
+    # What the writer wrote: the topic, motion and seed are set by the step.
+    scenes = {"__all__": {"narration", "image_prompt"}}
+    previous = feedback.script.model_dump_json(
+        indent=2, include={"character": True, "style": True, "scenes": scenes}
+    )
+    return (
+        f"Topic: {topic}\n\nYour previous script:\n{previous}\n\n"
+        f"A critic scored it {feedback.score} of 10 and wrote:\n{feedback.notes}\n\n"
+        "Write the script again: fix what the notes name and keep what works."
+    )
+
+
 def generate_script(
-    topic: str, llm: LLMProvider, max_attempts: int = MAX_ATTEMPTS, instructions: str = ""
+    topic: str,
+    llm: LLMProvider,
+    max_attempts: int = MAX_ATTEMPTS,
+    instructions: str = "",
+    feedback: Feedback | None = None,
 ) -> Script:
-    """Ask the model for a script, retrying invalid answers."""
+    """Ask the model for a script, retrying invalid answers; `feedback` asks for a better one."""
     schema = Draft.model_json_schema()
     system = system_prompt(instructions)
-    prompt = f"Topic: {topic}"
+    prompt = request(topic, feedback)
     error = ""
     for _ in range(max_attempts):
         answer = llm.generate_json(system, prompt, schema)
@@ -117,7 +147,7 @@ def generate_script(
         except ValidationError as invalid:
             error = _summary(invalid)
             prompt = (
-                f"Topic: {topic}\n\nYour previous answer:\n{answer}\n\n"
+                f"{request(topic, feedback)}\n\nYour previous answer:\n{answer}\n\n"
                 f"It was rejected: {error}. Return the corrected script."
             )
             continue
@@ -145,8 +175,15 @@ def read_script(folder: Path) -> Script:
     return Script.model_validate_json(script_path(folder).read_text(encoding="utf-8"))
 
 
-def run(topic: str, folder: Path, llm: LLMProvider, instructions: str = "") -> Path:
-    return write_script(generate_script(topic, llm, instructions=instructions), folder)
+def run(
+    topic: str,
+    folder: Path,
+    llm: LLMProvider,
+    instructions: str = "",
+    feedback: Feedback | None = None,
+) -> Path:
+    script = generate_script(topic, llm, instructions=instructions, feedback=feedback)
+    return write_script(script, folder)
 
 
 def _summary(error: ValidationError) -> str:

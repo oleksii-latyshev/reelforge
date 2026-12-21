@@ -17,6 +17,7 @@ function step(overrides: Partial<Step> & Pick<Step, 'name'>): Step {
     seconds: null,
     peak_memory_mb: null,
     error: null,
+    round: null,
     ...overrides,
   };
 }

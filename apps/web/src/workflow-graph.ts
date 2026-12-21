@@ -1,14 +1,7 @@
 // From the API's workflow to what the canvas draws. Pure, so it is tested without a browser.
 
-import type {
-  Critique,
-  NodeType,
-  Step,
-  StepStatus,
-  Workflow,
-  WorkflowEdge,
-  WorkflowNode,
-} from './api.js';
+import type { NodeType, Step, StepStatus, Workflow, WorkflowEdge, WorkflowNode } from './api.js';
+import type { Critique } from './critique.js';
 import { formatMemory, formatSeconds, sceneText } from './job-state.js';
 
 export const STEP_WIDTH = 176;
@@ -39,7 +32,13 @@ export type CanvasStep = {
 type Size = { width: number; height: number };
 type Viewport = { x: number; y: number; zoom: number };
 
-export type Connection = { id: string; source: string; target: string };
+export type Connection = {
+  id: string;
+  source: string;
+  target: string;
+  /** The round limit of an arrow that closes a loop; null for any other. */
+  rounds: number | null;
+};
 
 /**
  * The workflow's steps with their names and models and, for a job, how far each one is and what
@@ -51,6 +50,7 @@ export function canvasSteps(
   steps: Step[],
   critiques: Record<string, Critique> = {},
 ): CanvasStep[] {
+  const rounds = loopRounds(workflow);
   return workflow.nodes.map((node) => {
     const type = types.find((candidate) => candidate.type === node.type);
     const provider = type?.providers.find((candidate) => candidate.id === node.params.provider);
@@ -63,7 +63,9 @@ export function canvasSteps(
       subtitle: provider?.title ?? (text || null),
       cloud: provider !== undefined && !provider.local,
       position: node.position,
-      run: step ? { status: step.status, detail: runDetail(step, critiques[node.id]) } : null,
+      run: step
+        ? { status: step.status, detail: runDetail(step, critiques[node.id], rounds.get(node.id)) }
+        : null,
     };
   });
 }
@@ -72,11 +74,12 @@ export function canvasSteps(
  * The status in a word or, once the step is measured, its time and peak memory. A critic shows its
  * score and time instead, since both do not fit beside the memory.
  */
-export function runDetail(step: Step, critique?: Critique): string {
+export function runDetail(step: Step, critique?: Critique, rounds?: number): string {
   switch (step.status) {
     case 'pending':
       return 'Waiting';
     case 'running':
+      if (rounds !== undefined && step.round !== null) return `Round ${step.round} of ${rounds}`;
       return capitalize(sceneText(step) ?? 'running');
     case 'skipped':
       return 'Skipped';
@@ -120,23 +123,35 @@ export function stepLabel({ title, subtitle, cloud, run }: CanvasStep): string {
  * script goes to almost every step) is left out, except at the selected step, which shows all.
  */
 export function connections(workflow: Workflow, selected: string | null): Connection[] {
-  const pairs = new Map<string, Connection & { loop: boolean }>();
+  const pairs = new Map<string, Connection>();
   for (const edge of workflow.edges) {
     const { source, target } = ends(edge);
     const id = `${source}-${target}`;
-    pairs.set(id, { id, source, target, loop: edge.max_rounds !== null });
+    pairs.set(id, { id, source, target, rounds: edge.max_rounds });
   }
   const all = [...pairs.values()];
   const next = nextSteps(workflow);
-  return all
-    .filter(
-      ({ source, target, loop }) =>
-        loop ||
-        source === selected ||
-        target === selected ||
-        !(next.get(source) ?? []).some((step) => step !== target && reaches(next, step, target)),
-    )
-    .map(({ id, source, target }) => ({ id, source, target }));
+  return all.filter(
+    ({ source, target, rounds }) =>
+      rounds !== null ||
+      source === selected ||
+      target === selected ||
+      !(next.get(source) ?? []).some((step) => step !== target && reaches(next, step, target)),
+  );
+}
+
+/** The round limit of every step in a loop, by step id: the critic and the step it sends back to. */
+export function loopRounds(workflow: Workflow): Map<string, number> {
+  return new Map(
+    workflow.edges.flatMap((edge): [string, number][] =>
+      edge.max_rounds === null
+        ? []
+        : [
+            [stepOf(edge.from), edge.max_rounds],
+            [stepOf(edge.to), edge.max_rounds],
+          ],
+    ),
+  );
 }
 
 /** Whether a run ends with a video: only a step that makes one gives it. */

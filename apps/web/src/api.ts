@@ -22,6 +22,8 @@ export type Step = {
   seconds: number | null;
   peak_memory_mb: number | null;
   error: string | null;
+  /** In a critic loop: the round running or, once it ended, how many rounds ran. */
+  round: number | null;
 };
 
 export type Scene = {
@@ -72,20 +74,13 @@ export type NodeType = {
   description: string;
   inputs: Ports;
   outputs: Ports;
+  /** Inputs that only a loop's arrow back from a critic feeds. */
+  loop_inputs: Ports;
   /** JSON Schema of the step's settings. */
   params: { properties?: Record<string, ParamSchema | undefined> };
   providers: Provider[];
   /** JSON Schema of an agent's answer; null for a step that is not an agent. */
   answer: Record<string, unknown> | null;
-};
-
-/** `answer.json` of a critic: its score, of 10, and what to change. */
-export type Critique = {
-  score: number;
-  weakest_scene: number;
-  notes: string;
-  pass_score: number;
-  passed: boolean;
 };
 
 export type WorkflowNode = {
@@ -213,10 +208,6 @@ export function fileUrl(id: string, path: string): string {
   return `/api/jobs/${encodeURIComponent(id)}/files/${parts}`;
 }
 
-export function getCritique(jobId: string, nodeId: string): Promise<Critique> {
-  return request(fileUrl(jobId, `${nodeId}/answer.json`));
-}
-
 /** The keyframe's URL with its version, so a redrawn keyframe is not served from the cache. */
 export function keyframeUrl(id: string, scene: Scene): string | null {
   if (scene.keyframe === null) return null;
@@ -265,7 +256,7 @@ function sendJson<T>(method: 'POST' | 'PUT', path: string, body: unknown): Promi
   return request(path, { method, headers, body: JSON.stringify(body) });
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, init);

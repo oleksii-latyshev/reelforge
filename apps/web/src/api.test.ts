@@ -24,6 +24,7 @@ const step: Step = {
   seconds: null,
   peak_memory_mb: null,
   error: null,
+  round: null,
 };
 const scene: Scene = {
   number: 2,

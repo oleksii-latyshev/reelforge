@@ -10,7 +10,6 @@ from reelforge.workflow.model import (
     Draft,
     Node,
     Problem,
-    back_edge,
     find_problems,
     model_of,
     node_of,
@@ -22,7 +21,7 @@ from reelforge.workflow.nodes import NODE_TYPES
 # step. A step that is not here is reported as not measured; never add a number nobody measured.
 MEASURED_GB = {
     "topic": 0.1,
-    "ollama": 6.1,
+    "ollama": 6.2,
     "mflux": 10.8,
     "depth-anything": 1.7,
     "kokoro": 4.3,
@@ -53,8 +52,6 @@ class WorkflowCheck:
 
 def check_workflow(draft: Draft) -> WorkflowCheck:
     problems = find_problems(draft)
-    if not problems and (back := back_edge(draft)):
-        problems.append(back)
     known = [node for node in draft.nodes if node.type in NODE_TYPES]
     peaks = [Peak(node.id, gb) for node in known if (gb := measured_gb(node)) is not None]
     return WorkflowCheck(

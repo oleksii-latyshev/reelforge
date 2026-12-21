@@ -102,7 +102,7 @@ def test_an_invalid_graph_says_what_is_wrong(data: dict[str, Any], message: str)
 def revise(monkeypatch: pytest.MonkeyPatch) -> None:
     """A test-only node type that takes a Script and gives one, so loops can be drawn.
 
-    No built-in type can close a loop yet; the Agent node of a later stage will.
+    The critic loop has its own tests (test_loop.py); this one is a loop the model must refuse.
     """
     kind = replace(NODE_TYPES["script"], inputs={"draft": "Script"})
     monkeypatch.setitem(NODE_TYPES, "revise", kind)
@@ -117,31 +117,11 @@ def revising(*edges: dict[str, Any]) -> dict[str, Any]:
 
 
 @pytest.mark.usefixtures("revise")
-def test_a_loop_needs_a_round_limit_and_cannot_run_yet(tmp_path: Path) -> None:
+def test_a_loop_without_a_round_limit_is_refused() -> None:
     with pytest.raises(ValueError, match="loop among the nodes a, b; give the edge back"):
         Workflow.model_validate(
             revising({"from": "a.script", "to": "b.draft"}, {"from": "b.script", "to": "a.draft"})
         )
-    with pytest.raises(ValueError, match="a.script → b.draft has max_rounds but does not lead"):
-        Workflow.model_validate(
-            revising(
-                {"from": "s.script", "to": "a.draft"},
-                {"from": "s.script", "to": "b.draft"},
-                {"from": "a.script", "to": "b.draft", "max_rounds": 2},
-            )
-        )
-
-    loop = Workflow.model_validate(
-        revising(
-            {"from": "s.script", "to": "a.draft"},
-            {"from": "a.script", "to": "b.draft"},
-            {"from": "b.script", "to": "a.draft", "max_rounds": 3},
-        )
-    )
-
-    assert [node.id for node in order(loop)] == ["t", "s", "a", "b"]
-    with pytest.raises(WorkflowError, match="loops cannot run yet"):
-        run_workflow(loop, tmp_path, fakes(Models()), lambda line: None)
 
 
 def test_a_cloud_provider_needs_its_key(monkeypatch: pytest.MonkeyPatch) -> None:

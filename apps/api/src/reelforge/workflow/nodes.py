@@ -250,6 +250,8 @@ class NodeContext:
     providers: Mapping[str, Callable[[], Any]]
     # A per-scene node calls it after each scene it writes.
     on_scene: OnScene
+    # In a loop, from the second round: the critic's verdict on the script of the round before.
+    feedback: script.Feedback | None = None
 
 
 @dataclass(frozen=True)
@@ -267,6 +269,8 @@ class NodeType:
     files: tuple[str, ...] = field(default=())
     # The shape of an agent's answer, served with the type so the editor can show it.
     answer: type[BaseModel] | None = None
+    # Inputs that only an edge with `max_rounds` feeds, closing a loop; they may stay unconnected.
+    loop_inputs: dict[str, PortType] = field(default_factory=dict)
 
     def outputs_for(self, scenes: int) -> list[str]:
         if self.suffix is None:
@@ -280,7 +284,7 @@ def _write_topic(context: NodeContext, model: object) -> object:
 
 def _script(context: NodeContext, llm: Any) -> object:
     topic = (context.inputs["topic"] / "topic.txt").read_text(encoding="utf-8")
-    return script.run(topic, context.folder, llm, context.params.instructions)
+    return script.run(topic, context.folder, llm, context.params.instructions, context.feedback)
 
 
 def _agent(context: NodeContext, llm: Any) -> object:
@@ -333,6 +337,7 @@ NODE_TYPES: dict[str, NodeType] = {
         _provider,
         _script,
         files=("script.json",),
+        loop_inputs={"notes": "Notes"},
     ),
     "agent": NodeType(
         "Critic",

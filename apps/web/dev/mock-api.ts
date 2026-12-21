@@ -7,11 +7,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import type { Job, JobStatus, Step, Workflow } from '../src/api.js';
+import { critiqueFile, firstRound, nextRound } from './mock-critic.js';
 import { readBody, send, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
 import { refusal } from './mock-regenerate.js';
 import { savedWorkflows } from './mock-saved.js';
-import { critiqueFile, stepsOf, workflowRoute } from './mock-workflow.js';
+import { stepsOf, workflowRoute } from './mock-workflow.js';
 
 const TICK_MS = 300;
 const SCENES = 6;
@@ -154,6 +155,7 @@ export function mockApi(): Plugin {
       seconds: null,
       peak_memory_mb: null,
       error: null,
+      round: firstRound(workflow, id),
     }));
     const job: Job = {
       id: crypto.randomUUID().slice(0, 8),
@@ -198,6 +200,7 @@ export function mockApi(): Plugin {
     }
     advance(mock, step);
     push(mock, 'step', step);
+    for (const again of nextRound(job, mock.workflow, step)) push(mock, 'step', again);
     if (step.name === 'script' && step.status === 'done') writeScript(mock);
     if (step.name === 'keyframes') drawKeyframe(mock, step.scenes_done);
     if (step.status === 'failed') setJob(mock, 'failed');

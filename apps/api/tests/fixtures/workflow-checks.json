@@ -649,7 +649,7 @@
       ],
       "peak": {
         "node": "script",
-        "gb": 6.1
+        "gb": 6.2
       },
       "limit_gb": 11.0,
       "unmeasured": [],

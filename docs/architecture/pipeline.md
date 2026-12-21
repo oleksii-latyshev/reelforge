@@ -188,9 +188,9 @@ Code: `apps/api/src/reelforge/workflow/` (`model.py`, `nodes.py`, `engine.py`); 
   checked against its type and stored with every default filled in. `position` is for the canvas.
 - An edge joins an output port to an input port, each written `node.port`. Both ports must have
   the same type. Every input port has exactly one edge into it.
-- An edge may carry `max_rounds` (1–100) only if it leads back to an earlier node, closing a loop.
-  A loop without it is rejected. The model accepts loops so a later stage can run them; the
-  scheduler refuses them for now.
+- An edge may carry `max_rounds` (1–100) only if it closes a [loop](#loops): from a critic's
+  `notes` back to the loop input `notes` of the script that critic reads. A loop input takes only
+  such an edge and may stay unconnected. Any other loop is rejected.
 - `notes` are texts on the canvas, up to 1000 characters each. A run, the cache and the checks never
   read them. A file without `notes` is valid.
 - A validation error is one line naming the node, port or edge and what to change.
@@ -215,7 +215,7 @@ the choices are in [providers](providers.md#interfaces-and-implementations).
 | Type | Inputs | Output | Params |
 | --- | --- | --- | --- |
 | `topic` | — | `topic` Topic | `text`: the topic, set from the job |
-| `script` | `topic` Topic | `script` Script | `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default |
+| `script` | `topic` Topic; loop input `notes` Notes | `script` Script | `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default |
 | `agent` | `script` Script | `notes` Notes | `role`: `critic`; `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default; `pass_score`: 1–10, default 8 |
 | `keyframes` | `script` Script | `images` Images | `provider`: `mflux`, `fal-flux`, `replicate-flux`; `style`: up to 200 characters, empty uses the script's |
 | `depth` | `script`, `images` | `depth` Depth | `provider`: `depth-anything` |
@@ -243,13 +243,38 @@ the user's instructions and writes `answer.json`:
 
 An answer that does not fit is asked again with the reason, three times at most, as the script step
 does. The critic loads the same Ollama model as the script, so right after it the two share one
-load. Feeding the notes back to the script and the round limit come with the loop of
-[stage 12](../product/roadmap.md#stage-12--agents).
+load.
+
+### Loops
+
+An edge `critic.notes → script.notes` with `max_rounds` makes the script and its critic a loop
+(`workflow/engine.py` › `run_loop`, `workflow/loop.py`). The engine runs the script, then the
+critic, round after round, and stops at the first round that passes or after `max_rounds`,
+whichever comes first. From round 2 the script step gets its previous script and the critic's score
+and notes in the prompt; Reelforge's rules, the user's instructions and the schema hold every round.
+Both steps keep one Ollama load across the rounds.
+
+If a round passes, its script goes on. If none does, the round with the best score goes on, the
+later one on a tie ([decisions](../decisions.md)). Its script is put back in `script.json` and its
+answer in `answer.json`, so the steps after the loop see the kept round.
+
+| File, in the critic's folder | Content |
+| --- | --- |
+| `rounds/NN.json` | One finished round: `script`, `answer`, and `metrics` (seconds and peak bytes of both steps) |
+| `loop.json` | `key`, `max_rounds`, `scores` of every round, `ended` (`passed` or `limit`, `null` while it runs) and `kept` (the round that goes on) |
+
+The loop is cached as one unit. Its key is the types and params of both steps, `max_rounds` and the
+hashes of the script's other inputs. A loop that ended under the key it has now, with `script.json`
+and `answer.json` in place, is skipped. Otherwise the rounds recorded under that key are kept and the
+loop goes on from the next round, so a job stopped in round 2 starts round 2 again, not round 1; a
+changed key deletes the rounds and starts over. In `metrics.json` and the job, each of the two steps
+has the sum of its rounds' times and the highest peak; the job's step also has `round`. Regenerating
+a scene edits the kept script and leaves the loop finished, so the critic does not rewrite it.
 
 ### Scheduler
 
 `run_workflow` runs the nodes one at a time in topological order over the edges without
-`max_rounds`. Among the nodes that are ready, one that uses the model just scheduled comes first,
+`max_rounds`; a [loop](#loops) runs whole when its script's turn comes. Among the nodes that are ready, one that uses the model just scheduled comes first,
 then the one declared first; for the template this is the order of the [steps](#steps). Heavy
 nodes never run in parallel. Consecutive nodes that run with the same model share one load (the
 [model manager](#model-manager)); a node with another model, or none, unloads it first. Before the

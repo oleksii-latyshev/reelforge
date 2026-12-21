@@ -6,6 +6,9 @@ under the cache key it has now (its type, params and the hashes of its input fol
 outputs exist. A per-scene node that runs again first deletes only the scenes whose own key changed,
 then fills in the missing ones, so regenerating a scene or resuming a killed job redoes only what
 changed.
+
+A critic loop (`workflow.loop`) is cached as one unit: its key is the writer's and critic's types
+and params, the round limit and the writer's inputs; its rounds are kept until the key changes.
 """
 
 import hashlib
@@ -15,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from reelforge.pipeline.agent import ANSWER_FILE, read_answer
 from reelforge.pipeline.files import OnScene, no_progress, write_atomic
 from reelforge.pipeline.manager import (
     GB,
@@ -27,12 +31,15 @@ from reelforge.pipeline.manager import (
     read_metrics,
     run_step,
 )
-from reelforge.pipeline.script import read_script
+from reelforge.pipeline.script import Feedback, read_script, write_script
+from reelforge.workflow import loop as rounds_on_disk
+from reelforge.workflow.loop import Measured, Round
 from reelforge.workflow.model import (
+    Loop,
     Node,
     Workflow,
     WorkflowError,
-    back_edge,
+    loops,
     order,
     parse,
     template,
@@ -145,13 +152,54 @@ def scene_keys(
     return keys
 
 
+def loop_key(workflow: Workflow, loop: Loop, job_dir: Path, hasher: Hasher) -> str:
+    writer, critic = workflow.node(loop.writer), workflow.node(loop.critic)
+    inputs = input_folders(workflow, writer, job_dir)
+    return digest(
+        {
+            "loop": [[node.type, set_params(node)] for node in (writer, critic)],
+            "max_rounds": loop.max_rounds,
+            "inputs": {port: hasher.folder(folder) for port, folder in inputs.items()},
+        }
+    )
+
+
+def loop_hit(workflow: Workflow, loop: Loop, job_dir: Path, hasher: Hasher) -> bool:
+    """Whether the loop ended under the key it has now and the script and answer it kept exist."""
+    state = rounds_on_disk.read_state(job_dir / loop.critic)
+    outputs = [
+        job_dir / node_id / name
+        for node_id in (loop.writer, loop.critic)
+        for name in NODE_TYPES[workflow.node(node_id).type].files
+    ]
+    return (
+        state is not None
+        and state.ended is not None
+        and state.key == loop_key(workflow, loop, job_dir, hasher)
+        and all(path.exists() for path in outputs)
+    )
+
+
+def loop_of(workflow: Workflow) -> dict[str, Loop]:
+    """The loop each writer and critic is in, by node id."""
+    return {node_id: loop for loop in loops(workflow) for node_id in (loop.writer, loop.critic)}
+
+
 def plan(workflow: Workflow, job_dir: Path) -> dict[str, bool]:
     """Each node id and whether it is finished: a cache hit whose upstream nodes are all hits."""
     hasher = Hasher()
+    in_loop = loop_of(workflow)
     finished: dict[str, bool] = {}
     for node in order(workflow):
         upstream = all(finished[source] for source in workflow.inputs(node).values())
-        finished[node.id] = upstream and check(workflow, node, job_dir, hasher).hit
+        loop = in_loop.get(node.id)
+        # A node is checked only after its inputs: a node after a missing script cannot be hashed.
+        if not upstream:
+            finished[node.id] = False
+        elif loop is not None:
+            finished[node.id] = loop_hit(workflow, loop, job_dir, hasher)
+        else:
+            finished[node.id] = check(workflow, node, job_dir, hasher).hit
     return finished
 
 
@@ -184,6 +232,7 @@ def run_workflow(
     report: Callable[[str], None] = print,
     on_node: Callable[[str, StepMetrics | None], None] = lambda node_id, metrics: None,
     on_scenes: Callable[[str, int], None] = lambda node_id, done: None,
+    on_round: Callable[[str, int], None] = lambda node_id, number: None,
 ) -> Path | None:
     """Run every node that is not finished; return the final video, if the workflow makes one.
 
@@ -191,11 +240,9 @@ def run_workflow(
     skipped without loading its model; `on_node` gets its recorded metrics once, since a node can
     turn out finished only after an earlier node ran (a job from before workflows gains `topic`).
     `on_scenes` gets the number of finished scenes of a per-scene node as it starts, which is not 0
-    for a resumed one, and after every scene.
+    for a resumed one, and after every scene. `on_round` gets the round a loop's writer and critic
+    are in as it starts, and the number of rounds once the loop has ended.
     """
-    back = back_edge(workflow)
-    if back:
-        raise WorkflowError(back.message)
     for node in workflow.of_type("topic"):
         if not node.params["text"].strip():
             raise WorkflowError(f"Node '{node.id}' has no topic. Pass a topic to run the workflow.")
@@ -205,9 +252,17 @@ def run_workflow(
     hasher = Hasher()
     loaded = Loaded()
     plan_order = order(workflow)
+    in_loop = loop_of(workflow)
     try:
         for number, node in enumerate(plan_order, start=1):
             prefix = f"[{number}/{len(plan_order)}] {node.id}"
+            loop = in_loop.get(node.id)
+            if loop is not None:
+                # The writer runs the whole loop; its critic, ordered after it, is then finished.
+                if node.id == loop.writer:
+                    callbacks = Callbacks(report, on_node, on_round)
+                    run_loop(workflow, loop, job_dir, hasher, factories, loaded, callbacks)
+                continue
             state = check(workflow, node, job_dir, hasher)
             if state.hit:
                 if state.adopted:
@@ -239,6 +294,98 @@ def run_workflow(
     return video_file(workflow, job_dir)
 
 
+@dataclass(frozen=True)
+class Callbacks:
+    report: Callable[[str], None]
+    on_node: Callable[[str, StepMetrics | None], None]
+    on_round: Callable[[str, int], None]
+
+
+def run_loop(
+    workflow: Workflow,
+    loop: Loop,
+    job_dir: Path,
+    hasher: Hasher,
+    factories: Mapping[str, Callable[[], Any]],
+    loaded: Loaded,
+    callbacks: Callbacks,
+) -> None:
+    """Writer, then critic, round after round until a round passes or the limit is reached.
+
+    A finished loop is skipped. Otherwise the rounds recorded under the loop's key are kept and the
+    loop goes on from the next one; both nodes keep one model load across the rounds.
+    """
+    writer, critic = workflow.node(loop.writer), workflow.node(loop.critic)
+    nodes = (writer, critic)
+    critic_dir = job_dir / critic.id
+    name = f"{writer.id} ⇄ {critic.id}"
+    if loop_hit(workflow, loop, job_dir, hasher):
+        recorded = read_metrics(job_dir)["steps"]
+        scores = rounds_on_disk.read_state(critic_dir)
+        for node in nodes:
+            entry = recorded[node.id]
+            callbacks.on_node(node.id, StepMetrics("done", entry["seconds"], entry["peak_bytes"]))
+            callbacks.on_round(node.id, len(scores.scores) if scores else 0)
+        callbacks.report(f"{name} already done")
+        return
+    key = loop_key(workflow, loop, job_dir, hasher)
+    rounds = rounds_on_disk.start(critic_dir, key, loop.max_rounds)
+    state = rounds_on_disk.LoopState(key=key, max_rounds=loop.max_rounds)
+    for node in nodes:
+        annotate(job_dir, node.id, status="running", key=None)
+    while rounds_on_disk.ending(rounds, loop.max_rounds) is None:
+        number = len(rounds) + 1
+        callbacks.report(f"{name} round {number} of {loop.max_rounds}")
+        last = rounds[-1].answer if rounds else None
+        feedback = Feedback(rounds[-1].script, last.score, last.notes) if last is not None else None
+        measured: dict[str, Measured] = {}
+        for node in nodes:
+            callbacks.on_round(node.id, number)
+        for node in nodes:
+            callbacks.on_node(node.id, None)
+            given = feedback if node is writer else None
+            step = node_step(workflow, node, job_dir, factories, no_progress, given)
+            metrics = run_step(step, job_dir, loaded)
+            measured[node.id] = Measured(seconds=metrics.seconds, peak_bytes=metrics.peak_bytes)
+        answer = read_answer(critic_dir)
+        rounds.append(
+            Round(script=read_script(job_dir / writer.id), answer=answer, metrics=measured)
+        )
+        rounds_on_disk.record(critic_dir, state, rounds)
+        callbacks.report(f"{name} round {number}: {answer.score} of 10")
+    finish_loop(job_dir, loop, state, rounds, callbacks)
+
+
+def finish_loop(
+    job_dir: Path,
+    loop: Loop,
+    state: rounds_on_disk.LoopState,
+    rounds: list[Round],
+    callbacks: Callbacks,
+) -> None:
+    """Put the kept round's script and answer in place and record the loop as ended."""
+    kept = rounds_on_disk.kept(rounds)
+    chosen = rounds[kept - 1]
+    write_script(chosen.script, job_dir / loop.writer)
+    answer = chosen.answer.model_dump_json(indent=2) + "\n"
+    write_atomic(job_dir / loop.critic / ANSWER_FILE, answer)
+    ended = rounds_on_disk.ending(rounds, loop.max_rounds)
+    scores = [item.answer.score for item in rounds]
+    rounds_on_disk.write_state(
+        job_dir / loop.critic,
+        state.model_copy(update={"scores": scores, "ended": ended, "kept": kept}),
+    )
+    for node_id in (loop.writer, loop.critic):
+        measured = [item.metrics[node_id] for item in rounds]
+        seconds = round(sum(item.seconds for item in measured), 1)
+        peak = max(item.peak_bytes for item in measured)
+        annotate(job_dir, node_id, status="done", seconds=seconds, peak_bytes=peak, key=state.key)
+        callbacks.on_node(node_id, StepMetrics("done", seconds, peak))
+        callbacks.on_round(node_id, len(rounds))
+    name = f"{loop.writer} ⇄ {loop.critic}"
+    callbacks.report(f"{name} ended ({ended}) after {len(rounds)} rounds; kept round {kept}")
+
+
 def scene_counter(
     node: Node, job_dir: Path, scenes: int, on_scenes: Callable[[str, int], None]
 ) -> OnScene:
@@ -255,12 +402,18 @@ def node_step(
     job_dir: Path,
     factories: Mapping[str, Callable[[], Any]],
     on_scene: OnScene,
+    feedback: Feedback | None = None,
 ) -> Step[Any]:
     kind = NODE_TYPES[node.type]
     params = kind.params.model_validate(node.params)
     model = kind.model(params)
     context = NodeContext(
-        job_dir / node.id, input_folders(workflow, node, job_dir), params, factories, on_scene
+        job_dir / node.id,
+        input_folders(workflow, node, job_dir),
+        params,
+        factories,
+        on_scene,
+        feedback,
     )
     return Step(
         node.id,
