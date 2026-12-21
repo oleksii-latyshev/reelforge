@@ -2,17 +2,17 @@ from pathlib import Path
 
 import pytest
 
+from reelforge.core import connect
 from reelforge.modules.saved_workflows.domain import free_name
 from reelforge.modules.saved_workflows.errors import WorkflowNameTakenError
 from reelforge.modules.saved_workflows.infra.sqlite import SqliteSavedWorkflowStore
-from reelforge.queue import store
 from tests.modules.saved_workflows.builders import A_NOTE, a_draft
 
 
 @pytest.fixture
 def saved_store(tmp_path: Path) -> SqliteSavedWorkflowStore:
     path = tmp_path / "reelforge.db"
-    return SqliteSavedWorkflowStore(lambda: store.connect(path))
+    return SqliteSavedWorkflowStore(lambda: connect(path))
 
 
 def test_a_saved_workflow_is_found_with_its_notes(saved_store: SqliteSavedWorkflowStore) -> None:

@@ -56,7 +56,8 @@ def build_server(api: httpx.AsyncClient, jobs: Path) -> MCPServer:
             ) from error
         if response.is_error:
             try:
-                detail = response.json()["detail"]
+                body = response.json()
+                detail = body["message"] if "message" in body else body["detail"]
             except (ValueError, KeyError, TypeError):
                 detail = response.text or response.reason_phrase
             raise ToolError(f"Reelforge answered {response.status_code}: {detail}")

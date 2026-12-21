@@ -1,14 +1,12 @@
 import sqlite3
 import uuid
-from collections.abc import Callable
 from contextlib import closing
 
+from reelforge.core import Connect
 from reelforge.modules.saved_workflows.domain import SavedSummary, SavedWorkflow
 from reelforge.modules.saved_workflows.errors import WorkflowNameTakenError
 from reelforge.modules.saved_workflows.ports import NameFromTaken
 from reelforge.workflow.model import Draft, canonical
-
-type Connect = Callable[[], sqlite3.Connection]
 
 SAVED_ID_LENGTH = 12
 

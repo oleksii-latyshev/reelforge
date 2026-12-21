@@ -23,10 +23,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Nodes
-         * @description The node registry: ports, params as JSON Schema and providers of every node type.
-         */
+        /** Nodes */
         get: operations["nodes_api_nodes_get"];
         put?: never;
         post?: never;
@@ -62,10 +59,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Check
-         * @description What a run would meet, without running anything or creating a job.
-         */
+        /** Check */
         post: operations["check_api_workflows_check_post"];
         delete?: never;
         options?: never;
@@ -134,10 +128,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Jobs
-         * @description The newest jobs first.
-         */
+        /** List Jobs */
         get: operations["list_jobs_api_jobs_get"];
         put?: never;
         /** Create Job */
@@ -172,10 +163,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Job Workflow
-         * @description The workflow the job runs, with its topic and voice applied, as the worker builds it.
-         */
+        /** Get Job Workflow */
         get: operations["get_job_workflow_api_jobs__job_id__workflow_get"];
         put?: never;
         post?: never;
@@ -211,10 +199,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Approve Script
-         * @description Approve the script a waiting job's review holds, and queue the job to go on.
-         */
+        /** Approve Script */
         post: operations["approve_script_api_jobs__job_id__review_post"];
         delete?: never;
         options?: never;
@@ -231,10 +216,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Regenerate
-         * @description Redraw one scene, with an edited image prompt or, without one, a new variant.
-         */
+        /** Regenerate */
         post: operations["regenerate_api_jobs__job_id__scenes__number__regenerate_post"];
         delete?: never;
         options?: never;
@@ -266,13 +248,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Events
-         * @description Every step, scene and the job's state, then each change until the job is done or failed.
-         *
-         *     The worker is another process, so the stream polls the database. A client that goes away
-         *     cancels the generator, which ends the polling.
-         */
+        /** Events */
         get: operations["events_api_jobs__job_id__events_get"];
         put?: never;
         post?: never;
@@ -330,7 +306,7 @@ export interface components {
             max_rounds?: number | null;
         };
         /** @enum {string} */
-        ErrorCode: "saved_workflow_not_found" | "workflow_name_taken" | "workflow_not_keepable";
+        ErrorCode: "saved_workflow_not_found" | "workflow_name_taken" | "workflow_not_keepable" | "request_not_valid" | "job_not_found" | "job_workflow_not_valid" | "job_workflow_unavailable" | "elevenlabs_key_missing" | "job_not_retryable" | "job_not_awaiting_review" | "job_still_running" | "job_has_no_script" | "job_script_unavailable" | "scene_not_found" | "job_file_not_found";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -378,10 +354,7 @@ export interface components {
             providers: components["schemas"]["JobProviders"];
             workflow?: components["schemas"]["Workflow"] | null;
         };
-        /**
-         * JobSummary
-         * @description A job in `GET /api/jobs`: no steps or scenes, which take a read of the job folder each.
-         */
+        /** JobSummary */
         JobSummary: {
             /**
              * Status
@@ -543,10 +516,7 @@ export interface components {
             /** Updated At */
             updated_at: string;
         };
-        /**
-         * SceneModel
-         * @description A scene and its keyframe; `keyframe_version` changes whenever the keyframe is rewritten.
-         */
+        /** SceneModel */
         SceneModel: {
             /** Number */
             number: number;
@@ -1023,13 +993,13 @@ export interface operations {
                     "application/json": components["schemas"]["JobModel"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };
@@ -1052,6 +1022,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Validation Error */
@@ -1085,6 +1064,24 @@ export interface operations {
                     "application/json": components["schemas"]["Workflow"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1114,6 +1111,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Validation Error */
@@ -1147,6 +1162,24 @@ export interface operations {
                     "application/json": components["schemas"]["JobModel"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1163,8 +1196,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                number: number;
                 job_id: string;
+                number: number;
             };
             cookie?: never;
         };
@@ -1183,6 +1216,24 @@ export interface operations {
                     "application/json": components["schemas"]["JobModel"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1199,8 +1250,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                path: string;
                 job_id: string;
+                path: string;
             };
             cookie?: never;
         };
@@ -1213,6 +1264,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Validation Error */

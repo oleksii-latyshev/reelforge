@@ -11,7 +11,6 @@ import hmac
 import json
 import logging
 import os
-import sqlite3
 import subprocess
 import sys
 import threading
@@ -24,8 +23,8 @@ from typing import Any, Literal
 
 import httpx
 
+from reelforge.modules.jobs import JobStore, steps_of
 from reelforge.providers.cloud.jobs import Backoff, Sleep, request
-from reelforge.queue import store
 from reelforge.workflow.engine import job_workflow, video_file
 
 URL_VARIABLE = "REELFORGE_WEBHOOK_URL"
@@ -133,25 +132,26 @@ def notify(event: JobEvent, to: list[Channel] | None = None) -> None:
             log.exception("Could not send %s for job %s", event.event, event.job_id)
 
 
-def job_event(db: sqlite3.Connection, job_id: str, job_dir: Path) -> JobEvent:
+def job_event(store: JobStore, job_id: str, job_dir: Path) -> JobEvent:
     """The event for a job that has reached `done`, `failed` or `waiting`, read from the queue."""
-    job = store.get_job(db, job_id)
-    status = job["status"] if job else None
+    stored = store.find(job_id)
+    job = stored.record if stored else None
+    status = job.status if job else None
     if job is None or status not in ("done", "failed", "waiting"):
         raise ValueError(f"Job {job_id} has not finished or stopped for a review")
-    steps = store.get_steps(db, job_id)
-    failed = next((step for step in steps if step["status"] == "failed"), None)
-    seconds = [step["seconds"] for step in steps if step["seconds"] is not None]
-    peaks = [step["peak_memory_mb"] for step in steps if step["peak_memory_mb"] is not None]
+    steps = steps_of(stored.nodes) if stored else []
+    failed = next((step for step in steps if step.status == "failed"), None)
+    seconds = [step.seconds for step in steps if step.seconds is not None]
+    peaks = [step.peak_memory_mb for step in steps if step.peak_memory_mb is not None]
     video = video_file(job_workflow(job_dir), job_dir)
     has_video = status == "done" and video is not None and video.exists()
     return JobEvent(
         event=EVENTS[status],
         job_id=job_id,
-        topic=job["topic"],
+        topic=job.topic,
         status=status,
-        failed_step=failed["name"] if failed else None,
-        error=failed["error"] if failed else None,
+        failed_step=failed.id if failed else None,
+        error=failed.error if failed else None,
         video_path=str(video.resolve()) if video and has_video else None,
         video_url=(
             f"/api/jobs/{job_id}/files/{video.relative_to(job_dir).as_posix()}"
@@ -163,11 +163,11 @@ def job_event(db: sqlite3.Connection, job_id: str, job_dir: Path) -> JobEvent:
     )
 
 
-def notify_job(db: sqlite3.Connection, job_id: str, job_dir: Path) -> None:
+def notify_job(store: JobStore, job_id: str, job_dir: Path) -> None:
     """Notify that a job finished or waits for a review, in the background so a slow receiver
     never holds the worker."""
     try:
-        event = job_event(db, job_id, job_dir)
+        event = job_event(store, job_id, job_dir)
     except Exception:
         log.exception("Could not build the notification for job %s", job_id)
         return

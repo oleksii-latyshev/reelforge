@@ -7,6 +7,6 @@
     "check-types": "uv run --frozen --all-packages --project ../.. mypy reelforge tests",
     "lint": "uv run --frozen --all-packages --project ../.. ruff check . && uv run --frozen --all-packages --project ../.. ruff format --check . && uv run --frozen --all-packages --project ../.. lint-imports ../../pyproject.toml",
     "test": "uv run --frozen --all-packages --project ../.. pytest",
-    "worker": "uv run --frozen --all-packages --project ../.. python -m reelforge.queue.worker"
+    "worker": "uv run --frozen --all-packages --project ../.. python -m reelforge.worker"
   }
 }

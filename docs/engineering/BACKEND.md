@@ -44,7 +44,7 @@ into sub-modules, not into `utils.py`. Across the package, imports go
 enforce these rules (`lint-imports`, run by `bun run lint`).
 
 Why: `app.py` held request models, SQL reads, file serving and every route in one module, and
-`queue/store.py` was a bag of functions that the routes, the worker and the MCP server all called
+`queue/store.py` was a bag of functions that the routes, the worker and the notifications all called
 directly. Slicing by module and layering inside makes each rule testable without SQLite, FastAPI or
 a model, and keeps routes from reaching into storage.
 
@@ -52,7 +52,7 @@ Modules, and the legacy package each one replaces:
 
 | Module | Owns | Replaces |
 | --- | --- | --- |
-| `jobs` | creating, listing, retrying and reviewing jobs; job files; job events | `app.py`, `queue/store.py` |
+| `jobs` | creating, listing, retrying and reviewing jobs; job files; job events; the job queue the worker claims from | `app.py`, `queue/` (moved) |
 | `workflows` | the graph model, its check, templates, sharing, the scheduler and cache | `workflow/` |
 | `saved_workflows` | the user's saved workflows | `queue/saved.py` and most of `workflow_routes.py` (moved: the pilot) |
 | `steps` | each node's work (script, keyframes, voice, subtitles, depth, motion, assemble, agent) and the model manager | `pipeline/` |

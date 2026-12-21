@@ -193,7 +193,8 @@ def test_a_body_that_is_not_a_workflow_gets_one_line(client: TestClient) -> None
     response = client.post("/api/workflows/check", json={"nodes": "no"})
 
     assert response.status_code == 422
-    assert isinstance(response.json()["detail"], str)
+    assert response.json()["code"] == "request_not_valid"
+    assert isinstance(response.json()["message"], str)
 
 
 if __name__ == "__main__":
