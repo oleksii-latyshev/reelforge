@@ -10,7 +10,6 @@ from reelforge.workflow.model import (
     Draft,
     Node,
     Problem,
-    back_edge,
     find_problems,
     model_of,
     node_of,
@@ -53,8 +52,6 @@ class WorkflowCheck:
 
 def check_workflow(draft: Draft) -> WorkflowCheck:
     problems = find_problems(draft)
-    if not problems and (back := back_edge(draft)):
-        problems.append(back)
     known = [node for node in draft.nodes if node.type in NODE_TYPES]
     peaks = [Peak(node.id, gb) for node in known if (gb := measured_gb(node)) is not None]
     return WorkflowCheck(

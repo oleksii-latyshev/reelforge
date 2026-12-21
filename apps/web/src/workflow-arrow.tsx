@@ -13,17 +13,33 @@ export type ArrowEdge = Edge<
     between: string;
     /** The pointer is on the arrow. */
     pointed: boolean;
+    /** The round limit of an arrow back that closes a loop; null for any other. */
+    rounds: number | null;
     /** Null while the graph cannot be changed. */
     edit: { onAdd: () => void; onDelete: () => void } | null;
   },
   'arrow'
 >;
 
+/** How far below the steps an arrow back runs, so it passes under both. */
+const LOOP_DROP = 90;
+
 export function WorkflowArrow({ data, markerEnd, style, ...ends }: EdgeProps<ArrowEdge>) {
-  const [path, x, y] = getBezierPath(ends);
+  const rounds = data?.rounds ?? null;
+  const [path, x, y] = rounds === null ? getBezierPath(ends) : loopPath(ends);
   return (
     <>
       <BaseEdge path={path} {...(markerEnd ? { markerEnd } : {})} {...(style ? { style } : {})} />
+      {rounds !== null && (
+        <EdgeLabelRenderer>
+          <div
+            className="arrow-rounds"
+            style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
+          >
+            Up to {rounds} {rounds === 1 ? 'round' : 'rounds'}
+          </div>
+        </EdgeLabelRenderer>
+      )}
       {data?.edit && (
         <EdgeLabelRenderer>
           <div
@@ -54,4 +70,23 @@ export function WorkflowArrow({ data, markerEnd, style, ...ends }: EdgeProps<Arr
       )}
     </>
   );
+}
+
+/**
+ * From the right of the step that sends back, under both steps, into the left of the step it goes
+ * back to; and the point at its bottom for the label.
+ */
+function loopPath(ends: {
+  sourceX: number;
+  sourceY: number;
+  targetX: number;
+  targetY: number;
+}): [string, number, number] {
+  const { sourceX, sourceY, targetX, targetY } = ends;
+  const bottom = Math.max(sourceY, targetY) + LOOP_DROP;
+  const path =
+    `M ${sourceX} ${sourceY} C ${sourceX + 60} ${sourceY}, ${sourceX + 60} ${bottom}, ` +
+    `${sourceX} ${bottom} L ${targetX} ${bottom} ` +
+    `C ${targetX - 60} ${bottom}, ${targetX - 60} ${targetY}, ${targetX} ${targetY}`;
+  return [path, (sourceX + targetX) / 2, bottom];
 }

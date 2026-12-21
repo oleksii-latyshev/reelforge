@@ -1,0 +1,80 @@
+// The critics of the mock API and their loops. Every critic scores 6, then 9, then 10, so with the
+// default pass score of 8 a loop passes in round 2, and a stricter one reaches its limit.
+
+import type { Job, Step, Workflow } from '../src/api.js';
+import type { Critique, LoopResult } from '../src/critique.js';
+
+const SCORES = [6, 9, 10];
+const NOTES =
+  'Scene 2 says octopuses are fish; they are molluscs. The hook in scene 1 asks a question ' +
+  'the video never answers. Scene 6 ends on a fact instead of a payoff.';
+
+/** The round limit of the loop a step is in, and the critic of that loop; null outside one. */
+function loopOf(
+  workflow: Workflow | undefined,
+  id: string,
+): { rounds: number; critic: string } | null {
+  const back = workflow?.edges.find(
+    (edge) =>
+      edge.max_rounds !== null && (edge.from.startsWith(`${id}.`) || edge.to.startsWith(`${id}.`)),
+  );
+  if (!back?.max_rounds) return null;
+  return { rounds: back.max_rounds, critic: back.from.split('.')[0] ?? '' };
+}
+
+function passScore(workflow: Workflow | undefined, critic: string): number {
+  const value = workflow?.nodes.find(({ id }) => id === critic)?.params.pass_score;
+  return typeof value === 'number' ? value : 8;
+}
+
+/** How a critic's loop goes: rounds until a score passes or the limit is reached. */
+function loopResult(workflow: Workflow | undefined, critic: string): LoopResult | null {
+  const loop = loopOf(workflow, critic);
+  if (!loop) return null;
+  const pass = passScore(workflow, critic);
+  const scores: number[] = [];
+  for (const score of SCORES.slice(0, loop.rounds)) {
+    scores.push(score);
+    if (score >= pass) break;
+  }
+  const passed = (scores.at(-1) ?? 0) >= pass;
+  const best = scores.lastIndexOf(Math.max(...scores)) + 1;
+  return { max_rounds: loop.rounds, scores, ended: passed ? 'passed' : 'limit', kept: best };
+}
+
+/** A new job's round of a step: 1 in a loop, none outside one. */
+export function firstRound(workflow: Workflow | undefined, id: string): number | null {
+  return loopOf(workflow, id) ? 1 : null;
+}
+
+/** After a critic's round: its loop's steps again for the next round, or none once it ends. */
+export function nextRound(job: Job, workflow: Workflow | undefined, step: Step): Step[] {
+  const result = loopResult(workflow, step.name);
+  if (step.status !== 'done' || !result || (step.round ?? 1) >= result.scores.length) return [];
+  const again = job.steps.filter(({ name }) => loopOf(workflow, name)?.critic === step.name);
+  for (const each of again) {
+    Object.assign(each, { status: 'pending', round: (step.round ?? 1) + 1 });
+  }
+  return again;
+}
+
+/** `<critic>/answer.json` or `<critic>/loop.json` of a finished critic. */
+export function critiqueFile(job: Job, workflow: Workflow | undefined, file: string): unknown {
+  const [critic, name] = file.split('/');
+  const node = workflow?.nodes.find(({ id, type }) => type === 'agent' && id === critic);
+  const step = job.steps.find(({ name: id }) => id === critic);
+  if (!node || step?.status !== 'done') return null;
+  const loop = loopResult(workflow, node.id);
+  if (name === 'loop.json') return loop;
+  if (name !== 'answer.json') return null;
+  const pass = passScore(workflow, node.id);
+  const score = loop ? (loop.scores[(loop.kept ?? 1) - 1] ?? 6) : 7;
+  const answer: Critique = {
+    score,
+    weakest_scene: 2,
+    notes: NOTES,
+    pass_score: pass,
+    passed: score >= pass,
+  };
+  return answer;
+}

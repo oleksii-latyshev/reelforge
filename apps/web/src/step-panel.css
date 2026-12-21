@@ -255,3 +255,17 @@
   line-height: 1.45;
   white-space: pre-line;
 }
+
+/* On a critic: sending its notes back. */
+.loop-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  & input[type="checkbox"] {
+    inline-size: 18px;
+    block-size: 18px;
+    margin: 0;
+    accent-color: var(--action);
+  }
+}

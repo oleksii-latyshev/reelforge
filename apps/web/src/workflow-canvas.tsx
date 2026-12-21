@@ -12,8 +12,9 @@ import {
 import { useMemo, useState } from 'react';
 import '@xyflow/react/dist/base.css';
 import './workflow.css';
-import type { Critique, NodeType, Step, Workflow } from './api.js';
+import type { NodeType, Step, Workflow } from './api.js';
 import { EditBar, type EditBarProps, ZoomBar } from './canvas-bars.js';
+import type { Critique } from './critique.js';
 import { type Arrow, join, missing } from './graph-edits.js';
 import { type ArrowEdge, WorkflowArrow } from './workflow-arrow.js';
 import {
@@ -114,7 +115,7 @@ function Canvas(props: Props) {
 
   const edges = useMemo(() => {
     const names = new Map(canvasSteps(workflow, types, []).map(({ id, title }) => [id, title]));
-    return connections(workflow, selected).map(({ id, source, target }): ArrowEdge => {
+    return connections(workflow, selected).map(({ id, source, target, rounds }): ArrowEdge => {
       const active = source === selected || target === selected || id === pointed;
       const color = active ? 'var(--action)' : 'var(--edge)';
       const arrow = { source, target };
@@ -123,13 +124,19 @@ function Canvas(props: Props) {
         source,
         target,
         type: 'arrow',
-        style: { stroke: color, strokeWidth: 1.5 },
+        style: {
+          stroke: color,
+          strokeWidth: 1.5,
+          ...(rounds === null ? {} : { strokeDasharray: '5 4' }),
+        },
         markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
         data: {
           between: `${names.get(source)} and ${names.get(target)}`,
           pointed: id === pointed,
+          rounds,
+          // The critic's panel sends the notes back or stops it; a step has no place in a loop.
           edit:
-            byHand && edits
+            byHand && edits && rounds === null
               ? { onAdd: () => edits.onAdd(arrow), onDelete: () => edits.onDeleteArrow(arrow) }
               : null,
         },

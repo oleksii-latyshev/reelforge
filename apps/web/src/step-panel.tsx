@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import './step-panel.css';
-import type { Critique, NodeType, Provider, Step, Workflow, WorkflowNode } from './api.js';
+import type { NodeType, Provider, Step, Workflow, WorkflowNode } from './api.js';
+import type { Critique } from './critique.js';
 import { formatMemory, formatSeconds } from './job-state.js';
 import { StepConnections } from './step-connections.js';
+import { LoopSetting, loopOutcome } from './step-loop.js';
 import { StepSettings } from './step-settings.js';
 import { TOPIC_MAX_LENGTH } from './topic-form.js';
 import { stepName } from './workflow-graph.js';
@@ -26,6 +28,8 @@ type Props = {
   onParam: (name: string, value: string | number, key?: string) => void;
   /** Joins an input, `node.port`, to an output, or frees it with null. */
   onConnect: (to: string, from: string | null) => void;
+  /** On a critic: sends its notes back for up to this many rounds, or stops it with null. */
+  onLoop: (rounds: number | null) => void;
   onDelete: () => void;
   onClose: () => void;
 };
@@ -71,6 +75,15 @@ export function StepPanel(props: Props) {
         <Choices title="Cloud" providers={cloud} {...choice} onProvider={onProvider} />
       )}
       <StepSettings node={node} type={type} locked={locked !== null} onParam={onParam} />
+      {type?.answer && (
+        <LoopSetting
+          workflow={workflow}
+          types={types}
+          node={node}
+          locked={locked !== null}
+          onLoop={props.onLoop}
+        />
+      )}
       <StepConnections
         workflow={workflow}
         types={types}
@@ -101,6 +114,11 @@ function CritiqueAnswer({ critique }: { critique: Critique }) {
       <p className="footnote" data-passed={critique.passed}>
         {verdict} Weakest: scene {critique.weakest_scene}.
       </p>
+      {critique.loop && (
+        <p className="footnote">
+          {loopOutcome(critique.loop)} Scores by round: {critique.loop.scores.join(', ')}.
+        </p>
+      )}
       <p className="critique-notes">{critique.notes}</p>
     </div>
   );

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from reelforge.pipeline.script import read_script, script_path, write_script
 from reelforge.workflow.engine import first_folder, job_workflow
-from reelforge.workflow.model import reaches
+from reelforge.workflow.model import loops, reaches
 from reelforge.workflow.nodes import NODE_TYPES
 
 
@@ -54,8 +54,13 @@ def regenerate_scene(job_dir: Path, number: int, image_prompt: str | None = None
         scene.seed += 1
     write_script(script, folder)
     deleted = []
+    # A critic in a loop judged the script before this edit; asking it again would rewrite the
+    # script the user just changed.
+    critics = {loop.critic for loop in loops(workflow)}
     for node in workflow.nodes:
-        if node.id == scripts[0].id or not reaches(workflow, scripts[0].id, node.id):
+        if node.id == scripts[0].id or node.id in critics:
+            continue
+        if not reaches(workflow, scripts[0].id, node.id):
             continue
         kind = NODE_TYPES[node.type]
         names = [f"scene-{number:02d}{kind.suffix}"] if kind.suffix else kind.outputs_for(count)

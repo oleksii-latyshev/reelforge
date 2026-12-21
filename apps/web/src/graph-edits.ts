@@ -1,5 +1,6 @@
 // Changes to the graph and the rules they keep: an arrow joins ports of the same type, an input
-// takes one arrow, and no arrow closes a loop. The API checks the same. Pure.
+// takes one arrow, and no arrow closes a loop but a critic's arrow back to the script it reads.
+// The API checks the same. Pure.
 
 import type { NodeType, Workflow, WorkflowNode } from './api.js';
 import { nextSteps, reaches, STEP_HEIGHT, STEP_WIDTH, stepName, stepOf } from './workflow-graph.js';
@@ -44,13 +45,49 @@ export function connect(workflow: Workflow, { from, to }: Ports): Workflow {
 /** Frees one input, `node.port`. */
 export function disconnect(workflow: Workflow, to: string): Workflow {
   const edges = workflow.edges.filter((edge) => edge.to !== to || edge.max_rounds !== null);
-  return { ...workflow, edges };
+  return keepLoops({ ...workflow, edges });
 }
 
 /** Removes everything that joins one step to another: the canvas draws it as one arrow. */
 export function deleteArrow(workflow: Workflow, { source, target }: Arrow): Workflow {
   const edges = workflow.edges.filter(
     (edge) => stepOf(edge.from) !== source || stepOf(edge.to) !== target,
+  );
+  return keepLoops({ ...workflow, edges });
+}
+
+/** The step a critic reads its script from, if its notes can go back there; else null. */
+export function writerOf(workflow: Workflow, types: NodeType[], critic: string): string | null {
+  const from = workflow.edges.find((edge) => edge.to === `${critic}.script`)?.from;
+  const writer = from ? stepOf(from) : null;
+  if (writer === null || !('notes' in (typeOf(workflow, types, writer)?.loop_inputs ?? {}))) {
+    return null;
+  }
+  return writer;
+}
+
+/** Sends a critic's notes back to its writer for up to `rounds` rounds, or stops it with null. */
+export function setLoop(
+  workflow: Workflow,
+  types: NodeType[],
+  critic: string,
+  rounds: number | null,
+): Workflow {
+  const others = workflow.edges.filter(
+    (edge) => edge.max_rounds === null || stepOf(edge.from) !== critic,
+  );
+  const writer = writerOf(workflow, types, critic);
+  if (rounds === null || writer === null) return { ...workflow, edges: others };
+  const back = { from: `${critic}.notes`, to: `${writer}.notes`, max_rounds: rounds };
+  return { ...workflow, edges: [...others, back] };
+}
+
+/** Drops an arrow back whose critic no longer reads the script it goes back to. */
+function keepLoops(workflow: Workflow): Workflow {
+  const reads = new Set(workflow.edges.map((edge) => `${stepOf(edge.from)}>${edge.to}`));
+  const edges = workflow.edges.filter(
+    (edge) =>
+      edge.max_rounds === null || reads.has(`${stepOf(edge.to)}>${stepOf(edge.from)}.script`),
   );
   return { ...workflow, edges };
 }

@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS node_runs (
     seconds REAL,
     peak_memory_mb INTEGER,
     error TEXT,
+    -- A loop's writer and critic: the round they are in, or how many they ran once it ended.
+    round INTEGER,
     PRIMARY KEY (job_id, node_id)
 );
 """
@@ -73,6 +75,8 @@ def connect(path: Path) -> sqlite3.Connection:
         if "workflow_id" not in columns:
             # NULL: a job from before workflows, which runs the `explainer-reel` template.
             db.execute("ALTER TABLE jobs ADD COLUMN workflow_id TEXT REFERENCES workflows (id)")
+        if "round" not in [row["name"] for row in db.execute("PRAGMA table_info(node_runs)")]:
+            db.execute("ALTER TABLE node_runs ADD COLUMN round INTEGER")
         if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'steps'").fetchone():
             # Position 0 is the template's `topic` node, which the worker adds when it runs the job.
             db.execute(
@@ -210,7 +214,8 @@ def get_steps(db: sqlite3.Connection, job_id: str) -> list[sqlite3.Row]:
     """The node runs a job shows as steps: every node but the topic input, named by node id."""
     return db.execute(
         """
-        SELECT node_id AS name, status, scenes_done, scenes_total, seconds, peak_memory_mb, error
+        SELECT node_id AS name, status, scenes_done, scenes_total, seconds, peak_memory_mb, error,
+            round
         FROM node_runs WHERE job_id = ? AND type != 'topic' ORDER BY position
         """,
         (job_id,),

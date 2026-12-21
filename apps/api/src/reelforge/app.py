@@ -32,6 +32,7 @@ from reelforge.workflow.model import (
     Draft,
     Workflow,
     WorkflowError,
+    loops,
     parse,
     reaches,
     template,
@@ -56,6 +57,8 @@ class StepModel(BaseModel):
     seconds: float | None
     peak_memory_mb: int | None
     error: str | None
+    # In a critic loop: the round running, or the number of rounds once it ended.
+    round: int | None = None
 
 
 class JobState(BaseModel):
@@ -101,6 +104,7 @@ class NodeModel(BaseModel):
     seconds: float | None
     peak_memory_mb: int | None
     error: str | None
+    round: int | None = None
 
 
 class ProviderModel(BaseModel):
@@ -120,6 +124,8 @@ class NodeTypeModel(BaseModel):
     description: str
     inputs: dict[str, PortType]
     outputs: dict[str, PortType]
+    # Inputs only a loop's edge with max_rounds may feed; they may stay unconnected.
+    loop_inputs: dict[str, PortType] = {}
     params: dict[str, Any]
     providers: list[ProviderModel]
     # JSON Schema of an agent's answer; None for a step that is not an agent.
@@ -250,6 +256,7 @@ def node_types() -> list[NodeTypeModel]:
             description=kind.description,
             inputs=kind.inputs,
             outputs=kind.outputs,
+            loop_inputs=kind.loop_inputs,
             params=kind.params.model_json_schema(),
             answer=kind.answer.model_json_schema() if kind.answer else None,
             providers=[
@@ -432,10 +439,13 @@ def create_app(jobs: Path) -> FastAPI:
             except JobError as error:  # the script went away since it was read
                 raise HTTPException(409, str(error)) from error
             script = workflow.of_type("script")[0].id
+            critics = {loop.critic for loop in loops(workflow)}
             after = [
                 node.id
                 for node in workflow.nodes
-                if node.id != script and reaches(workflow, script, node.id)
+                if node.id != script
+                and node.id not in critics
+                and reaches(workflow, script, node.id)
             ]
             if not store.regenerate_job(db, job_id, after):
                 raise HTTPException(409, "The video is still being made. Wait until it finishes.")

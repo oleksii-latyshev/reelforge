@@ -2,8 +2,8 @@
 
 Validation (docs/architecture/pipeline.md › Workflows) checks every node's params against its type,
 that each edge joins ports of the same type, that every input has exactly one edge into it and that
-the edges form no loop. An edge back to an earlier node may close a loop only with `max_rounds`;
-loops run in a later stage, so the scheduler refuses them for now.
+the edges form no loop. The one loop allowed is a critic's notes back into the loop input of the
+script it reads, on an edge with `max_rounds`; the engine runs it round by round.
 """
 
 import json
@@ -177,21 +177,39 @@ def edge_problems(draft: Draft) -> tuple[list[Problem], dict[str, Edge]]:
         except ValueError as error:
             problems.append(Problem(str(error), place))
             continue
+        loop_input = is_loop_input(nodes, edge.target)
         if source_type != target_type:
             message = (
                 f"Edge {edge} joins {source_type} to {target_type}; "
                 "an edge must join ports of the same type."
             )
             problems.append(Problem(message, place))
-        elif edge.max_rounds is None and edge.target in into:
+        elif loop_input and edge.max_rounds is None:
+            message = (
+                f"Input {edge.target} takes only a loop back from a critic; "
+                f"give the edge {edge} max_rounds."
+            )
+            problems.append(Problem(message, place))
+        elif not loop_input and edge.max_rounds is not None:
+            message = (
+                f"Edge {edge} has max_rounds, but {edge.target} is not a loop input; "
+                "a loop goes back into the notes input of a script. Remove max_rounds."
+            )
+            problems.append(Problem(message, place))
+        elif edge.target in into:
             message = (
                 f"Input {edge.target} has two edges into it ({into[edge.target]} and "
                 f"{edge}); an input takes one."
             )
             problems.append(Problem(message, place))
-        if edge.max_rounds is None:
-            into.setdefault(edge.target, edge)
+        into.setdefault(edge.target, edge)
     return problems, into
+
+
+def is_loop_input(nodes: dict[str, Node], ref: str) -> bool:
+    node_id, port = ref.split(".")
+    node = nodes.get(node_id)
+    return node is not None and port in NODE_TYPES[node.type].loop_inputs
 
 
 def loop_problems(draft: Draft) -> list[Problem]:
@@ -201,25 +219,31 @@ def loop_problems(draft: Draft) -> list[Problem]:
         return [Problem(str(error))]
     return [
         Problem(
-            f"Edge {edge} has max_rounds but does not lead back to an earlier node; "
-            "remove max_rounds.",
+            f"Edge {edge}: a loop goes from a critic's notes back to the script that critic "
+            "reads. Connect the critic's script input to this script, or remove the edge.",
             node_of(edge.target),
         )
         for edge in draft.edges
         if edge.max_rounds is not None
-        and not reaches(draft, node_of(edge.target), node_of(edge.source))
+        and draft.inputs(draft.node(node_of(edge.source))).get("script") != node_of(edge.target)
     ]
 
 
-def back_edge(draft: Draft) -> Problem | None:
-    """The first edge that closes a loop: valid with `max_rounds`, but loops cannot run yet."""
-    for edge in draft.edges:
-        if edge.max_rounds is not None:
-            message = (
-                f"Edge {edge} goes back to an earlier node; loops cannot run yet. Remove the edge."
-            )
-            return Problem(message, node_of(edge.target))
-    return None
+@dataclass(frozen=True)
+class Loop:
+    """A writer and the critic that reads its script and sends notes back, `max_rounds` times."""
+
+    writer: str
+    critic: str
+    max_rounds: int
+
+
+def loops(workflow: Draft) -> list[Loop]:
+    return [
+        Loop(node_of(edge.target), node_of(edge.source), edge.max_rounds)
+        for edge in workflow.edges
+        if edge.max_rounds is not None
+    ]
 
 
 def node_of(ref: str) -> str:
@@ -254,7 +278,8 @@ def port_type(nodes: dict[str, Node], ref: str, side: str, edge: Edge) -> PortTy
     node = nodes.get(node_id)
     if node is None:
         raise ValueError(f"Edge {edge} names the node '{node_id}', which does not exist.")
-    ports: dict[str, PortType] = getattr(NODE_TYPES[node.type], side)
+    known = NODE_TYPES[node.type]
+    ports = known.outputs if side == "outputs" else {**known.inputs, **known.loop_inputs}
     if port not in ports:
         names = ", ".join(ports) or "none"
         kind = "output" if side == "outputs" else "input"

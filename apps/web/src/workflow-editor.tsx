@@ -9,6 +9,7 @@ import {
   disconnect,
   join,
   library,
+  setLoop,
   setParam,
 } from './graph-edits.js';
 import {
@@ -265,6 +266,7 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
             onConnect={(to, from) =>
               onChange(from ? connect(workflow, { from, to }) : disconnect(workflow, to))
             }
+            onLoop={(rounds) => onChange(setLoop(workflow, types, node.id, rounds))}
             onDelete={() => remove(node.id)}
             onClose={close}
           />
