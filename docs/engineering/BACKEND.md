@@ -1,0 +1,160 @@
+# Python backend architecture
+
+How `apps/api/src/reelforge/` is organised. Python owns jobs, workflows, the pipeline and the
+providers ([architecture overview](../architecture/overview.md)); this document is about *how* that
+code is shaped. The ideas are the same as on the web side, expressed in plain Python: vertical
+slices, one-way dependencies, errors as data, dependencies passed in, resources that always close.
+The normative short form is in [`CODE_REQUIREMENTS.md`](../../CODE_REQUIREMENTS.md).
+
+## 1. Vertical slices, layered inside
+
+Each bounded context is a package. Inside it, code is split by **layer**, the same way a web
+feature is split into `helpers / services / model / components`:
+
+```text
+apps/api/src/reelforge/
+  app.py                 composition root: settings → adapters → services → routers; nothing else
+  cli.py, worker.py      other entry points: parse arguments, build the same services, run
+  core/                  cross-cutting infrastructure used by every context
+    api_error.py         ApiError { code, message } and the one exception handler that writes it
+    database.py          SQLite connection, migrations
+    settings.py          paths and environment, read once at startup
+    clock.py             Clock port (real + fake) so time-dependent rules are testable
+    process.py           bounded child-process runner (timeouts, private temp folders)
+  <context>/             jobs, workflows, saved_workflows, steps, providers, notifications, mcp
+    __init__.py          public surface: imports only what other contexts and app.py use
+    domain.py | domain/  types and rules; pure: no I/O, no FastAPI, no sqlite3, no httpx
+    ports.py             Protocols the service needs (repositories, providers, clocks)
+    service.py           use cases: orchestrates domain rules through ports
+    infra/               adapters implementing the ports (sqlite.py, ollama.py, fal.py …)
+    routes.py            FastAPI router: thin, request → one service call → response
+    contracts.py         Pydantic models that cross HTTP; the source of the TypeScript bindings
+    errors.py            the context's error base class and its subclasses
+```
+
+Dependency direction inside a context: `routes → service → domain`, `service → ports`,
+`infra → ports + domain`. `domain` depends on nothing but the standard library, Pydantic and other
+contexts' `domain`. Contexts talk to each other through the other context's `__init__.py`, never its
+internals. A context that grows past ~10 modules splits into sub-contexts, not into `utils.py`.
+[import-linter](https://import-linter.readthedocs.io) contracts in the root `pyproject.toml`
+enforce both rules (`lint-imports`, run by `bun run lint`).
+
+Why: `app.py` held request models, SQL reads, file serving and every route in one module, and
+`queue/store.py` was a bag of functions that the routes, the worker and the MCP server all called
+directly. Slicing by context and layering inside makes each rule testable without SQLite, FastAPI or
+a model, and keeps routes from reaching into storage.
+
+Contexts, and the legacy package each one replaces:
+
+| Context | Owns | Replaces |
+| --- | --- | --- |
+| `jobs` | creating, listing, retrying and reviewing jobs; job files; job events | `app.py`, `queue/store.py` |
+| `workflows` | the graph model, its check, templates, sharing, the scheduler and cache | `workflow/` |
+| `saved_workflows` | the user's saved workflows | `workflow_routes.py`, `queue/saved.py` |
+| `steps` | each node's work (script, keyframes, voice, subtitles, depth, motion, assemble, agent) and the model manager | `pipeline/` |
+| `providers` | the ports each step uses and their local and cloud adapters | `providers/` |
+| `notifications` | webhook and macOS notifications | `notify.py` |
+| `mcp` | the MCP server, an inbound adapter over the `jobs` and `workflows` services | `mcp/` |
+
+## 2. Routes
+
+```python
+def saved_workflow_routes(service: SavedWorkflowService) -> APIRouter:
+    router = APIRouter(prefix="/api/workflows")
+
+    @router.get("/{saved_id}")
+    def get_saved(saved_id: str) -> SavedWorkflowBody:
+        return SavedWorkflowBody.of(service.get(saved_id))
+
+    return router
+```
+
+- A route parses its arguments, calls **one** service method and turns the result into a
+  `contracts.py` model. No SQL, no file paths, no provider calls, no business rules.
+- A route declares its response model in its return type, so the OpenAPI document, and the
+  TypeScript bindings generated from it, are exact.
+- The service is passed in when `app.py` builds the router; routes never construct dependencies and
+  never read settings.
+- Server-sent events are produced by the service as an iterator of `contracts.py` models; the route
+  only wraps it in `EventSourceResponse`.
+
+## 3. Errors
+
+```python
+class SavedWorkflowError(ReelforgeError):
+    pass
+
+
+class SavedWorkflowNotFound(SavedWorkflowError):
+    code: ClassVar[ErrorCode] = "saved_workflow_not_found"
+    status: ClassVar[HTTPStatus] = HTTPStatus.NOT_FOUND
+
+    def __init__(self, saved_id: str) -> None:
+        super().__init__("This saved workflow no longer exists. Open another one.")
+        self.saved_id = saved_id
+```
+
+- Each context defines one error base class with subclasses in `errors.py`. A subclass carries the
+  data needed to recover, a `code` from the closed `ErrorCode` literal union in `core/api_error.py`,
+  the HTTP status, and a user-facing message that says what failed and how to recover.
+- Exactly one error body crosses HTTP: `ApiError { code: ErrorCode, message: str }`, written by one
+  exception handler registered in `app.py`. Internal details (paths, SQL, tracebacks) go to the log
+  and the step record, never to the message.
+- `ErrorCode` is exported to TypeScript with the bindings; the web app branches on it.
+- Routes never raise `HTTPException`. Services raise their context's errors; a lower-level error
+  (`sqlite3.Error`, `httpx.HTTPError`, a provider failure) is caught in `infra/` and re-raised as
+  the port's error with `raise … from error`.
+- Never `except Exception` outside a process boundary (the worker loop, the exception handler), and
+  there through a named function (`record_step_failure`) that says what happens to the error.
+- No comments and no docstrings; names, types and tests document the code
+  (CODE_REQUIREMENTS › Principles).
+
+## 4. HTTP types: generated bindings
+
+Every model that crosses HTTP lives in a `contracts.py` and is reachable from a route signature, so
+FastAPI puts it in the OpenAPI document.
+
+- `bun run bindings` writes the OpenAPI document from `create_app()` and generates
+  `apps/web/src/core/api/bindings/` from it. The generated files are committed with the Python
+  change that caused them.
+- CI regenerates the bindings and fails when the working tree changes, so a Python change without
+  its TypeScript counterpart cannot merge.
+- Field names stay `snake_case` on both sides; a Pydantic discriminated union
+  (`Field(discriminator="kind")`) is how a union crosses HTTP.
+- The web side pairs each binding with an Effect Schema ([`EFFECT.md`](EFFECT.md) §4).
+
+## 5. Dependencies, concurrency and state
+
+- A service receives its ports in its constructor; it never imports an adapter. `app.py`, `cli.py`
+  and `worker.py` are the only modules that choose adapters, from settings.
+- Ports are `typing.Protocol`s owned by the context that uses them, small and specific to that
+  caller (`SavedWorkflowStore`, `LanguageModel`), not one interface per database table.
+- The API and the worker are separate processes; SQLite is the only state they share. Each process
+  opens its own connection in `core/database.py`.
+- A heavy model is a context manager: `with manager.load(KeyframeModel) as model:` loads it,
+  records time and peak memory, and unloads it on exit. Two loads never overlap.
+- Time comes from the `Clock` port; tests use the fake clock instead of sleeping.
+
+## 6. Lints and formatting
+
+- Ruff formats and lints with the rule set in the root `pyproject.toml`; mypy runs `--strict`.
+- `C901` (complexity 12), `PLR0913` (more than 4 arguments), `PLR0915` (more than 50 statements) and
+  the 300-line module limit in `bun run check:conventions` keep units small.
+- `bun run check:conventions` rejects comments and docstrings. The only inline text allowed is a
+  tool directive: `# noqa: <code>`, `# type: ignore[<code>]`, `# pragma: no cover`.
+- Modules that have not moved to a context yet are listed in
+  `[tool.ruff.lint.per-file-ignores]`. The conventions check skips the same paths. The list only
+  shrinks.
+
+## 7. Tests
+
+| What | Where |
+| :--- | :--- |
+| Domain rules | `tests/<context>/test_domain.py`, no I/O |
+| Services | `tests/<context>/test_service.py` with fakes of the ports |
+| SQLite adapters | against a temporary database per test |
+| Routes | `TestClient` over `create_app()` with fake services; asserts the `ApiError` code |
+| Pipeline | a full job with fake providers producing tiny placeholder files |
+| Cloud adapters | recorded fixtures, no network ([providers](../architecture/providers.md#recorded-fixtures)) |
+
+No mocks of code we own: fakes implement our ports and live in `tests/<context>/fakes.py`.

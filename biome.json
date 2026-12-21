@@ -123,6 +123,420 @@
           "allowComments": true
         }
       }
+    },
+    {
+      "includes": [
+        "apps/web/src/app/**",
+        "apps/web/src/screens/**",
+        "apps/web/src/features/**",
+        "apps/web/src/core/**",
+        "apps/web/src/shared/**"
+      ],
+      "plugins": ["./biome/plugins/function-declarations.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useFilenamingConvention": {
+              "level": "error",
+              "options": {
+                "filenameCases": ["kebab-case"],
+                "requireAscii": true
+              }
+            },
+            "noDefaultExport": "error",
+            "useConsistentTypeDefinitions": {
+              "level": "error",
+              "options": {
+                "style": "type"
+              }
+            },
+            "noEnum": "error",
+            "noNestedTernary": "error",
+            "useImportType": "error",
+            "useExportType": "error"
+          },
+          "performance": {
+            "noReExportAll": "error",
+            "noBarrelFile": "off"
+          },
+          "suspicious": {
+            "noImportCycles": "error"
+          },
+          "correctness": {
+            "noUnusedImports": "error"
+          },
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 12
+              }
+            },
+            "noExcessiveLinesPerFunction": {
+              "level": "error",
+              "options": {
+                "maxLines": 80
+              }
+            }
+          },
+          "nursery": {
+            "useTailwindSortedClasses": {
+              "level": "error",
+              "fix": "safe"
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/app/**",
+        "apps/web/src/screens/**",
+        "apps/web/src/features/**",
+        "apps/web/src/core/**",
+        "apps/web/src/shared/**",
+        "!apps/web/src/app/**",
+        "!apps/web/src/**/*.test.ts",
+        "!apps/web/src/**/*.test.tsx",
+        "!apps/web/src/**/tests/**"
+      ],
+      "plugins": [
+        "./biome/plugins/no-effect-run.grit",
+        "./biome/plugins/no-promise-control-flow.grit"
+      ]
+    },
+    {
+      "includes": ["apps/web/src/shared/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/app/**",
+                      "@/app",
+                      "@/screens/**",
+                      "@/screens",
+                      "@/features/**",
+                      "@/features",
+                      "@/core/**",
+                      "@/core"
+                    ],
+                    "message": "shared/ is the bottom layer and imports nothing above it."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/core/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/app/**",
+                      "@/app",
+                      "@/screens/**",
+                      "@/screens",
+                      "@/features/**",
+                      "@/features"
+                    ],
+                    "message": "core/ never imports app/, screens/ or features/."
+                  },
+                  {
+                    "group": ["@/shared/*/*/**"],
+                    "message": "Import the public API (`@/features/x`, `@/core/x`, `@/shared/ui/x`), not a deep path."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/features/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/app/**",
+                      "@/app",
+                      "@/screens/**",
+                      "@/screens",
+                      "@/features/**",
+                      "@/features"
+                    ],
+                    "message": "A feature imports only core/ and shared/ (its own files relatively); screens compose features."
+                  },
+                  {
+                    "group": ["@/core/*/**", "@/shared/*/*/**"],
+                    "message": "Import the public API (`@/features/x`, `@/core/x`, `@/shared/ui/x`), not a deep path."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/screens/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/app/**", "@/app", "@/screens/**", "@/screens"],
+                    "message": "A screen never imports app/ or another screen."
+                  },
+                  {
+                    "group": ["@/features/*/**", "@/core/*/**", "@/shared/*/*/**"],
+                    "message": "Import the public API (`@/features/x`, `@/core/x`, `@/shared/ui/x`), not a deep path."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/app/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/features/*/**", "@/core/*/**", "@/shared/*/*/**"],
+                    "message": "Import the public API (`@/features/x`, `@/core/x`, `@/shared/ui/x`), not a deep path."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "landing/src/app/**",
+        "landing/src/sections/**",
+        "landing/src/core/**",
+        "landing/src/shared/**"
+      ],
+      "plugins": ["./biome/plugins/function-declarations.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useFilenamingConvention": {
+              "level": "error",
+              "options": {
+                "filenameCases": ["kebab-case"],
+                "requireAscii": true
+              }
+            },
+            "noDefaultExport": "error",
+            "useConsistentTypeDefinitions": {
+              "level": "error",
+              "options": {
+                "style": "type"
+              }
+            },
+            "noEnum": "error",
+            "noNestedTernary": "error",
+            "useImportType": "error",
+            "useExportType": "error"
+          },
+          "performance": {
+            "noReExportAll": "error",
+            "noBarrelFile": "off"
+          },
+          "suspicious": {
+            "noImportCycles": "error"
+          },
+          "correctness": {
+            "noUnusedImports": "error"
+          },
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 12
+              }
+            },
+            "noExcessiveLinesPerFunction": {
+              "level": "error",
+              "options": {
+                "maxLines": 80
+              }
+            }
+          },
+          "nursery": {
+            "useTailwindSortedClasses": {
+              "level": "error",
+              "fix": "safe"
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["landing/src/shared/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/pages/**",
+                      "@/pages",
+                      "@/app/**",
+                      "@/app",
+                      "@/sections/**",
+                      "@/sections",
+                      "@/core/**",
+                      "@/core"
+                    ],
+                    "message": "shared/ is the bottom layer and imports nothing above it."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["landing/src/core/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/pages/**",
+                      "@/pages",
+                      "@/app/**",
+                      "@/app",
+                      "@/sections/**",
+                      "@/sections"
+                    ],
+                    "message": "core/ never imports pages/, app/ or sections/."
+                  },
+                  {
+                    "group": ["@/shared/*/*/**"],
+                    "message": "Import the public API (`@/features/x`, `@/core/x`, `@/shared/ui/x`), not a deep path."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["landing/src/sections/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/pages/**",
+                      "@/pages",
+                      "@/app/**",
+                      "@/app",
+                      "@/sections/**",
+                      "@/sections"
+                    ],
+                    "message": "A section imports only core/ and shared/ (its own files relatively); pages compose sections."
+                  },
+                  {
+                    "group": ["@/core/*/**", "@/shared/*/*/**"],
+                    "message": "Import the public API (`@/core/x`, `@/shared/ui/x`), not a deep path."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["landing/src/app/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/pages/**", "@/pages"],
+                    "message": "app/ never imports pages/."
+                  },
+                  {
+                    "group": ["@/core/*/**", "@/shared/*/*/**"],
+                    "message": "Import the public API (`@/core/x`, `@/shared/ui/x`), not a deep path."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["landing/src/pages/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/core/**", "@/core", "@/shared/**", "@/shared"],
+                    "message": "A page imports only app/ and sections/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "markdown": {
@@ -132,5 +546,9 @@
     "linter": {
       "enabled": false
     }
+  },
+  "tailwind": {
+    "mergeFunctions": ["clsx", "cn"],
+    "variantFunctions": ["tv"]
   }
 }

@@ -46,7 +46,7 @@ export type Job = {
 };
 
 /** A port's name and the kind of files it carries (`Script`, `Images`, …). */
-export type Ports = Record<string, string>;
+type Ports = Record<string, string>;
 
 export type Provider = {
   id: string;
@@ -59,7 +59,7 @@ export type Provider = {
   live: boolean;
 };
 
-export type ParamSchema = {
+type ParamSchema = {
   default?: unknown;
   maxLength?: number;
   minimum?: number;

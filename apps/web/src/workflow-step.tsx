@@ -2,7 +2,7 @@ import { Handle, type Node, type NodeProps, Position } from '@xyflow/react';
 import { StepIcon, toneOf } from './step-look.js';
 import type { CanvasStep } from './workflow-graph.js';
 
-export type StepData = CanvasStep & {
+type StepData = CanvasStep & {
   /** What the step cannot run without: "Needs Voice". */
   needs: string | null;
   /** It runs, but nothing takes its result. */
