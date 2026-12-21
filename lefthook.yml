@@ -13,3 +13,5 @@ pre-commit:
       run: bun run check:knip
     test:
       run: bun run test
+    bindings:
+      run: bun run check:bindings

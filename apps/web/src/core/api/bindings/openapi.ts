@@ -82,10 +82,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Import File
-         * @description Check an untrusted `workflow.json` and answer with the workflow; stores nothing.
-         */
+        /** Import File */
         post: operations["import_file_api_workflows_import_post"];
         delete?: never;
         options?: never;
