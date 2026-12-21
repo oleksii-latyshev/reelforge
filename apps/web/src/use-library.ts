@@ -1,24 +1,13 @@
 import { useEffect, useState } from 'react';
-import {
-  addSaved,
-  deleteSaved,
-  getSaved,
-  getTemplates,
-  listSaved,
-  readWorkflowFile,
-  replaceSaved,
-  type SavedSummary,
-  type Template,
-  type Workflow,
-} from './api.js';
+import type { SavedWorkflow as StoredWorkflow } from '@/core/api';
+import { getTemplates, readWorkflowFile, type Template, type Workflow } from './api.js';
 import { messageOf } from './message-of.js';
+import { savedOf, useSavedCommands } from './saved-workflow.js';
 import { portable, sameFile } from './share.js';
 import type { WorkflowState } from './use-edits.js';
 import type { Source } from './use-workflow.js';
 
 export type Library = {
-  /** The saved workflows; null until the first list. */
-  list: SavedSummary[] | null;
   /** The built-in workflows after the default one, such as Explainer with critic. */
   templates: Template[];
   /** The saved workflow on the canvas, or null. */
@@ -37,9 +26,10 @@ export type Library = {
   /** Puts another built-in workflow on the canvas, to run or save. */
   openTemplate: (template: Template) => void;
   importFile: (file: Blob) => Promise<void>;
-  rename: (id: string, name: string) => Promise<void>;
-  duplicate: (id: string) => Promise<void>;
-  remove: (id: string) => Promise<void>;
+  /** A saved workflow was renamed: the canvas follows when it is the open one. */
+  renamed: (result: StoredWorkflow) => void;
+  /** A saved workflow was deleted: the canvas keeps it as one that is not saved. */
+  removed: (id: string) => void;
   /** Goes on at once, or asks first when changes would be lost. */
   leave: (go: () => void) => void;
   stay: () => void;
@@ -51,7 +41,7 @@ export type Library = {
  */
 export function useLibrary(source: Source, edits: WorkflowState, onNewVideo: () => void): Library {
   const { saved, builtIn, setSaved } = source;
-  const [list, setList] = useState<SavedSummary[] | null>(null);
+  const commands = useSavedCommands();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [leaving, setLeaving] = useState<Library['leaving']>(null);
   const workflow = edits.loaded?.workflow ?? null;
@@ -61,9 +51,7 @@ export function useLibrary(source: Source, edits: WorkflowState, onNewVideo: () 
   useWarning(dirty && edits.edited);
 
   async function refresh(): Promise<void> {
-    const [saved, built] = await Promise.all([listSaved(), getTemplates()]);
-    setList(saved);
-    setTemplates(built.slice(1));
+    setTemplates((await getTemplates()).slice(1));
   }
 
   function show(next: Source['saved'], changed: Workflow | null): void {
@@ -81,34 +69,28 @@ export function useLibrary(source: Source, edits: WorkflowState, onNewVideo: () 
     if (!workflow) return;
     const copy = { ...portable(workflow), ...(newName === undefined ? {} : { name: newName }) };
     const result =
-      saved && newName === undefined ? await replaceSaved(saved.id, copy) : await addSaved(copy);
+      saved && newName === undefined
+        ? await commands.replace(saved.id, copy)
+        : await commands.add(copy);
     edits.settle(result.name);
     setSaved(result);
-    await refresh();
   }
 
-  async function rename(id: string, name: string): Promise<void> {
-    const { workflow: stored } = await getSaved(id);
-    const result = await replaceSaved(id, { ...stored, name });
-    if (id === saved?.id) {
-      edits.settle(result.name);
-      setSaved(result);
-    }
-    await refresh();
+  function renamed(stored: StoredWorkflow): void {
+    if (stored.id !== saved?.id) return;
+    const result = savedOf(stored);
+    edits.settle(result.name);
+    setSaved(result);
   }
 
-  async function remove(id: string): Promise<void> {
-    await deleteSaved(id);
-    if (id === saved?.id && workflow) {
-      // The canvas keeps it, now as a workflow that is not saved.
-      edits.settle(workflow.name);
-      setSaved(null);
-    }
-    await refresh();
+  function removed(id: string): void {
+    if (id !== saved?.id || !workflow) return;
+    // The canvas keeps it, now as a workflow that is not saved.
+    edits.settle(workflow.name);
+    setSaved(null);
   }
 
   return {
-    list,
     templates,
     openId: saved?.id ?? null,
     dirty,
@@ -117,7 +99,7 @@ export function useLibrary(source: Source, edits: WorkflowState, onNewVideo: () 
     refresh,
     save,
     open: async (id) => {
-      const next = id === null ? null : await getSaved(id);
+      const next = id === null ? null : await commands.get(id);
       leave(() => show(next, null));
     },
     openTemplate: (template) => leave(() => show(null, template.workflow)),
@@ -125,12 +107,8 @@ export function useLibrary(source: Source, edits: WorkflowState, onNewVideo: () 
       const imported = portable(await readWorkflowFile(file));
       leave(() => show(null, imported));
     },
-    rename,
-    duplicate: async (id) => {
-      await addSaved((await getSaved(id)).workflow);
-      await refresh();
-    },
-    remove,
+    renamed,
+    removed,
     leave,
     stay: () => setLeaving(null),
   };

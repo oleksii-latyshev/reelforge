@@ -6,6 +6,8 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "types": ["node", "vite/client"],
+    "paths": { "@/*": ["./src/*"] },
+    "plugins": [{ "name": "@effect/language-service" }],
     "noEmit": true
   },
   "include": ["src", "dev", "vite.config.ts"]

@@ -104,10 +104,6 @@ export type Workflow = {
   notes: Note[];
 };
 
-/** A workflow the user saved, as the list shows it; `updated_at` is UTC, ISO 8601. */
-export type SavedSummary = { id: string; name: string; updated_at: string };
-export type SavedWorkflow = SavedSummary & { workflow: Workflow };
-
 /** What a run would meet, found without running it. */
 export type WorkflowCheck = {
   /** `port` is set on an input of `node` that nothing is joined to. */
@@ -167,27 +163,6 @@ export async function getWorkflow(jobId: string | null): Promise<Workflow> {
 
 export function checkWorkflow(workflow: Workflow): Promise<WorkflowCheck> {
   return sendJson('POST', '/api/workflows/check', workflow);
-}
-
-export function listSaved(): Promise<SavedSummary[]> {
-  return request('/api/workflows');
-}
-
-export function getSaved(id: string): Promise<SavedWorkflow> {
-  return request(`/api/workflows/${encodeURIComponent(id)}`);
-}
-
-/** Saves a new workflow; a name that is taken comes back with a number. */
-export function addSaved(workflow: Workflow): Promise<SavedWorkflow> {
-  return sendJson('POST', '/api/workflows', workflow);
-}
-
-export function replaceSaved(id: string, workflow: Workflow): Promise<SavedWorkflow> {
-  return sendJson('PUT', `/api/workflows/${encodeURIComponent(id)}`, workflow);
-}
-
-export function deleteSaved(id: string): Promise<void> {
-  return request(`/api/workflows/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /** The workflow in a file, once the API has checked it; an error says what is wrong with it. */

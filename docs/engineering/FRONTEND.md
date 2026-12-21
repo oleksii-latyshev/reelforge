@@ -51,11 +51,13 @@ features/saved-workflows/
   index.ts                         public API: the only file other layers import
   types.ts                         feature-wide types used by more than one folder below
   components/
-    saved-list/
+    saved-rows/
       index.tsx                    the component (named export, PascalCase)
       styles.ts                    tailwind-variants `tv()` recipes, only when classes have variants
       helpers.ts, constants.ts, types.ts   added beside it only when it needs them
-    rename-field/
+    saved-row/
+      index.tsx
+    rename-row/
       index.tsx
   helpers/
     saved-error-message/
@@ -79,11 +81,11 @@ Rules:
 - Folders and files are `kebab-case`. Exports inside are `PascalCase` (components, types, services,
   errors) or `camelCase` (functions, atoms). One component per `index.tsx`.
 - `index.ts` at the feature root is the **public API**: explicit named exports only
-  (`export { SavedList } from './components/saved-list'`), never `export *`. It is the only barrel
+  (`export { SavedRows } from './components/saved-rows'`), never `export *`. It is the only barrel
   allowed. Code outside the feature imports `@/features/saved-workflows`, never a deep path.
 - Inside a feature, files import each other **relatively**. Across layers, imports use `@/…`.
 - A sub-component used by one component lives in that component's folder
-  (`components/saved-list/saved-row/index.tsx`), one nesting level at most; past that it becomes a
+  (`components/saved-rows/saved-row/index.tsx`), one nesting level at most; past that it becomes a
   sibling in `components/`.
 - `model/` is the only place with feature state. Components read and write atoms; they do not run
   Effects, call `fetch` or hold business logic.
