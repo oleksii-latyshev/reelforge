@@ -1,0 +1,19 @@
+[tools]
+bun = "1.4.0"
+uv = "0.13.9"
+"conda:ffmpeg" = "9.1.0"
+ollama = "0.40.25"
+
+[tasks.install]
+description = "Install the Bun and Python dependencies, the local models included"
+run = ["bun install --frozen-lockfile", "uv sync --frozen --all-packages --extra local"]
+
+[tasks.ollama]
+description = "Start Ollama unless it is running, and pull the script model"
+depends = ["install"]
+run = "sh scripts/ollama-ready.sh"
+
+[tasks.start]
+description = "Install what is missing, then run the web app, the API and the worker"
+depends = ["install", "ollama"]
+run = "bun run start"
