@@ -22,6 +22,7 @@ const LABELS: Label[] = [
   { name: 'area:providers', color: AREA_COLOR, description: 'Local and cloud provider adapters' },
   { name: 'area:api', color: AREA_COLOR, description: 'FastAPI server, job queue, worker' },
   { name: 'area:web', color: AREA_COLOR, description: 'React web app' },
+  { name: 'area:landing', color: AREA_COLOR, description: 'Public landing page and demo' },
   { name: 'area:ci', color: AREA_COLOR, description: 'CI and repository tooling' },
   { name: 'area:docs', color: AREA_COLOR, description: 'Documentation and portfolio material' },
   { name: 'priority:p0', color: 'B60205', description: 'Breaks a promise the product makes' },
@@ -51,6 +52,10 @@ const MILESTONES: Milestone[] = [
   },
   { title: 'Stage 8 — AI video', description: 'LTX-Video for selected scenes' },
   { title: 'Stage 9 — Portfolio', description: 'Demo, gallery, README, article, licence' },
+  {
+    title: 'Architecture',
+    description: 'Code requirements, layered structure, Effect on the web, typed API contexts',
+  },
 ];
 
 const repo = (await $`gh repo view --json nameWithOwner --jq .nameWithOwner`.text()).trim();

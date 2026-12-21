@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Checks (Biome, Lint, Typecheck, Test, Build)
+    name: Checks (Biome, Lint, Typecheck, Test, Build, Conventions, Knip)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,3 +42,12 @@ jobs:
 
       - name: Lint, typecheck, test and build (Turborepo)
         run: bunx turbo run lint check-types test build
+
+      - name: Conventions
+        run: bun run check:conventions
+
+      - name: Dead code (Knip)
+        run: bun run check:knip
+
+      - name: Script tests
+        run: bun test scripts

@@ -30,6 +30,8 @@ reelforge/
 ```
 
 Folders marked with a stage are created by that stage ([roadmap](../product/roadmap.md)).
+The layout above is the code as it is today; [`CODE_REQUIREMENTS.md`](../../CODE_REQUIREMENTS.md#1-where-code-lives)
+§1 is the layout it is moving to, one slice at a time.
 
 ### Workspace tasks
 
@@ -86,9 +88,10 @@ gh workflow run landing.yml
 
 ## Conventions
 
-- Everything is English: code, docs, commits, UI copy.
-- TypeScript: Biome rules in `biome.json` (no `any`, enums, default exports, non-null `!`; kebab-case
-  file names). Python: Ruff and mypy strict.
+How code is written (principles, layers, style, errors, tooling) is in
+[`CODE_REQUIREMENTS.md`](../../CODE_REQUIREMENTS.md) and the guides beside this file. What is
+specific to this repository's setup:
+
 - Python dependencies that only work on Apple Silicon (MLX, mflux, mlx-audio, mlx-whisper, PyTorch
   MPS) go into the optional extra `local` of `apps/api/pyproject.toml` with a
   `sys_platform == 'darwin'` marker, and code that imports them lives only in `providers/local/`,
@@ -146,10 +149,6 @@ longer needed afterwards:
 
 ## Tests
 
-| Level | What | Where it runs |
-| --- | --- | --- |
-| Unit | Pure logic: script parsing, artifact paths, resume rules, ffmpeg command building | CI and pre-commit |
-| Pipeline | Full job with fake providers producing tiny placeholder files | CI and pre-commit |
-| Web | API client against the [HTTP and SSE contract](../architecture/overview.md#http-and-sse-api) with mocked `fetch` and `EventSource`; job state from events | CI and pre-commit |
-| Cloud adapters | Recorded fixtures, no network ([providers](../architecture/providers.md#recorded-fixtures)) | CI and pre-commit |
-| Real models | One full run on the Mac with local models; time and peak memory noted | By hand, before merging pipeline changes |
+What is tested where and how: [`TESTING.md`](TESTING.md). Unit, behaviour, pipeline and cloud
+adapter tests run in pre-commit and CI; a pipeline change also gets one full run on the Mac with
+local models, with time and peak memory noted in the PR.

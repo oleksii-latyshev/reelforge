@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": ["uv"],
+  "workspaces": {
+    ".": {},
+    "apps/web": {
+      "entry": ["src/main.tsx", "src/**/*.test.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
+    "landing": {
+      "entry": ["src/pages/**/*.astro", "src/**/*.test.ts", "scripts/*.ts"],
+      "project": ["src/**/*.{ts,astro}", "scripts/**/*.ts"]
+    },
+    "scripts": {
+      "entry": ["*.ts"],
+      "project": ["*.ts"]
+    }
+  }
+}

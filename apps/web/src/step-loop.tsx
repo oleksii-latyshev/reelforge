@@ -4,7 +4,7 @@ import { writerOf } from './graph-edits.js';
 import { stepName } from './workflow-graph.js';
 
 const MOST_ROUNDS = 10;
-export const DEFAULT_ROUNDS = 3;
+const DEFAULT_ROUNDS = 3;
 
 type Props = {
   workflow: Workflow;
