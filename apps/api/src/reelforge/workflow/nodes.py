@@ -24,6 +24,7 @@ from pydantic import (
 
 from reelforge.pipeline import agent, assemble, depth, keyframes, motion, script, subtitles, voice
 from reelforge.pipeline.files import OnScene, write_atomic
+from reelforge.workflow import review
 
 PortType = Literal[
     "Topic", "Script", "Notes", "Images", "Depth", "Audio", "Words", "Clips", "Video"
@@ -183,6 +184,10 @@ class TopicParams(Params):
     text: str = Field("", max_length=MAX_TOPIC, description="What the video explains.")
 
 
+class ReviewParams(Params):
+    pass
+
+
 class ScriptParams(ProviderParams):
     provider: Literal["ollama"] = "ollama"
     instructions: Text = Field(
@@ -299,6 +304,10 @@ def _agent(context: NodeContext, llm: Any) -> object:
     )
 
 
+def _review(context: NodeContext, model: object) -> object:
+    return review.run(context.inputs["script"], context.folder)
+
+
 def _motion(context: NodeContext, video: Any) -> object:
     params: MotionParams = context.params
     return motion.run(
@@ -349,6 +358,16 @@ NODE_TYPES: dict[str, NodeType] = {
         _agent,
         files=(agent.ANSWER_FILE,),
         answer=agent.Critique,
+    ),
+    "review": NodeType(
+        "Review",
+        "Pauses the run until you approve the script, then passes it on.",
+        {"script": "Script"},
+        {"script": "Script"},
+        ReviewParams,
+        lambda params: None,
+        _review,
+        files=("script.json",),
     ),
     "keyframes": NodeType(
         "Keyframes",

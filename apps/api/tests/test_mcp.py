@@ -81,6 +81,7 @@ def test_every_tool_is_listed_with_a_description(tmp_path: Path) -> None:
         "get_job",
         "list_jobs",
         "retry_job",
+        "approve_script",
         "regenerate_scene",
         "wait_for_job",
         "get_video",
@@ -153,6 +154,14 @@ def test_regenerate_and_retry_post_to_the_job(tmp_path: Path, done: dict[str, An
     assert retried == (False, queued)
     assert json.loads(api.requests[0].content) == {"image_prompt": "a jar"}
     assert api.requests[1].content == b""
+
+
+def test_approve_script_posts_the_review(tmp_path: Path, done: dict[str, Any]) -> None:
+    queued = {**done, "status": "queued", "video": None}
+    api = Api({("POST", f"/api/jobs/{DONE}/review"): httpx.Response(202, json=queued)})
+
+    assert call(api, "approve_script", {"job_id": DONE}, tmp_path) == (False, queued)
+    assert api.requests[0].content == b""
 
 
 def test_a_scene_number_below_1_is_refused_before_the_api(tmp_path: Path) -> None:

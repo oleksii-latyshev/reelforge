@@ -22,6 +22,7 @@ from reelforge.queue import store
 from reelforge.workflow.engine import first_folder, plan, run_workflow
 from reelforge.workflow.model import Workflow, WorkflowError, order, parse
 from reelforge.workflow.nodes import NODE_TYPES
+from reelforge.workflow.review import AwaitingReview
 
 MB = 1024**2
 POLL_SECONDS = 1.0
@@ -82,6 +83,9 @@ def run_next(db: sqlite3.Connection, jobs: Path, providers: Providers | None = N
     try:
         # The engine skips the nodes whose outputs are current (a restart, a retry, a regenerate).
         run_workflow(workflow, job_dir, providers, log.info, on_node, on_scenes, on_round)
+    except AwaitingReview as waiting:
+        store.wait_for_review(db, job_id, waiting.node_id)
+        log.info("Job %s waits for the script to be approved at %s", job_id, waiting.node_id)
     except Exception as error:
         if not isinstance(error, STEP_ERRORS):
             log.exception("Job %s failed unexpectedly", job_id)

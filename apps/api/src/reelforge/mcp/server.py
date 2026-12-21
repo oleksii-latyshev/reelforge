@@ -30,8 +30,10 @@ models. A job runs seven steps in order: script, keyframes, depth, voice, subtit
 assemble. One job takes several minutes, and jobs run one at a time in a queue.
 
 Typical use: create_job, then wait_for_job until the status is `done` or `failed`, then get_video.
-A failed job names the failed step and its `error`; fix the cause it states, then retry_job. To
-change one scene of a finished job, read its scenes with get_job and call regenerate_scene.
+A failed job names the failed step and its `error`; fix the cause it states, then retry_job. A job
+`waiting` has a Review step: read the script's scenes with get_job, and call approve_script when the
+user agrees. To change one scene of a finished job, read its scenes with get_job and call
+regenerate_scene.
 """
 
 JobId = Annotated[str, Field(description="The job's id, as create_job or list_jobs returned it.")]
@@ -93,8 +95,9 @@ def build_server(api: httpx.AsyncClient, jobs: Path) -> MCPServer:
     async def get_job(job_id: JobId) -> dict[str, Any]:
         """Return a job as it is now: `status`, every step and every scene.
 
-        `status` is queued, running, done or failed. Each step has its status, scenes done of
-        scenes total, seconds, peak memory and, if it failed, an `error` that says what to do.
+        `status` is queued, running, waiting (for the user to approve the script), done or
+        failed. Each step has its status, scenes done of scenes total, seconds, peak memory
+        and, if it failed, an `error` that says what to do.
         Each scene has its number (from 1), narration and image prompt. `video` is set once the
         job is done; use get_video for its path and URL.
         """
@@ -121,6 +124,16 @@ def build_server(api: httpx.AsyncClient, jobs: Path) -> MCPServer:
         the job, now `queued`; call wait_for_job next.
         """
         job: dict[str, Any] = await call("POST", f"/api/jobs/{job_id}/retry")
+        return job
+
+    @server.tool(annotations=starts_work)
+    async def approve_script(job_id: JobId) -> dict[str, Any]:
+        """Approve the script of a job that waits at its Review step, so the job goes on.
+
+        Only a job with status `waiting` can be approved. Show the user the scenes (get_job)
+        and approve only when they agree. Returns the job, now `queued`; call wait_for_job next.
+        """
+        job: dict[str, Any] = await call("POST", f"/api/jobs/{job_id}/review")
         return job
 
     @server.tool(annotations=starts_work)
@@ -161,17 +174,17 @@ def build_server(api: httpx.AsyncClient, jobs: Path) -> MCPServer:
             ),
         ] = 600,
     ) -> dict[str, Any]:
-        """Wait until a job is `done` or `failed`, then return it; or return it when time runs out.
+        """Wait until a job is `done`, `failed` or `waiting`; or return it when time runs out.
 
         Polls the job every few seconds. The result is the job (as get_job returns it) plus
         `timed_out`: true if the job was still queued or running when the timeout passed, in
         which case call wait_for_job again. On `done`, call get_video; on `failed`, read the
-        failed step's `error`.
+        failed step's `error`; on `waiting`, show the user the script and call approve_script.
         """
         deadline = time.monotonic() + timeout_seconds
         while True:
             job = await fetch_job(job_id)
-            finished = job["status"] in ("done", "failed")
+            finished = job["status"] in ("done", "failed", "waiting")
             remaining = deadline - time.monotonic()
             if finished or remaining <= 0:
                 return {**job, "timed_out": not finished}

@@ -631,7 +631,7 @@ def test_the_stream_sends_a_scene_when_its_prompt_changes(
 def test_nodes_lists_every_node_type_with_its_ports_and_params(client: TestClient) -> None:
     nodes = {node["type"]: node for node in client.get("/api/nodes").json()}
 
-    assert list(nodes) == ["topic", "script", "agent", *STEPS[1:]]
+    assert list(nodes) == ["topic", "script", "agent", "review", *STEPS[1:]]
     keyframes = nodes["keyframes"]
     assert (keyframes["inputs"], keyframes["outputs"]) == (
         {"script": "Script"},
