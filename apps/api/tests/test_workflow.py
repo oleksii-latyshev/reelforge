@@ -231,6 +231,40 @@ def test_instructions_rewrite_the_script(tmp_path: Path) -> None:
     assert plan(told, tmp_path) == {"topic": True, "script": False, "keyframes": False}
 
 
+def critiqued(params: dict[str, Any] | None = None) -> Workflow:
+    """Topic → script → critic."""
+    data = drawing().model_dump(mode="json", by_alias=True)
+    data["nodes"].append({"id": "critic", "type": "agent", "params": params or {}})
+    data["edges"].append({"from": "script.script", "to": "critic.script"})
+    return Workflow.model_validate(data)
+
+
+def test_the_critic_shares_the_writers_load_and_writes_its_answer(tmp_path: Path) -> None:
+    models = Models()
+    providers, created = counting(models)
+
+    run_workflow(critiqued(), tmp_path, providers, lambda line: None)
+
+    answer = json.loads((tmp_path / "critic" / "answer.json").read_text())
+    assert answer == {
+        "score": 7,
+        "weakest_scene": 2,
+        "notes": "Scene 2 needs a fact.",
+        "pass_score": 8,
+        "passed": False,
+    }
+    assert created == Counter(ollama=1)
+    assert models.loaded == set()
+
+
+def test_a_pass_score_asks_the_critic_again_and_keeps_the_script(tmp_path: Path) -> None:
+    run_workflow(critiqued(), tmp_path, fakes(Models()), lambda line: None)
+
+    assert all(plan(critiqued({"instructions": " "}), tmp_path).values())
+    stricter = plan(critiqued({"pass_score": 9}), tmp_path)
+    assert stricter == {"topic": True, "script": True, "critic": False}
+
+
 def test_a_text_that_is_too_long_is_refused() -> None:
     with pytest.raises(WorkflowError, match="style: String should have at most 200 characters"):
         with_params(template(), "keyframes", style="x" * 201)

@@ -22,10 +22,12 @@ from pydantic import (
     field_validator,
 )
 
-from reelforge.pipeline import assemble, depth, keyframes, motion, script, subtitles, voice
+from reelforge.pipeline import agent, assemble, depth, keyframes, motion, script, subtitles, voice
 from reelforge.pipeline.files import OnScene, write_atomic
 
-PortType = Literal["Topic", "Script", "Images", "Depth", "Audio", "Words", "Clips", "Video"]
+PortType = Literal[
+    "Topic", "Script", "Notes", "Images", "Depth", "Audio", "Words", "Clips", "Video"
+]
 # Ports holding one `scene-NN.*` file per scene; a scene's slice of such an input is that file.
 SCENE_PORTS: frozenset[PortType] = frozenset({"Images", "Depth", "Audio", "Words", "Clips"})
 MAX_TOPIC = 200
@@ -190,6 +192,19 @@ class ScriptParams(ProviderParams):
     )
 
 
+class AgentParams(ProviderParams):
+    role: agent.Role = Field("critic", description="What the agent does with the script.")
+    provider: Literal["ollama"] = "ollama"
+    instructions: Text = Field(
+        "",
+        max_length=MAX_INSTRUCTIONS,
+        description="Your instructions, added to Reelforge's own rules for the critic.",
+    )
+    pass_score: int = Field(
+        8, ge=1, le=10, description="The lowest score, of 10, at which the script passes."
+    )
+
+
 class KeyframesParams(ProviderParams):
     provider: Literal["mflux", "fal-flux", "replicate-flux"] = "mflux"
     style: Text = Field(
@@ -250,6 +265,8 @@ class NodeType:
     # A per-scene node writes `scene-NN<suffix>`; any other node writes `files`.
     suffix: str | None = None
     files: tuple[str, ...] = field(default=())
+    # The shape of an agent's answer, served with the type so the editor can show it.
+    answer: type[BaseModel] | None = None
 
     def outputs_for(self, scenes: int) -> list[str]:
         if self.suffix is None:
@@ -264,6 +281,18 @@ def _write_topic(context: NodeContext, model: object) -> object:
 def _script(context: NodeContext, llm: Any) -> object:
     topic = (context.inputs["topic"] / "topic.txt").read_text(encoding="utf-8")
     return script.run(topic, context.folder, llm, context.params.instructions)
+
+
+def _agent(context: NodeContext, llm: Any) -> object:
+    params: AgentParams = context.params
+    return agent.run(
+        context.inputs["script"],
+        context.folder,
+        llm,
+        params.role,
+        params.pass_score,
+        params.instructions,
+    )
 
 
 def _motion(context: NodeContext, video: Any) -> object:
@@ -304,6 +333,17 @@ NODE_TYPES: dict[str, NodeType] = {
         _provider,
         _script,
         files=("script.json",),
+    ),
+    "agent": NodeType(
+        "Critic",
+        "An agent that scores the script from 1 to 10 and writes notes on what to change.",
+        {"script": "Script"},
+        {"notes": "Notes"},
+        AgentParams,
+        _provider,
+        _agent,
+        files=(agent.ANSWER_FILE,),
+        answer=agent.Critique,
     ),
     "keyframes": NodeType(
         "Keyframes",

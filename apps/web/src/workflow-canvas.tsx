@@ -12,7 +12,7 @@ import {
 import { useMemo, useState } from 'react';
 import '@xyflow/react/dist/base.css';
 import './workflow.css';
-import type { NodeType, Step, Workflow } from './api.js';
+import type { Critique, NodeType, Step, Workflow } from './api.js';
 import { EditBar, type EditBarProps, ZoomBar } from './canvas-bars.js';
 import { type Arrow, join, missing } from './graph-edits.js';
 import { type ArrowEdge, WorkflowArrow } from './workflow-arrow.js';
@@ -41,6 +41,8 @@ type Props = {
   types: NodeType[];
   /** The steps of the job that runs the workflow; empty before a job. */
   steps: Step[];
+  /** What the job's finished critics scored, by step id. */
+  critiques: Record<string, Critique>;
   /** The steps whose result nothing uses. */
   unused: string[];
   selected: string | null;
@@ -67,7 +69,8 @@ export function WorkflowCanvas(props: Props) {
   );
 }
 
-function Canvas({ workflow, types, steps, unused, selected, fitted, onSelect, edits }: Props) {
+function Canvas(props: Props) {
+  const { workflow, types, steps, critiques, unused, selected, fitted, onSelect, edits } = props;
   const [drag, setDrag] = useState<{ id: string; position: { x: number; y: number } } | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
   // A finger drags the canvas on a phone; the panel connects the steps there.
@@ -76,7 +79,7 @@ function Canvas({ workflow, types, steps, unused, selected, fitted, onSelect, ed
 
   const nodes = useMemo(() => {
     const needs = missing(workflow, types);
-    return canvasSteps(workflow, types, steps).map((step): StepNode => {
+    return canvasSteps(workflow, types, steps, critiques).map((step): StepNode => {
       const type = types.find((candidate) => candidate.type === step.type);
       const need = needs.get(step.id) ?? null;
       const idle = unused.includes(step.id) && !need && !step.run;
@@ -100,7 +103,7 @@ function Canvas({ workflow, types, steps, unused, selected, fitted, onSelect, ed
         ariaLabel: [stepLabel(step), need, idle ? UNUSED : null].filter((part) => part).join('. '),
       };
     });
-  }, [workflow, types, steps, unused, selected, height, byHand]);
+  }, [workflow, types, steps, critiques, unused, selected, height, byHand]);
   const all = useMemo(
     (): CanvasNode[] => [...nodes, ...workflow.notes.map((note) => noteNode(note, selected))],
     [nodes, workflow.notes, selected],

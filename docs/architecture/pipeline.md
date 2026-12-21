@@ -201,10 +201,10 @@ this version does not know is refused, as is a file over 256 KB, 100 steps, 500 
 or with a higher `version`. Because a param nobody knows is refused, a file has no place for a key
 or a local path. The web app leaves the topic out when it saves or exports.
 
-Port types: `Topic`, `Script`, `Images`, `Depth`, `Audio`, `Words`, `Clips`, `Video`. A port's
-value is the folder of the node that writes it: `Images`, `Depth`, `Audio`, `Words` and `Clips`
-hold one `scene-NN.*` file per scene; `Topic` is `topic.txt`, `Script` is `script.json`, `Video`
-is `final.mp4`.
+Port types: `Topic`, `Script`, `Notes`, `Images`, `Depth`, `Audio`, `Words`, `Clips`, `Video`. A
+port's value is the folder of the node that writes it: `Images`, `Depth`, `Audio`, `Words` and
+`Clips` hold one `scene-NN.*` file per scene; `Topic` is `topic.txt`, `Script` is `script.json`,
+`Notes` is `answer.json`, `Video` is `final.mp4`.
 
 ### Nodes
 
@@ -216,6 +216,7 @@ the choices are in [providers](providers.md#interfaces-and-implementations).
 | --- | --- | --- | --- |
 | `topic` | — | `topic` Topic | `text`: the topic, set from the job |
 | `script` | `topic` Topic | `script` Script | `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default |
+| `agent` | `script` Script | `notes` Notes | `role`: `critic`; `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default; `pass_score`: 1–10, default 8 |
 | `keyframes` | `script` Script | `images` Images | `provider`: `mflux`, `fal-flux`, `replicate-flux`; `style`: up to 200 characters, empty uses the script's |
 | `depth` | `script`, `images` | `depth` Depth | `provider`: `depth-anything` |
 | `voice` | `script` | `audio` Audio | `provider`: `kokoro`, `elevenlabs` |
@@ -225,6 +226,25 @@ the choices are in [providers](providers.md#interfaces-and-implementations).
 
 `topic` is the workflow's input: the job's topic is written into its `text` when the job runs, and
 the job's steps list every node but this one.
+
+### Agents
+
+An `agent` node is a language model with a role that reads the script and answers in a fixed shape;
+the shape is served as `answer` (JSON Schema) by `GET /api/nodes` and passed to Ollama as `format`.
+Code: `pipeline/agent.py`. The one role, `critic`, scores the script against Reelforge's rules and
+the user's instructions and writes `answer.json`:
+
+| Field | Meaning |
+| --- | --- |
+| `score` | 1–10, from the model |
+| `weakest_scene` | The scene that most needs work, from the model; checked against the script |
+| `notes` | Up to 600 characters on what to change, most important first, from the model |
+| `pass_score`, `passed` | Set by the step: the node's `pass_score` and whether `score` reaches it |
+
+An answer that does not fit is asked again with the reason, three times at most, as the script step
+does. The critic loads the same Ollama model as the script, so right after it the two share one
+load. Feeding the notes back to the script and the round limit come with the loop of
+[stage 12](../product/roadmap.md#stage-12--agents).
 
 ### Scheduler
 

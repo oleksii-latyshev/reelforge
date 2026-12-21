@@ -6,27 +6,70 @@ type Props = {
   node: WorkflowNode;
   type: NodeType | undefined;
   locked: boolean;
-  onParam: (name: string, value: string, key?: string) => void;
+  onParam: (name: string, value: string | number, key?: string) => void;
 };
 
 /** What the step's model is asked for, beyond the choice of the model. */
+// What the instructions of each step type are for.
+const INSTRUCTIONS: Record<string, { placeholder: string; hint: string } | undefined> = {
+  script: {
+    placeholder: 'Explain it to a ten-year-old. End with a question.',
+    hint: "Added to Reelforge's own rules: English, 6–8 scenes, about 30–45 seconds.",
+  },
+  agent: {
+    placeholder: 'Check that every fact is right. Fail a script without a joke.',
+    hint: "Added to Reelforge's own rules for the critic. It always answers with a score and notes.",
+  },
+};
+
 export function StepSettings(props: Props) {
-  const { instructions, style } = props.type?.params.properties ?? {};
+  const { instructions, style, pass_score: passScore } = props.type?.params.properties ?? {};
+  const told = INSTRUCTIONS[props.node.type] ?? INSTRUCTIONS.script;
   return (
     <>
-      {instructions && (
+      {instructions && told && (
         <TextSetting
           {...props}
           name="instructions"
           label="Your instructions"
           rows={4}
           maxLength={instructions.maxLength}
-          placeholder="Explain it to a ten-year-old. End with a question."
-          hint="Added to Reelforge's own rules: English, 6–8 scenes, about 30–45 seconds."
+          {...told}
         />
       )}
+      {passScore && <PassScore {...props} lowest={passScore.minimum ?? 1} />}
       {style && <StyleSetting {...props} maxLength={style.maxLength} prompt={style.prompt} />}
     </>
+  );
+}
+
+function PassScore({ node, type, locked, onParam, lowest }: Props & { lowest: number }) {
+  const highest = type?.params.properties?.pass_score?.maximum ?? 10;
+  const value = node.params.pass_score;
+  const scores = Array.from({ length: highest - lowest + 1 }, (_, index) => lowest + index);
+  return (
+    <div className="step-panel-field">
+      <label className="subhead" htmlFor="setting-pass-score">
+        Pass score
+      </label>
+      <select
+        id="setting-pass-score"
+        className="field"
+        value={typeof value === 'number' ? value : ''}
+        disabled={locked}
+        aria-describedby="setting-pass-score-hint"
+        onChange={(event) => onParam('pass_score', Number(event.target.value))}
+      >
+        {scores.map((score) => (
+          <option key={score} value={score}>
+            {score} of {highest}
+          </option>
+        ))}
+      </select>
+      <p id="setting-pass-score-hint" className="footnote">
+        The script passes at this score or higher.
+      </p>
+    </div>
   );
 }
 

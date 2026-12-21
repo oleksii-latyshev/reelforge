@@ -105,6 +105,34 @@ describe('runDetail and stepLabel', () => {
   });
 });
 
+describe('a critic', () => {
+  const critic = {
+    id: 'agent',
+    type: 'agent',
+    params: { provider: 'ollama' },
+    position: { x: 0, y: 0 },
+  };
+  const workflow = { ...defaultWorkflow(), nodes: [critic] };
+  const critique = {
+    score: 7,
+    weakest_scene: 2,
+    notes: 'More facts.',
+    pass_score: 8,
+    passed: false,
+  };
+  const done = step({ name: 'agent', status: 'done', seconds: 34.2, peak_memory_mb: 6200 });
+
+  it('shows its score and time once it has answered', () => {
+    const [drawn] = canvasSteps(workflow, nodeTypes, [done], { agent: critique });
+    expect(drawn?.title).toBe('Critic');
+    expect(drawn && stepLabel(drawn)).toBe('Critic, Ollama, Qwen3 8B, Done, 7 of 10 · 34 s');
+  });
+
+  it('shows its time and memory while its answer is not read', () => {
+    expect(runDetail(done)).toBe('34 s · 6.1 GB');
+  });
+});
+
 describe('connections', () => {
   it('leaves out what a longer path implies', () => {
     expect(pairs(defaultWorkflow())).toEqual([

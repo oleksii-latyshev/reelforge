@@ -17,6 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from reelforge.pipeline.agent import AgentError
 from reelforge.pipeline.assemble import AssembleError
 from reelforge.pipeline.job import JobError, regenerate_scene
 from reelforge.pipeline.job import topic as job_topic
@@ -31,8 +32,8 @@ from reelforge.workflow.model import Workflow, WorkflowError, parse, template, w
 
 # Errors whose message says what to do; anything else is a bug and shows its traceback.
 STEP_ERRORS = (
-    AssembleError, CloudError, ImageError, JobError, LLMError, MotionError, ScriptError,
-    SubtitlesError, WorkflowError,
+    AgentError, AssembleError, CloudError, ImageError, JobError, LLMError, MotionError,
+    ScriptError, SubtitlesError, WorkflowError,
 )  # fmt: skip
 
 

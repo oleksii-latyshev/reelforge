@@ -7,6 +7,10 @@ import type { NodeType } from './api.js';
 const LOOKS: Record<string, { tone: string; icon: string }> = {
   topic: { tone: 'start', icon: 'M2.5 3.5h11v7.5h-6l-3 2.5V11h-2z' },
   script: { tone: 'story', icon: 'M10.5 2.5l3 3-7.5 7.5H3v-3z' },
+  agent: {
+    tone: 'story',
+    icon: 'M8 2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2 4.4 13.1l.7-4L2.2 6.3l4-.6z',
+  },
   keyframes: { tone: 'picture', icon: 'M2.5 3.5h11v9h-11zM2.5 10.5l3-3 2.5 2.5 2-2 3.5 3.5' },
   depth: {
     tone: 'picture',

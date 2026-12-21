@@ -11,7 +11,7 @@ import { readBody, send, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
 import { refusal } from './mock-regenerate.js';
 import { savedWorkflows } from './mock-saved.js';
-import { stepsOf, workflowRoute } from './mock-workflow.js';
+import { critiqueFile, stepsOf, workflowRoute } from './mock-workflow.js';
 
 const TICK_MS = 300;
 const SCENES = 6;
@@ -81,8 +81,10 @@ export function mockApi(): Plugin {
   }
 
   async function sendFile(mock: MockJob, file: string, res: ServerResponse): Promise<void> {
+    const answer = critiqueFile(mock.job, mock.workflow, file);
     if (file === mock.job.video) await sendVideo(res);
     else if (KEYFRAME_FILE.test(file)) sendKeyframe(mock, file, res);
+    else if (answer) send(res, 200, answer);
     else send(res, 404, { detail: 'Not found.' });
   }
 

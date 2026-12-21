@@ -628,7 +628,7 @@ def test_the_stream_sends_a_scene_when_its_prompt_changes(
 def test_nodes_lists_every_node_type_with_its_ports_and_params(client: TestClient) -> None:
     nodes = {node["type"]: node for node in client.get("/api/nodes").json()}
 
-    assert list(nodes) == ["topic", *STEPS]
+    assert list(nodes) == ["topic", "script", "agent", *STEPS[1:]]
     keyframes = nodes["keyframes"]
     assert (keyframes["inputs"], keyframes["outputs"]) == (
         {"script": "Script"},
@@ -644,6 +644,12 @@ def test_nodes_lists_every_node_type_with_its_ports_and_params(client: TestClien
     voices = {provider["id"]: provider["live"] for provider in nodes["voice"]["providers"]}
     assert voices == {"kokoro": False, "elevenlabs": True}
     assert nodes["assemble"]["providers"] == []
+    assert keyframes["answer"] is None
+    critic = nodes["agent"]
+    assert (critic["inputs"], critic["outputs"]) == ({"script": "Script"}, {"notes": "Notes"})
+    assert list(critic["answer"]["properties"]) == [
+        "score", "weakest_scene", "notes", "pass_score", "passed",
+    ]  # fmt: skip
 
 
 def test_turborepo_passes_every_cloud_key_to_the_api_and_the_worker() -> None:

@@ -226,3 +226,32 @@
     outline: 3px solid color-mix(in srgb, var(--action) 50%, transparent);
   }
 }
+
+/* A critic's answer: the score large, then the verdict and the notes. */
+.critique {
+  & h4 {
+    margin: 0;
+  }
+
+  & p {
+    margin: 0;
+  }
+}
+
+.critique-score {
+  font-size: 15px;
+  color: var(--secondary);
+}
+
+.critique-number {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  color: var(--label);
+}
+
+.critique-notes {
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-line;
+}

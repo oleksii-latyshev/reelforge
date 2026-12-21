@@ -22,7 +22,8 @@
         "title": "TopicParams",
         "type": "object"
       },
-      "providers": []
+      "providers": [],
+      "answer": null
     },
     {
       "type": "script",
@@ -63,7 +64,101 @@
           "available": true,
           "live": false
         }
-      ]
+      ],
+      "answer": null
+    },
+    {
+      "type": "agent",
+      "title": "Critic",
+      "description": "An agent that scores the script from 1 to 10 and writes notes on what to change.",
+      "inputs": {
+        "script": "Script"
+      },
+      "outputs": {
+        "notes": "Notes"
+      },
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "const": "critic",
+            "default": "critic",
+            "description": "What the agent does with the script.",
+            "title": "Role",
+            "type": "string"
+          },
+          "provider": {
+            "const": "ollama",
+            "default": "ollama",
+            "title": "Provider",
+            "type": "string"
+          },
+          "instructions": {
+            "default": "",
+            "description": "Your instructions, added to Reelforge's own rules for the critic.",
+            "maxLength": 1000,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "pass_score": {
+            "default": 8,
+            "description": "The lowest score, of 10, at which the script passes.",
+            "maximum": 10,
+            "minimum": 1,
+            "title": "Pass Score",
+            "type": "integer"
+          }
+        },
+        "title": "AgentParams",
+        "type": "object"
+      },
+      "providers": [
+        {
+          "id": "ollama",
+          "title": "Ollama, Qwen3 8B",
+          "local": true,
+          "key": null,
+          "available": true,
+          "live": false
+        }
+      ],
+      "answer": {
+        "description": "`answer.json`: the critic's answer and whether the score reaches the pass score.",
+        "properties": {
+          "score": {
+            "description": "How good the script is, from 1 to 10.",
+            "maximum": 10,
+            "minimum": 1,
+            "title": "Score",
+            "type": "integer"
+          },
+          "weakest_scene": {
+            "description": "The number of the weakest scene.",
+            "maximum": 8,
+            "minimum": 1,
+            "title": "Weakest Scene",
+            "type": "integer"
+          },
+          "notes": {
+            "description": "What to change, most important first, so the writer can act on it.",
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Notes",
+            "type": "string"
+          },
+          "pass_score": {
+            "title": "Pass Score",
+            "type": "integer"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": ["score", "weakest_scene", "notes", "pass_score", "passed"],
+        "title": "Critique",
+        "type": "object"
+      }
     },
     {
       "type": "keyframes",
@@ -121,7 +216,8 @@
           "available": false,
           "live": false
         }
-      ]
+      ],
+      "answer": null
     },
     {
       "type": "depth",
@@ -156,7 +252,8 @@
           "available": true,
           "live": false
         }
-      ]
+      ],
+      "answer": null
     },
     {
       "type": "voice",
@@ -198,7 +295,8 @@
           "available": false,
           "live": true
         }
-      ]
+      ],
+      "answer": null
     },
     {
       "type": "subtitles",
@@ -233,7 +331,8 @@
           "available": true,
           "live": false
         }
-      ]
+      ],
+      "answer": null
     },
     {
       "type": "motion",
@@ -300,7 +399,8 @@
           "available": false,
           "live": false
         }
-      ]
+      ],
+      "answer": null
     },
     {
       "type": "assemble",
@@ -321,7 +421,8 @@
         "title": "AssembleParams",
         "type": "object"
       },
-      "providers": []
+      "providers": [],
+      "answer": null
     }
   ],
   "templates": [
