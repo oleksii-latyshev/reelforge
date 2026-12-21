@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
+from reelforge.modules.providers import Word
 from reelforge.modules.steps import AssembleError, AssembleRequest, run_assemble
 from reelforge.modules.steps.domain.subtitles import Caption, scene_captions
 from reelforge.modules.steps.domain.video import Overlay, build_command
-from reelforge.providers.transcribe import Word
 
 
 def words(*timed: tuple[str, float, float]) -> list[Word]:

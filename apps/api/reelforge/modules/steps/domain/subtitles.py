@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel
 
-from reelforge.providers.transcribe import Word
+from reelforge.modules.providers import Word
 
 CAPTION_WORDS = 3
 CAPTION_HOLD = 0.4

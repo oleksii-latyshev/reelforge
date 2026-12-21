@@ -4,11 +4,10 @@ import resource
 import subprocess
 import sys
 
+from reelforge.modules.providers import COMFYUI_PORT
 from reelforge.modules.steps.errors import RusageFailedError
 
 stopped_servers: list[int] = []
-
-COMFYUI_PORT = 8189
 
 FOOTPRINT_FIELD = 33
 LIFETIME_FOOTPRINT_FIELD = 28

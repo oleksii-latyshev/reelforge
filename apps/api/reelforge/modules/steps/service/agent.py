@@ -2,6 +2,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from reelforge.modules.providers import LLMProvider
 from reelforge.modules.steps.domain.critique import (
     Critique,
     CritiqueDraft,
@@ -13,7 +14,6 @@ from reelforge.modules.steps.domain.requests import AgentRequest
 from reelforge.modules.steps.domain.script import MAX_ATTEMPTS, Script
 from reelforge.modules.steps.errors import CritiqueRejectedError, UnknownAgentRoleError
 from reelforge.modules.steps.infra.documents import read_script, write_answer
-from reelforge.providers.llm import LLMProvider
 
 
 def parse_draft(answer: str, scenes: int) -> CritiqueDraft:

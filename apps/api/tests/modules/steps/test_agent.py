@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from reelforge.modules.providers import LLMError
 from reelforge.modules.steps import (
     ANSWER_FILE,
     AgentError,
@@ -15,7 +16,6 @@ from reelforge.modules.steps.domain.critique import SYSTEM_PROMPT
 from reelforge.modules.steps.domain.script import Scene
 from reelforge.modules.steps.infra.documents import read_answer, write_script
 from reelforge.modules.steps.service.agent import critique
-from reelforge.providers.llm import LLMError
 from tests.modules.steps.fakes import BrokenLLM, FakeLLM
 
 SCRIPT = Script(

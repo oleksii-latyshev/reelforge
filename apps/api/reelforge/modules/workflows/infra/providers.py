@@ -3,13 +3,17 @@ from collections.abc import Callable, Mapping
 from importlib import import_module
 from typing import Any, Literal
 
+from reelforge.modules.steps import server_stopped
 from reelforge.modules.workflows.domain.providers import FAL_KEY, REPLICATE_KEY
+from reelforge.modules.workflows.infra.video_prompts import scene_prompts
 
 Providers = Mapping[str, Callable[[], Any]]
 
 
 def adapter(module: str, name: str) -> Callable[..., object]:
-    found: Callable[..., object] = getattr(import_module(f"reelforge.providers.{module}"), name)
+    found: Callable[..., object] = getattr(
+        import_module(f"reelforge.modules.providers.infra.{module}"), name
+    )
     return found
 
 
@@ -42,6 +46,10 @@ def replicate_kling() -> object:
     return adapter("cloud.replicate", "ReplicateMotion")(runner)
 
 
+def ltx_video() -> object:
+    return adapter("local.ltx_video", "LtxVideoProvider")(scene_prompts, stopped=server_stopped)
+
+
 def default_providers() -> dict[str, Callable[[], Any]]:
     return {
         "ollama": lazy("local.ollama", "OllamaProvider"),
@@ -56,5 +64,5 @@ def default_providers() -> dict[str, Callable[[], Any]]:
         "fal-kling": fal_motion("kling"),
         "fal-veo": fal_motion("veo"),
         "replicate-kling": replicate_kling,
-        "ltx-video": lazy("local.ltx_video", "LtxVideoProvider"),
+        "ltx-video": ltx_video,
     }

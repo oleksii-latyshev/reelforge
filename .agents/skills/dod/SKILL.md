@@ -24,7 +24,7 @@ description: Review a finished Reelforge change before it is committed or report
      once; a model is unloaded even when its step fails;
    - resume: step outputs written atomically (temporary name, then rename); a finished step is
      skipped on restart; regenerating a scene touches only that scene;
-   - platform: MLX, mflux, mlx-audio and mlx-whisper imported only under `providers/local/`, so CI
+   - platform: MLX, mflux, mlx-audio and mlx-whisper imported only under `modules/providers/infra/local/`, so CI
      on Linux still imports everything else;
    - providers: a cloud adapter change updates its recorded fixtures; status labels stay honest
      ("Verified live" only if it ran);

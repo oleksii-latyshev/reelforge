@@ -87,12 +87,11 @@ the clip. A camera move runs on top, eased in and out:
 | 2, 6, … | Pan right across a window 1/1.15 of the frame; near things overtake the background |
 | 4, 8, … | Pan left, the same way |
 
-The filter graph is built in `apps/api/reelforge/providers/local/parallax.py`, which documents
-each filter.
+The filter graph is built in `apps/api/reelforge/modules/providers/infra/local/parallax.py`.
 
 A scene marked `motion: video` gets generated motion from LTX-Video 2B (0.9.8 distilled, bf16) in
 ComfyUI. This is an experiment, off unless the run asks for it (`reelforge run --video`); without
-it, such a scene fails the step. `providers/local/ltx_video.py` starts ComfyUI on the first video
+it, such a scene fails the step. `modules/providers/infra/local/ltx_video.py` starts ComfyUI on the first video
 scene, with its own input and output folders. The prompt for each video scene combines its image
 prompt, the style, the character and the camera move. T5 encodes all of them in one ComfyUI prompt
 of its own, and ComfyUI then restarts, so the text encoder and the video model are never in memory

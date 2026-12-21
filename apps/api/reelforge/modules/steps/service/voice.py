@@ -1,11 +1,11 @@
 from pathlib import Path
 
+from reelforge.modules.providers import VoiceProvider
 from reelforge.modules.steps.domain.layout import wav_path
 from reelforge.modules.steps.domain.progress import OnScene, no_progress
 from reelforge.modules.steps.domain.script import Script
 from reelforge.modules.steps.infra.documents import read_script
 from reelforge.modules.steps.infra.files import write_wav
-from reelforge.providers.voice import VoiceProvider
 
 
 def speak_scenes(

@@ -17,6 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from reelforge.modules.providers import CloudError, ImageError, LLMError, MotionError
 from reelforge.modules.steps import AgentError, AssembleError, ScriptError, SubtitlesError
 from reelforge.modules.workflows import (
     WORKFLOW_FILE,
@@ -31,10 +32,6 @@ from reelforge.modules.workflows import (
     with_params,
 )
 from reelforge.modules.workflows import topic as job_topic
-from reelforge.providers.cloud.jobs import CloudError
-from reelforge.providers.image import ImageError
-from reelforge.providers.llm import LLMError
-from reelforge.providers.motion import MotionError
 
 # Errors whose message says what to do; anything else is a bug and shows its traceback.
 STEP_ERRORS = (

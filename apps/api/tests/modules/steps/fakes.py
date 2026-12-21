@@ -2,11 +2,15 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
-from reelforge.providers.image import ImageError, ImageRequest
-from reelforge.providers.llm import LLMError
-from reelforge.providers.motion import CameraMove
-from reelforge.providers.transcribe import Word
-from reelforge.providers.voice import Speech
+from reelforge.modules.providers import (
+    CameraMove,
+    ClipRequest,
+    ImageError,
+    ImageRequest,
+    LLMError,
+    Speech,
+    Word,
+)
 
 
 class FakeLLM:
@@ -64,11 +68,9 @@ class FakeMotion:
     def __init__(self) -> None:
         self.calls: list[tuple[Path, Path, CameraMove, float, Path]] = []
 
-    def render(
-        self, keyframe: Path, depth: Path, move: CameraMove, seconds: float, output: Path
-    ) -> None:
-        self.calls.append((keyframe, depth, move, seconds, output))
-        output.write_bytes(b"mp4")
+    def render(self, clip: ClipRequest) -> None:
+        self.calls.append((clip.keyframe, clip.depth, clip.move, clip.seconds, clip.output))
+        clip.output.write_bytes(b"mp4")
 
 
 SAMPLE_RATE = 24000

@@ -1,4 +1,4 @@
-from reelforge.providers.motion import MotionError
+from reelforge.modules.providers import MotionError
 
 
 class ScriptError(Exception):

@@ -8,11 +8,8 @@ from typing import Any
 
 from PIL import Image
 
+from reelforge.modules.providers import ClipRequest, ImageRequest, Speech, Word
 from reelforge.modules.workflows import Providers
-from reelforge.providers.image import ImageRequest
-from reelforge.providers.motion import CameraMove
-from reelforge.providers.transcribe import Word
-from reelforge.providers.voice import Speech
 
 NARRATION = (
     "Octopuses have three hearts because two of them pump blood through the gills "
@@ -118,13 +115,11 @@ class FakeMotion:
     def __init__(self, models: Models) -> None:
         self.models = models
 
-    def render(
-        self, keyframe: Path, depth: Path, move: CameraMove, seconds: float, output: Path
-    ) -> None:
+    def render(self, clip: ClipRequest) -> None:
         self.models.calls["motion"] += 1
-        source = f"color=c=teal:s=108x192:r=30:d={seconds}"
+        source = f"color=c=teal:s=108x192:r=30:d={clip.seconds}"
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-f", "mp4", output],
+            ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-f", "mp4", clip.output],
             check=True,
         )
 

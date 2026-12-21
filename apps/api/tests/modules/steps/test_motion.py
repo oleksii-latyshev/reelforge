@@ -3,10 +3,10 @@ from typing import Any
 
 import pytest
 
+from reelforge.modules.providers import MotionError, MotionProvider
 from reelforge.modules.steps import DepthRequest, MotionRequest, run_depth, run_motion
 from reelforge.modules.steps.domain.layout import motion_path
 from reelforge.modules.steps.domain.script import Scene, Script
-from reelforge.providers.motion import MotionError, MotionProvider
 from tests.modules.steps.builders import write_job_script, write_wav
 from tests.modules.steps.fakes import FakeDepth, FakeMotion
 
