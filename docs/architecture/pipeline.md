@@ -216,6 +216,7 @@ the choices are in [providers](providers.md#interfaces-and-implementations).
 | --- | --- | --- | --- |
 | `topic` | — | `topic` Topic | `text`: the topic, set from the job |
 | `script` | `topic` Topic; loop input `notes` Notes | `script` Script | `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default |
+| `review` | `script` Script | `script` Script | — |
 | `agent` | `script` Script | `notes` Notes | `role`: `critic`; `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default; `pass_score`: 1–10, default 8 |
 | `keyframes` | `script` Script | `images` Images | `provider`: `mflux`, `fal-flux`, `replicate-flux`; `style`: up to 200 characters, empty uses the script's |
 | `depth` | `script`, `images` | `depth` Depth | `provider`: `depth-anything` |
@@ -270,6 +271,21 @@ loop goes on from the next round, so a job stopped in round 2 starts round 2 aga
 changed key deletes the rounds and starts over. In `metrics.json` and the job, each of the two steps
 has the sum of its rounds' times and the highest peak; the job's step also has `round`. Regenerating
 a scene edits the kept script and leaves the loop finished, so the critic does not rewrite it.
+
+### Review
+
+A `review` node stops the run until the user approves the script it gets (`workflow/review.py`).
+It loads no model. When the run reaches it without an approval for that script, the engine releases
+the loaded model and raises `AwaitingReview`; the worker marks the job and the step `waiting` and
+[notifies](overview.md#notifications). The waiting job holds no model and the queue goes on.
+
+Approving (`POST /api/jobs/{id}/review`, the editor's Approve script, the MCP tool `approve_script`)
+writes `<review>/approval.json` with the SHA-256 of the `script.json` it approved, and queues the
+job. The run then skips every finished step, and the review copies the approved script to its own
+`script.json` for the steps after it. The approval is a file, so it survives a restart of the API
+and the worker. A script that changes above the review afterwards (a new round, a new topic) no
+longer matches it, and the job waits again. A scene redrawn after the run is the user's own edit:
+`regenerate_scene` approves the edited script, so it does not wait again.
 
 ### Scheduler
 

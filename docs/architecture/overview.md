@@ -37,7 +37,8 @@ there is nothing to gain from running jobs in parallel.
    artifacts, unloads the model and records time and peak memory.
 4. The API streams node and step changes to the client over SSE.
 5. After assembly the job is `done` and the video is served from `jobs/<job-id>/assemble/`. A job
-   that ends `done` or `failed` sends a [notification](#notifications) if one is configured.
+   that ends `done` or `failed`, or stops `waiting` at a [review](pipeline.md#review), sends a
+   [notification](#notifications) if one is configured.
 6. Regenerating a scene resets that scene's outputs in the affected steps and re-queues the job;
    resume skips everything else.
 
@@ -45,10 +46,11 @@ there is nothing to gain from running jobs in parallel.
 
 | Entity | Statuses |
 | --- | --- |
-| Job | `queued` → `running` → `done` \| `failed` |
-| Step (a node run) | `pending` → `running` → `done` \| `failed` \| `skipped` |
+| Job | `queued` → `running` → `done` \| `failed`; `running` → `waiting` → `queued` at a [review](pipeline.md#review) |
+| Step (a node run) | `pending` → `running` → `done` \| `failed` \| `skipped`; a review `pending` → `waiting` → `pending` |
 
-A failed step keeps its error message; restarting the job resumes from that step.
+A failed step keeps its error message; restarting the job resumes from that step. A `waiting` job
+holds no model and the worker goes on to the next job; approving the script queues it again.
 
 SQLite (`reelforge/queue/store.py`, `jobs/reelforge.db`) has four tables: `workflows` (each
 definition a job ran, once, its id a hash of its JSON), `jobs` (topic, providers, `workflow_id`,
@@ -56,11 +58,13 @@ status), `node_runs` (one row per node of a job's workflow, in scheduler order) 
 `saved_workflows` (the user's workflows by name). A job keeps its own copy, so changing or deleting a
 saved workflow leaves its jobs as they were. A database from before
 workflows is migrated when opened: its `steps` rows become node runs, and its jobs, with no
-`workflow_id`, run the template.
+`workflow_id`, run the template. A database from before the review step gets the `waiting` status
+when opened: SQLite cannot change a CHECK constraint, so `jobs` and `node_runs` are copied into
+tables made from the current schema, row for row.
 
 ## Notifications
 
-When a job ends, the worker sends one event through every channel the environment turns on
+When a job ends or stops at a review, the worker sends one event through every channel the environment turns on
 (`reelforge/notify.py`). Like the [keys](providers.md#keys), the variables come from the worker's
 environment; `.env.example` lists them. Sending runs in the background: a slow, failing or
 unreachable channel is logged by the worker and never fails the job or holds up the next one.
@@ -71,7 +75,8 @@ unreachable channel is logged by the worker and never fails the job or holds up 
 | `REELFORGE_WEBHOOK_SECRET` | Optional: sign the body (see below) |
 | `REELFORGE_MACOS_NOTIFY` | `1` shows a macOS notification (`osascript`); ignored on other systems |
 
-The events are `job.done` and `job.failed`. The webhook times out after 5 s and retries a
+The events are `job.done`, `job.failed` and `job.waiting` (the script waits for the user's
+review; the macOS notification says "the script needs your review"). The webhook times out after 5 s and retries a
 connection error, `408`, `429` or `5xx` twice, 1 s and 2 s apart; after that the event is dropped.
 The body is one JSON object; a field is `null` when it is not known:
 
@@ -92,7 +97,7 @@ The body is one JSON object; a field is `null` when it is not known:
 
 | Field | Meaning |
 | --- | --- |
-| `event`, `status` | `job.done` / `done` or `job.failed` / `failed` |
+| `event`, `status` | `job.done` / `done`, `job.failed` / `failed` or `job.waiting` / `waiting` |
 | `failed_step`, `error` | The failed step and its one-line error; `null` for `done` |
 | `video_path` | Absolute path of the final MP4 on the worker's disk; `null` unless `done` |
 | `video_url` | The same file through the [API](#http-and-sse-api), relative to its origin |
@@ -131,6 +136,7 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 | `GET /api/jobs/{id}/events` | SSE stream: `step` (status, progress, timing), `node` (the same per node), `scene` (new artifact), `job` (final status) |
 | `POST /api/jobs/{id}/scenes/{n}/regenerate` | Regenerate one scene, optionally with an edited prompt |
 | `POST /api/jobs/{id}/retry` | Resume a failed job from the failed step |
+| `POST /api/jobs/{id}/review` | Approve the script a waiting job's review holds; the job goes on |
 | `GET /api/jobs/{id}/files/{path}` | Artifacts: keyframes, audio, the final MP4 |
 | `GET /api/nodes` | The node registry: ports, params as JSON Schema, providers, and an agent's answer as JSON Schema |
 | `GET /api/workflows/templates` | The built-in workflows: `[{ id, workflow }]` |
@@ -180,6 +186,8 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
   voice are applied. `409` with one line if it names a cloud provider whose key is no longer set.
 - `POST /api/jobs/{id}/retry` answers `202` with the job, now `queued`, or `409` if the job is not
   `failed`.
+- `POST /api/jobs/{id}/review` approves the script as it is now ([review](pipeline.md#review)) and
+  answers `202` with the job, now `queued`, its review `pending`; `409` if the job is not `waiting`.
 - `GET /api/jobs/{id}/files/{path}` serves a file inside the job's folder; a missing file or a path
   that leads outside the folder answers `404`. Files are sent with `Cache-Control: no-cache`,
   because regenerating a scene rewrites files under the same name, such as `assemble/final.mp4`.
@@ -201,7 +209,7 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
   a Scene and `event: job` with `{ status, video }`. The web app reads `step`; `node` is for
   clients that show the whole graph. A `scene` event follows each keyframe being written, rewritten or
   deleted and each prompt change. On connect it first sends every step, every scene and the job's
-  current state, so a client that reloads or reconnects catches up. After a `job` event with `done` or `failed` the server ends the stream
+  current state, so a client that reloads or reconnects catches up. After a `job` event with `done`, `failed` or `waiting` the server ends the stream
   and the client closes it, so the browser does not reconnect.
 
 ## MCP server
@@ -218,8 +226,9 @@ imports nothing from the pipeline or the queue, so the API and the worker must b
 | `get_job` | `job_id` | `GET /api/jobs/{id}`; the Job with its steps and scenes |
 | `list_jobs` | `limit?` (1–100, default 20) | `GET /api/jobs`; `{ jobs: [Job summary] }` |
 | `retry_job` | `job_id` | `POST /api/jobs/{id}/retry`; a `failed` job resumes at its failed step |
+| `approve_script` | `job_id` | `POST /api/jobs/{id}/review`; a `waiting` job goes on with its script |
 | `regenerate_scene` | `job_id`, `scene`, `image_prompt?` | `POST /api/jobs/{id}/scenes/{n}/regenerate` |
-| `wait_for_job` | `job_id`, `timeout_seconds?` (0–3600, default 600) | Polls every 5 s; returns the Job plus `timed_out` |
+| `wait_for_job` | `job_id`, `timeout_seconds?` (0–3600, default 600) | Polls every 5 s until `done`, `failed` or `waiting`; returns the Job plus `timed_out` |
 | `get_video` | `job_id` | For a `done` job: `{ job_id, path, url }` of `final.mp4` |
 
 - An API error reaches the agent as a tool error with the API's `detail`; an unreachable API gets a
@@ -227,7 +236,8 @@ imports nothing from the pipeline or the queue, so the API and the worker must b
 - `get_video` gives `path` only if the file is on this machine under the job folder (`--jobs`);
   `url` serves it from the API.
 - The tool descriptions and the server's instructions tell an agent the order of calls: create,
-  wait, then get the video; on failure, read the step's `error`, fix it, retry.
+  wait, then get the video; on failure, read the step's `error`, fix it, retry; on `waiting`, show
+  the user the scenes and approve only when they agree.
 
 Options, each with an environment variable:
 
