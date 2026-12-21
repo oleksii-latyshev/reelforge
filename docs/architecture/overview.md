@@ -52,7 +52,7 @@ there is nothing to gain from running jobs in parallel.
 A failed step keeps its error message; restarting the job resumes from that step. A `waiting` job
 holds no model and the worker goes on to the next job; approving the script queues it again.
 
-SQLite (`reelforge/queue/store.py`, `jobs/reelforge.db`) has four tables: `workflows` (each
+SQLite (`reelforge/core/database.py`, `jobs/reelforge.db`; the job queries are `reelforge/modules/jobs/infra/sqlite.py`) has four tables: `workflows` (each
 definition a job ran, once, its id a hash of its JSON), `jobs` (topic, providers, `workflow_id`,
 status), `node_runs` (one row per node of a job's workflow, in scheduler order) and
 `saved_workflows` (the user's workflows by name). A job keeps its own copy, so changing or deleting a
@@ -148,8 +148,8 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 | `DELETE /api/workflows/{id}` | Delete it |
 | `POST /api/workflows/import` | Check the bytes of a file and answer with its `workflow.json` |
 
-Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelforge/app.py` and
-`reelforge/workflow_routes.py` (and `JobProviders` in `reelforge/cli.py`); this section is the contract, and the web client
+Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelforge/modules/jobs/contracts.py`,
+`reelforge/modules/saved_workflows/contracts.py` and `reelforge/workflow_routes.py` (and `JobProviders` in `reelforge/cli.py`); this section is the contract, and the web client
 (`apps/web/src/api.ts`) and its dev mock (`apps/web/dev/mock-api.ts`) follow it.
 
 | Shape | Fields |
@@ -194,11 +194,12 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
 - A step's `error` is one line for people: what happened and one way forward ("Ollama is not
   running. Start it and press Retry."). Unexpected failures get a generic line; tracebacks go to
   the API log, never to the client.
-- An error response has the status code and a body worded the same way. Endpoints moved to a
-  layered context (`/api/workflows` list, get, save, replace, delete so far) answer
-  `{ "code": "…", "message": "…" }` (`ApiError`, docs/engineering/BACKEND.md › Errors); the rest
-  still answer `{ "detail": "…" }` until their context moves. A rejected request (`422`) also gets
-  one line, not a list.
+- An error response has the status code and a body worded the same way:
+  `{ "code": "…", "message": "…" }` (`ApiError`, docs/engineering/BACKEND.md › Errors). The codes are
+  the `ErrorCode` values in `reelforge/core/api_error.py`; each endpoint's errors are listed in its
+  OpenAPI `responses`. A rejected request (`422`) has the code `request_not_valid` and one line, not
+  a list. Only `POST /api/workflows/import` still answers `{ "detail": "…" }`, until the workflows
+  context moves.
 - `scenes` is empty until `script.json` exists. It is read from the job folder, not the database. The
   client appends `?v=<keyframe_version>` to the keyframe URL, so a redrawn keyframe is not shown from
   the browser cache.
@@ -234,7 +235,7 @@ imports nothing from the pipeline or the queue, so the API and the worker must b
 | `wait_for_job` | `job_id`, `timeout_seconds?` (0–3600, default 600) | Polls every 5 s until `done`, `failed` or `waiting`; returns the Job plus `timed_out` |
 | `get_video` | `job_id` | For a `done` job: `{ job_id, path, url }` of `final.mp4` |
 
-- An API error reaches the agent as a tool error with the API's `detail`; an unreachable API gets a
+- An API error reaches the agent as a tool error with the API's `message` (or `detail`); an unreachable API gets a
   line that says to start it.
 - `get_video` gives `path` only if the file is on this machine under the job folder (`--jobs`);
   `url` serves it from the API.

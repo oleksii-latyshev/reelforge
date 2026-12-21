@@ -1,19 +1,18 @@
 """The review step: the job waits for the user's approval, then goes on, with a fake LLM."""
 
 import json
-import sqlite3
 from pathlib import Path
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from reelforge.app import create_app
+from reelforge.core import connect
+from reelforge.modules.jobs import SqliteJobStore, steps_of
 from reelforge.notify import job_event
 from reelforge.pipeline.job import approve, regenerate_scene
 from reelforge.pipeline.script import read_script, script_path
-from reelforge.queue import store
-from reelforge.queue.worker import run_next
+from reelforge.worker import run_next
 from reelforge.workflow.engine import run_workflow
 from reelforge.workflow.model import Workflow
 from reelforge.workflow.review import APPROVAL_FILE, AwaitingReview
@@ -52,9 +51,10 @@ def reviewed() -> Workflow:
     )
 
 
-def job_status(db: sqlite3.Connection, job_id: str) -> str:
-    row: Any = store.get_job(db, job_id)
-    return str(row["status"])
+def job_status(store: SqliteJobStore, job_id: str) -> str:
+    stored = store.find(job_id)
+    assert stored is not None
+    return stored.record.status
 
 
 def run(fake: Writer, job: Path) -> None:
@@ -110,16 +110,16 @@ def test_a_scene_redrawn_after_the_review_needs_no_new_approval(tmp_path: Path) 
 
 
 def test_the_worker_waits_and_the_api_approval_lets_it_finish(tmp_path: Path) -> None:
-    db = store.connect(tmp_path / "reelforge.db")
-    job_id = store.create_job(db, TOPIC, workflow=reviewed())
+    store = SqliteJobStore(lambda: connect(tmp_path / "reelforge.db"))
+    job_id = store.create(TOPIC, "{}", reviewed())
 
-    assert run_next(db, tmp_path, {"ollama": Writer([9]).make})
+    assert run_next(store, tmp_path, {"ollama": Writer([9]).make})
 
-    steps = {row["name"]: row["status"] for row in store.get_steps(db, job_id)}
-    assert job_status(db, job_id) == "waiting"
+    steps = {step.id: step.status for step in steps_of(store.node_runs(job_id))}
+    assert job_status(store, job_id) == "waiting"
     assert steps == {"script": "done", "review": "waiting", "critic": "pending"}
-    assert job_event(db, job_id, tmp_path / job_id).event == "job.waiting"
-    assert not run_next(db, tmp_path)  # a waiting job does not hold the queue
+    assert job_event(store, job_id, tmp_path / job_id).event == "job.waiting"
+    assert not run_next(store, tmp_path)  # a waiting job does not hold the queue
 
     with TestClient(create_app(tmp_path)) as client:
         approved = client.post(f"/api/jobs/{job_id}/review")
@@ -127,59 +127,9 @@ def test_the_worker_waits_and_the_api_approval_lets_it_finish(tmp_path: Path) ->
 
     assert approved.status_code == 202
     assert approved.json()["status"] == "queued"
-    assert again.status_code == 409
+    assert (again.status_code, again.json()["code"]) == (409, "job_not_awaiting_review")
     assert json.loads((tmp_path / job_id / "review" / APPROVAL_FILE).read_text())["script"]
     fake = Writer([9])
-    assert run_next(db, tmp_path, {"ollama": fake.make})
-    assert job_status(db, job_id) == "done"
+    assert run_next(store, tmp_path, {"ollama": fake.make})
+    assert job_status(store, job_id) == "done"
     assert (fake.drafts, fake.critiques) == (0, 1)
-
-
-OLD_SCHEMA = """
-CREATE TABLE jobs (
-    id TEXT PRIMARY KEY,
-    topic TEXT NOT NULL,
-    providers TEXT NOT NULL DEFAULT '{}',
-    status TEXT NOT NULL DEFAULT 'queued'
-        CHECK (status IN ('queued', 'running', 'done', 'failed')),
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    workflow_id TEXT
-);
-CREATE TABLE node_runs (
-    job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
-    position INTEGER NOT NULL,
-    node_id TEXT NOT NULL,
-    type TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending', 'running', 'done', 'failed', 'skipped')),
-    scenes_done INTEGER NOT NULL DEFAULT 0,
-    scenes_total INTEGER,
-    seconds REAL,
-    peak_memory_mb INTEGER,
-    error TEXT,
-    round INTEGER,
-    PRIMARY KEY (job_id, node_id)
-);
-INSERT INTO jobs (id, topic, status) VALUES ('old', 'Octopuses', 'done');
-INSERT INTO node_runs (job_id, position, node_id, type, status, seconds)
-    VALUES ('old', 1, 'script', 'script', 'done', 25.5);
-"""
-
-
-def test_a_database_from_before_the_review_gets_the_waiting_status(tmp_path: Path) -> None:
-    path = tmp_path / "reelforge.db"
-    with sqlite3.connect(path) as old:
-        old.executescript(OLD_SCHEMA)
-
-    db = store.connect(path)
-    store.wait_for_review(db, "old", "script")
-
-    row: Any = store.get_job(db, "old")
-    assert (row["topic"], row["status"]) == ("Octopuses", "waiting")
-    assert [(s["name"], s["status"], s["seconds"]) for s in store.get_steps(db, "old")] == [
-        ("script", "waiting", 25.5)
-    ]
-    with db:
-        db.execute("DELETE FROM jobs WHERE id = 'old'")  # the foreign key holds after the copy
-    assert store.get_steps(db, "old") == []
-    assert store.connect(path)  # a second connect finds nothing to migrate

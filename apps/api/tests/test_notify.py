@@ -4,13 +4,14 @@ import hashlib
 import hmac
 import json
 import logging
-import sqlite3
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
+from reelforge.core import connect
+from reelforge.modules.jobs import SqliteJobStore
 from reelforge.notify import (
     SIGNATURE_HEADER,
     JobEvent,
@@ -21,7 +22,6 @@ from reelforge.notify import (
     sign,
     webhook,
 )
-from reelforge.queue import store
 
 URL = "http://127.0.0.1:9999/hook"
 SECRET = "test-secret"
@@ -41,22 +41,22 @@ DONE = JobEvent(
 
 
 @pytest.fixture
-def db(tmp_path: Path) -> sqlite3.Connection:
-    return store.connect(tmp_path / "reelforge.db")
+def store(tmp_path: Path) -> SqliteJobStore:
+    return SqliteJobStore(lambda: connect(tmp_path / "reelforge.db"))
 
 
 def test_a_done_job_reports_its_video_total_time_and_peak_memory(
-    db: sqlite3.Connection, tmp_path: Path
+    store: SqliteJobStore, tmp_path: Path
 ) -> None:
-    job_id = store.create_job(db, "Octopuses")
-    store.update_node(db, job_id, "script", status="done", seconds=10.0, peak_memory_mb=6000)
-    store.update_node(db, job_id, "keyframes", status="done", seconds=200.5, peak_memory_mb=9100)
-    store.finish_job(db, job_id, "done")
+    job_id = store.create("Octopuses", "{}", None)
+    store.update_node(job_id, "script", status="done", seconds=10.0, peak_memory_mb=6000)
+    store.update_node(job_id, "keyframes", status="done", seconds=200.5, peak_memory_mb=9100)
+    store.finish(job_id, "done")
     video = tmp_path / job_id / "assemble/final.mp4"
     video.parent.mkdir(parents=True)
     video.write_bytes(b"mp4")
 
-    event = job_event(db, job_id, tmp_path / job_id)
+    event = job_event(store, job_id, tmp_path / job_id)
 
     assert json.loads(event.body()) == {
         "event": "job.done",
@@ -73,13 +73,13 @@ def test_a_done_job_reports_its_video_total_time_and_peak_memory(
 
 
 def test_a_failed_job_reports_the_failed_step_and_its_error(
-    db: sqlite3.Connection, tmp_path: Path
+    store: SqliteJobStore, tmp_path: Path
 ) -> None:
-    job_id = store.create_job(db, "Octopuses")
-    store.update_node(db, job_id, "script", status="failed", error="Ollama is not running.")
-    store.finish_job(db, job_id, "failed")
+    job_id = store.create("Octopuses", "{}", None)
+    store.update_node(job_id, "script", status="failed", error="Ollama is not running.")
+    store.finish(job_id, "failed")
 
-    event = job_event(db, job_id, tmp_path / job_id)
+    event = job_event(store, job_id, tmp_path / job_id)
 
     assert (event.event, event.status, event.failed_step, event.error) == (
         "job.failed",
@@ -95,9 +95,9 @@ def test_a_failed_job_reports_the_failed_step_and_its_error(
     )
 
 
-def test_an_unfinished_job_has_no_event(db: sqlite3.Connection, tmp_path: Path) -> None:
+def test_an_unfinished_job_has_no_event(store: SqliteJobStore, tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="has not finished"):
-        job_event(db, store.create_job(db, "Octopuses"), tmp_path)
+        job_event(store, store.create("Octopuses", "{}", None), tmp_path)
 
 
 def test_the_signature_is_the_hex_hmac_sha256_of_the_body() -> None:

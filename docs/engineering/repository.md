@@ -10,9 +10,9 @@ reelforge/
 │       ├── scripts/          # standalone uv scripts, e.g. the model benchmark
 │       ├── reelforge/
 │       │   ├── app.py        # FastAPI app: the composition root
-│       │   ├── core/         # ApiError and other app-wide infrastructure
-│       │   ├── modules/      # layered modules, e.g. saved_workflows (BACKEND.md)
-│       │   ├── queue/        # SQLite job queue and worker loop        (stage 4)
+│       │   ├── worker.py     # the worker process: runs queued jobs through the jobs module
+│       │   ├── core/         # ApiError, the SQLite schema and connect, the health route
+│       │   ├── modules/      # layered modules: jobs, saved_workflows (BACKEND.md)
 │       │   ├── pipeline/     # steps: script … assemble; model manager and metrics
 │       │   ├── workflow/     # workflow.json model, node registry, scheduler, cache (stage 10)
 │       │   └── providers/
@@ -47,7 +47,7 @@ Every workspace exposes the same task names, so `turbo run` covers both language
 | `check-types` | `tsc` | `mypy` (strict) |
 | `test` | `vitest run` | `pytest` |
 | `build` | `vite build` | — |
-| `worker` | — | `python -m reelforge.queue.worker`: runs queued jobs from `jobs/reelforge.db`, one at a time |
+| `worker` | — | `python -m reelforge.worker`: runs queued jobs from `jobs/reelforge.db`, one at a time |
 
 The Python workspace's `package.json` scripts call `uv run --frozen` against the root uv workspace.
 

@@ -6,10 +6,11 @@ from typing import Any
 
 import pytest
 
+from reelforge.core import connect
+from reelforge.modules.jobs import SqliteJobStore, steps_of
 from reelforge.pipeline.job import regenerate_scene
 from reelforge.pipeline.script import read_script
-from reelforge.queue import store
-from reelforge.queue.worker import run_next
+from reelforge.worker import run_next
 from reelforge.workflow.check import check_workflow
 from reelforge.workflow.engine import plan, run_workflow
 from reelforge.workflow.loop import read_state
@@ -191,18 +192,20 @@ def test_a_changed_param_runs_the_loop_again(tmp_path: Path) -> None:
 
 
 def test_the_worker_stores_the_rounds_of_the_loop(tmp_path: Path) -> None:
-    db = store.connect(tmp_path / "reelforge.db")
-    job_id = store.create_job(db, TOPIC, workflow=Workflow.model_validate(looped()))
+    store = SqliteJobStore(lambda: connect(tmp_path / "reelforge.db"))
+    job_id = store.create(TOPIC, "{}", Workflow.model_validate(looped()))
     fake = Writer([6, 9])
 
-    assert run_next(db, tmp_path, {"ollama": fake.make})
+    assert run_next(store, tmp_path, {"ollama": fake.make})
 
-    steps = {row["name"]: dict(row) for row in store.get_steps(db, job_id)}
-    assert [(steps[name]["status"], steps[name]["round"]) for name in ("script", "critic")] == [
+    steps = {step.id: step for step in steps_of(store.node_runs(job_id))}
+    assert [(steps[name].status, steps[name].round) for name in ("script", "critic")] == [
         ("done", 2),
         ("done", 2),
     ]
-    assert db.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()[0] == "done"
+    stored = store.find(job_id)
+    assert stored is not None
+    assert stored.record.status == "done"
 
 
 def test_a_regenerated_scene_keeps_the_loop_and_the_edited_script(tmp_path: Path) -> None:

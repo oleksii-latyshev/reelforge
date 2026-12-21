@@ -1,7 +1,6 @@
 """Notes, and the check of an imported file, over the HTTP API."""
 
 import json
-import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -10,7 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reelforge.app import create_app
-from reelforge.queue import store
+from reelforge.core import connect
+from reelforge.modules.jobs import ClaimedJob, SqliteJobStore
 from reelforge.workflow.model import template
 
 NOTE = {"id": "note-1", "text": "Slow step", "position": {"x": 0, "y": 320}}
@@ -113,8 +113,9 @@ def test_numbers_that_are_not_json_and_broken_text_are_refused(client: TestClien
 
 def test_a_database_from_before_saved_workflows_opens(tmp_path: Path) -> None:
     path = tmp_path / "jobs" / "reelforge.db"
-    with store.connect(path) as db:
-        job = store.create_job(db, "Tides")
+    store = SqliteJobStore(lambda: connect(path))
+    job = store.create("Tides", "{}", None)
+    with connect(path) as db:
         db.execute("DROP TABLE saved_workflows")
         row = db.execute("SELECT id, definition FROM workflows").fetchone()
         definition = json.loads(row["definition"])
@@ -125,4 +126,4 @@ def test_a_database_from_before_saved_workflows_opens(tmp_path: Path) -> None:
         assert client.get("/api/workflows").json() == []
         assert client.get(f"/api/jobs/{job}/workflow").json()["notes"] == []
         assert save(client, named("Reel"))["name"] == "Reel"
-    assert isinstance(store.claim(store.connect(path)), sqlite3.Row)
+    assert isinstance(store.claim(), ClaimedJob)

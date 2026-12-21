@@ -90,6 +90,25 @@ source_modules = ["reelforge.modules.saved_workflows.domain", "reelforge.modules
 forbidden_modules = ["fastapi", "httpx", "sqlite3"]
 allow_indirect_imports = true
 
+[[tool.importlinter.contracts]]
+name = "jobs is layered"
+type = "layers"
+containers = ["reelforge.modules.jobs"]
+layers = ["routes", "contracts", "service", "infra", "ports", "errors", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "jobs service depends on ports, not adapters"
+type = "forbidden"
+source_modules = ["reelforge.modules.jobs.service"]
+forbidden_modules = ["reelforge.modules.jobs.infra"]
+
+[[tool.importlinter.contracts]]
+name = "jobs domain is pure"
+type = "forbidden"
+source_modules = ["reelforge.modules.jobs.domain", "reelforge.modules.jobs.ports"]
+forbidden_modules = ["fastapi", "httpx", "sqlite3"]
+allow_indirect_imports = true
+
 [tool.pytest.ini_options]
 addopts = "-ra"
 
@@ -116,23 +135,19 @@ addopts = "-ra"
     "TRY003",
 ]
 "apps/api/scripts/**" = ["PLC0415", "PLW1510", "RUF003", "S310", "S603", "S607", "T201", "TRY003"]
-"apps/api/reelforge/app.py" = ["ARG001", "C901", "N806", "PLR0915", "RUF002", "S101", "TRY003", "TRY301"]
 "apps/api/reelforge/cli.py" = ["T201"]
 "apps/api/reelforge/mcp/**" = ["ANN401", "C901", "PLR0915", "RUF002", "TRY003"]
 "apps/api/reelforge/notify.py" = ["RUF002", "S105", "TRY003"]
 "apps/api/reelforge/pipeline/**" = ["PLC0415", "PLR0913", "PLR0917", "PLR1704", "PLW1510", "PTH105", "RUF001", "RUF002", "RUF003", "S603", "S607", "TRY003", "TRY301"]
 "apps/api/reelforge/providers/**" = ["ANN401", "ARG002", "PLC0415", "PLR0913", "PLR0917", "PLR2004", "RUF002", "RUF003", "S603", "TRY003", "TRY300"]
-"apps/api/reelforge/queue/**" = ["C901", "PLR0913", "PLR0917", "RUF002", "S608", "TRY003"]
 "apps/api/reelforge/workflow/**" = ["ANN401", "ARG001", "ARG005", "FBT001", "FBT002", "FBT003", "N818", "PLC0207", "PLC0415", "PLR0913", "PLR0917", "RUF001", "RUF002", "RUF003", "TRY003"]
 "apps/api/tests/conftest.py" = []
 "apps/api/tests/test_agent.py" = []
-"apps/api/tests/test_api.py" = []
 "apps/api/tests/test_assemble.py" = []
 "apps/api/tests/test_cloud.py" = []
 "apps/api/tests/test_comfyui.py" = []
 "apps/api/tests/test_elevenlabs.py" = []
 "apps/api/tests/test_files.py" = []
-"apps/api/tests/test_health.py" = []
 "apps/api/tests/test_keyframes.py" = []
 "apps/api/tests/test_loop.py" = []
 "apps/api/tests/test_ltx_video.py" = ["RUF003"]
@@ -143,7 +158,7 @@ addopts = "-ra"
 "apps/api/tests/test_ollama.py" = []
 "apps/api/tests/test_parallax.py" = ["RUF003"]
 "apps/api/tests/test_pipeline.py" = []
-"apps/api/tests/test_queue.py" = []
+"apps/api/tests/test_worker.py" = []
 "apps/api/tests/test_review.py" = []
 "apps/api/tests/test_script.py" = []
 "apps/api/tests/test_share.py" = []

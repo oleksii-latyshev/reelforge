@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import { isFinal, type Job, type JobStatus, type Step, type Workflow } from '../src/api.js';
 import { critiqueFile, firstRound, nextRound, RESUMES, startStatus } from './mock-critic.js';
-import { readBody, send, write } from './mock-http.js';
+import { readBody, send, sendError, sendNoJob, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
 import { refusal } from './mock-regenerate.js';
 import { savedWorkflows } from './mock-saved.js';
@@ -31,6 +31,8 @@ type MockJob = {
   ticks: number;
   versions: number;
 };
+
+const EMPTY_TOPIC = 'The topic is empty. Enter a topic and try again.';
 
 export function mockApi(): Plugin {
   const jobs = new Map<string, MockJob>();
@@ -61,9 +63,7 @@ export function mockApi(): Plugin {
       return send(res, 200, workflow);
     }
     if (mock) return jobRoute(mock, req, res, rest);
-    send(res, 404, {
-      detail: 'This job does not exist. It may be from before the mock restarted.',
-    });
+    sendNoJob(res);
   }
 
   async function jobRoute(
@@ -79,7 +79,7 @@ export function mockApi(): Plugin {
     } else if (action === 'scenes' && file[1] === 'regenerate' && req.method === 'POST') {
       await regenerate(mock, Number(file[0]), req, res);
     } else if (action === 'files') await sendFile(mock, file.join('/'), res);
-    else send(res, 404, { detail: 'Not found.' });
+    else sendError(res, 404, 'job_file_not_found', 'This file does not exist.');
   }
 
   async function sendFile(mock: MockJob, file: string, res: ServerResponse): Promise<void> {
@@ -87,14 +87,14 @@ export function mockApi(): Plugin {
     if (file === mock.job.video) await sendVideo(res);
     else if (KEYFRAME_FILE.test(file)) sendKeyframe(mock, file, res);
     else if (answer) send(res, 200, answer);
-    else send(res, 404, { detail: 'Not found.' });
+    else sendError(res, 404, 'job_file_not_found', 'This file does not exist.');
   }
 
   async function create(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const body = JSON.parse(await readBody(req)) as { topic?: unknown; workflow?: Workflow };
     const topic = typeof body.topic === 'string' ? body.topic.trim() : '';
     if (!topic) {
-      return send(res, 422, { detail: 'The topic is empty. Enter a topic and try again.' });
+      return sendError(res, 422, 'request_not_valid', EMPTY_TOPIC);
     }
     const mock = newJob(topic, body.workflow);
     jobs.set(mock.job.id, mock);
@@ -106,7 +106,8 @@ export function mockApi(): Plugin {
   function resume(mock: MockJob, res: ServerResponse, from: 'failed' | 'waiting'): void {
     if (mock.job.status !== from) {
       const detail = from === 'failed' ? 'a failed job can be retried' : 'a waiting job approved';
-      send(res, 409, { detail: `Only ${detail}.` });
+      const code = from === 'failed' ? 'job_not_retryable' : 'job_not_awaiting_review';
+      sendError(res, 409, code, `Only ${detail}.`);
       return;
     }
     mock.job.status = 'queued';
@@ -128,7 +129,7 @@ export function mockApi(): Plugin {
     const body = JSON.parse(await readBody(req)) as { image_prompt?: unknown };
     const prompt = typeof body.image_prompt === 'string' ? body.image_prompt.trim() : null;
     const refused = refusal(job, number, body.image_prompt, prompt);
-    if (refused) return send(res, refused.status, { detail: refused.detail });
+    if (refused) return sendError(res, refused.status, refused.code, refused.message);
     const scene = job.scenes[number - 1];
     if (!scene) return;
     if (prompt) scene.image_prompt = prompt;
@@ -233,7 +234,7 @@ export function mockApi(): Plugin {
     const number = Number(KEYFRAME_FILE.exec(file)?.[1]);
     const scene = mock.job.scenes[number - 1];
     if (!scene || scene.keyframe === null) {
-      send(res, 404, { detail: 'Not found.' });
+      sendError(res, 404, 'job_file_not_found', 'This file does not exist.');
       return;
     }
     res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=3600' });
