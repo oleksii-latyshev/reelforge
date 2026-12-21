@@ -6,6 +6,7 @@ import {
   getBezierPath,
 } from '@xyflow/react';
 import './workflow-arrow.css';
+import { STEP_WIDTH } from './workflow-graph.js';
 
 export type ArrowEdge = Edge<
   {
@@ -15,18 +16,21 @@ export type ArrowEdge = Edge<
     pointed: boolean;
     /** The round limit of an arrow back that closes a loop; null for any other. */
     rounds: number | null;
+    /** The height of a step, so an arrow back can leave and enter at the bottom. */
+    height: number;
     /** Null while the graph cannot be changed. */
     edit: { onAdd: () => void; onDelete: () => void } | null;
   },
   'arrow'
 >;
 
-/** How far below the steps an arrow back runs, so it passes under both. */
-const LOOP_DROP = 90;
+/** How far below the steps an arrow back dips: into the gap above the row under them. */
+const LOOP_DROP = 32;
 
 export function WorkflowArrow({ data, markerEnd, style, ...ends }: EdgeProps<ArrowEdge>) {
   const rounds = data?.rounds ?? null;
-  const [path, x, y] = rounds === null ? getBezierPath(ends) : loopPath(ends);
+  const [path, x, y] =
+    rounds === null ? getBezierPath(ends) : loopPath(ends, (data?.height ?? 0) / 2);
   return (
     <>
       <BaseEdge path={path} {...(markerEnd ? { markerEnd } : {})} {...(style ? { style } : {})} />
@@ -73,20 +77,17 @@ export function WorkflowArrow({ data, markerEnd, style, ...ends }: EdgeProps<Arr
 }
 
 /**
- * From the right of the step that sends back, under both steps, into the left of the step it goes
- * back to; and the point at its bottom for the label.
+ * From the bottom of the step that sends back to the bottom of the step it goes back to, dipping
+ * below both; and the point at its lowest for the label. The ends are the side handles, so the
+ * bottom middle is half a step's width in and half its height down.
  */
-function loopPath(ends: {
-  sourceX: number;
-  sourceY: number;
-  targetX: number;
-  targetY: number;
-}): [string, number, number] {
-  const { sourceX, sourceY, targetX, targetY } = ends;
-  const bottom = Math.max(sourceY, targetY) + LOOP_DROP;
-  const path =
-    `M ${sourceX} ${sourceY} C ${sourceX + 60} ${sourceY}, ${sourceX + 60} ${bottom}, ` +
-    `${sourceX} ${bottom} L ${targetX} ${bottom} ` +
-    `C ${targetX - 60} ${bottom}, ${targetX - 60} ${targetY}, ${targetX} ${targetY}`;
-  return [path, (sourceX + targetX) / 2, bottom];
+function loopPath(
+  ends: { sourceX: number; sourceY: number; targetX: number; targetY: number },
+  half: number,
+): [string, number, number] {
+  const from = { x: ends.sourceX - STEP_WIDTH / 2, y: ends.sourceY + half };
+  const to = { x: ends.targetX + STEP_WIDTH / 2, y: ends.targetY + half };
+  const low = Math.max(from.y, to.y) + LOOP_DROP;
+  const path = `M ${from.x} ${from.y} C ${from.x} ${low}, ${to.x} ${low}, ${to.x} ${to.y}`;
+  return [path, (from.x + to.x) / 2, (from.y + to.y) / 2 + (LOOP_DROP * 3) / 4];
 }

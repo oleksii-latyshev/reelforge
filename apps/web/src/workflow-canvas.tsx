@@ -134,6 +134,7 @@ function Canvas(props: Props) {
           between: `${names.get(source)} and ${names.get(target)}`,
           pointed: id === pointed,
           rounds,
+          height,
           // The critic's panel sends the notes back or stops it; a step has no place in a loop.
           edit:
             byHand && edits && rounds === null
@@ -142,7 +143,7 @@ function Canvas(props: Props) {
         },
       };
     });
-  }, [workflow, types, selected, pointed, byHand, edits]);
+  }, [workflow, types, selected, pointed, byHand, edits, height]);
 
   function onNodesChange(changes: NodeChangeset<CanvasNode>): void {
     const made = all.flatMap((node) => changes.getForNode(node.id));

@@ -32,9 +32,15 @@ export function jobWorkflow(topic: string, workflow: Workflow = defaultWorkflow(
 
 /** The steps a job reports: every node but the topic, columns from the left as a stand-in for the scheduler. */
 export function stepsOf(workflow: Workflow = defaultWorkflow()): WorkflowNode[] {
-  return tidyUp(workflow)
-    .nodes.filter((node) => node.type !== 'topic')
-    .sort((a, b) => a.position.x - b.position.x);
+  return (
+    tidyUp(workflow)
+      .nodes.filter((node) => node.type !== 'topic')
+      // A critic runs right after its script, as the engine's loop does.
+      .sort(
+        (a, b) =>
+          a.position.x - b.position.x || Number(b.type === 'agent') - Number(a.type === 'agent'),
+      )
+  );
 }
 
 /** The measured peaks of reelforge/workflow/check.py, by model or step type. */
