@@ -91,9 +91,7 @@ export function StepPanel(props: Props) {
 }
 
 function CritiqueAnswer({ critique }: { critique: Critique }) {
-  const verdict = critique.passed
-    ? `Passes: ${critique.pass_score} or more was needed.`
-    : `Below the pass score of ${critique.pass_score}.`;
+  const verdict = `${critique.passed ? 'Passes' : 'Below'} the pass score of ${critique.pass_score}.`;
   return (
     <div className="step-panel-field critique">
       <h4 className="subhead">Answer</h4>
