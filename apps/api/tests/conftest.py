@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 
-from reelforge.pipeline.script import Scene, Script
+from reelforge.modules.steps import Script
+from reelforge.modules.steps.domain.script import Scene
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

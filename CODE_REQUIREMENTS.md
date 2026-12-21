@@ -207,7 +207,7 @@ Patterns and examples: [`TESTING.md`](docs/engineering/TESTING.md).
 | Pure TS helpers (+ properties) | `helpers/<name>/<name>.test.ts` | `bun test` |
 | Web feature behaviour | `features/<x>/tests/*.test.ts`: atoms + test layers, no DOM | `bun test` |
 | Python domain and services | `apps/api/tests/modules/<module>/`, fakes for ports | `pytest` |
-| Pipeline | `apps/api/tests/pipeline/`, fake providers | `pytest` |
+| Steps and whole jobs | `apps/api/tests/modules/steps/`, `apps/api/tests/modules/workflows/`, fake providers | `pytest` |
 | Web user flows | `apps/web/e2e/specs/*.e2e.ts` | `bun run test:e2e` |
 | Landing | Lighthouse budget in CI | `bun run --cwd landing lighthouse` |
 

@@ -18,10 +18,12 @@ from typing import Any
 
 import httpx
 
+from reelforge.modules.steps.infra.memory import COMFYUI_PORT, server_stopped
 from reelforge.providers.motion import MotionError
 
 HOST = "127.0.0.1"
-PORT = 8189  # Not ComfyUI's default 8188, so a ComfyUI the owner runs by hand is never reused.
+# Not ComfyUI's default 8188, so a ComfyUI the owner runs by hand is never reused.
+PORT = COMFYUI_PORT
 START_TIMEOUT = 300.0
 RUN_TIMEOUT = 3600.0
 POLL_SECONDS = 2.0
@@ -157,8 +159,6 @@ class ComfyUI:
         process, self.process = self.process, None
         if process is None:
             return
-        from reelforge.pipeline.manager import server_stopped
-
         server_stopped(process.pid)
         process.terminate()
         try:

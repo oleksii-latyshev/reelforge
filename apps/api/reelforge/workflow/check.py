@@ -5,7 +5,7 @@ One model is loaded at a time, so a workflow's peak memory is its heaviest step,
 
 from dataclasses import dataclass
 
-from reelforge.pipeline.manager import GB, PEAK_LIMIT
+from reelforge.modules.steps import GB, PEAK_LIMIT
 from reelforge.workflow.model import (
     Draft,
     Node,

@@ -22,8 +22,23 @@ from pydantic import (
     field_validator,
 )
 
-from reelforge.pipeline import agent, assemble, depth, keyframes, motion, script, subtitles, voice
-from reelforge.pipeline.files import OnScene, write_atomic
+from reelforge.modules.steps import (
+    ANSWER_FILE,
+    PROMPT,
+    Critique,
+    Feedback,
+    OnScene,
+    Role,
+    run_agent,
+    run_assemble,
+    run_depth,
+    run_keyframes,
+    run_motion,
+    run_script,
+    run_subtitles,
+    run_voice,
+    write_atomic,
+)
 from reelforge.workflow import review
 
 PortType = Literal[
@@ -198,7 +213,7 @@ class ScriptParams(ProviderParams):
 
 
 class AgentParams(ProviderParams):
-    role: agent.Role = Field("critic", description="What the agent does with the script.")
+    role: Role = Field("critic", description="What the agent does with the script.")
     provider: Literal["ollama"] = "ollama"
     instructions: Text = Field(
         "",
@@ -216,7 +231,7 @@ class KeyframesParams(ProviderParams):
         "",
         max_length=MAX_STYLE,
         description="The style of every keyframe; empty uses the one the script chose.",
-        json_schema_extra={"prompt": keyframes.PROMPT},
+        json_schema_extra={"prompt": PROMPT},
     )
 
 
@@ -256,7 +271,7 @@ class NodeContext:
     # A per-scene node calls it after each scene it writes.
     on_scene: OnScene
     # In a loop, from the second round: the critic's verdict on the script of the round before.
-    feedback: script.Feedback | None = None
+    feedback: Feedback | None = None
 
 
 @dataclass(frozen=True)
@@ -289,12 +304,12 @@ def _write_topic(context: NodeContext, model: object) -> object:
 
 def _script(context: NodeContext, llm: Any) -> object:
     topic = (context.inputs["topic"] / "topic.txt").read_text(encoding="utf-8")
-    return script.run(topic, context.folder, llm, context.params.instructions, context.feedback)
+    return run_script(topic, context.folder, llm, context.params.instructions, context.feedback)
 
 
 def _agent(context: NodeContext, llm: Any) -> object:
     params: AgentParams = context.params
-    return agent.run(
+    return run_agent(
         context.inputs["script"],
         context.folder,
         llm,
@@ -310,7 +325,7 @@ def _review(context: NodeContext, model: object) -> object:
 
 def _motion(context: NodeContext, video: Any) -> object:
     params: MotionParams = context.params
-    return motion.run(
+    return run_motion(
         script=context.inputs["script"],
         keyframes=context.inputs["images"],
         depth=context.inputs["depth"],
@@ -356,8 +371,8 @@ NODE_TYPES: dict[str, NodeType] = {
         AgentParams,
         _provider,
         _agent,
-        files=(agent.ANSWER_FILE,),
-        answer=agent.Critique,
+        files=(ANSWER_FILE,),
+        answer=Critique,
     ),
     "review": NodeType(
         "Review",
@@ -376,7 +391,7 @@ NODE_TYPES: dict[str, NodeType] = {
         {"images": "Images"},
         KeyframesParams,
         _provider,
-        lambda c, images: keyframes.run(
+        lambda c, images: run_keyframes(
             c.inputs["script"], c.folder, images, c.on_scene, c.params.style
         ),
         suffix=".png",
@@ -388,7 +403,7 @@ NODE_TYPES: dict[str, NodeType] = {
         {"depth": "Depth"},
         DepthParams,
         _provider,
-        lambda c, model: depth.run(
+        lambda c, model: run_depth(
             c.inputs["script"], c.inputs["images"], c.folder, model, c.on_scene
         ),
         suffix=".png",
@@ -400,7 +415,7 @@ NODE_TYPES: dict[str, NodeType] = {
         {"audio": "Audio"},
         VoiceParams,
         _provider,
-        lambda c, model: voice.run(c.inputs["script"], c.folder, model, c.on_scene),
+        lambda c, model: run_voice(c.inputs["script"], c.folder, model, c.on_scene),
         suffix=".wav",
     ),
     "subtitles": NodeType(
@@ -410,7 +425,7 @@ NODE_TYPES: dict[str, NodeType] = {
         {"words": "Words"},
         SubtitlesParams,
         _provider,
-        lambda c, model: subtitles.run(
+        lambda c, model: run_subtitles(
             c.inputs["script"], c.inputs["audio"], c.folder, model, c.on_scene
         ),
         suffix=".json",
@@ -432,7 +447,7 @@ NODE_TYPES: dict[str, NodeType] = {
         {"video": "Video"},
         AssembleParams,
         lambda params: None,
-        lambda c, model: assemble.run(
+        lambda c, model: run_assemble(
             c.inputs["script"], c.inputs["clips"], c.inputs["audio"], c.inputs["words"], c.folder
         ),
         files=("final.mp4",),

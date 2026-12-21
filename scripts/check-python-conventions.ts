@@ -50,5 +50,30 @@ export function collectPythonViolations(root: string): Violation[] {
       location: relative(root, file),
       message: `module has more than ${MAX_MODULE_LINES} lines; split it by responsibility`,
     }));
-  return [...textViolations, ...sizeViolations];
+  return [...textViolations, ...sizeViolations, ...ignoredSourceViolations(root)];
+}
+
+function ignoredSourceViolations(root: string): Violation[] {
+  const result = Bun.spawnSync(
+    [
+      'git',
+      'ls-files',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      API_SOURCE_DIR,
+      API_TESTS_DIR,
+    ],
+    { cwd: root },
+  );
+  if (!result.success) return [];
+  return result.stdout
+    .toString()
+    .split('\n')
+    .filter((path) => path.endsWith('.py'))
+    .map((path) => ({
+      location: path,
+      message:
+        'ignored by .gitignore, so Ruff skips it and git never commits it; re-include its folder',
+    }));
 }

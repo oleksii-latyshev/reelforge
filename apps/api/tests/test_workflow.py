@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from reelforge.pipeline.script import read_script, write_script
+from reelforge.modules.steps import read_script, write_script
 from reelforge.workflow.engine import Providers, digest, job_workflow, plan, run_workflow
 from reelforge.workflow.model import Workflow, WorkflowError, order, template, with_params
 from reelforge.workflow.nodes import NODE_TYPES

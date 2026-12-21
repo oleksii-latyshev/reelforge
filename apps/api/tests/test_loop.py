@@ -8,13 +8,13 @@ import pytest
 
 from reelforge.core import connect
 from reelforge.modules.jobs import SqliteJobStore, steps_of
-from reelforge.pipeline.job import regenerate_scene
-from reelforge.pipeline.script import read_script
+from reelforge.modules.steps import read_script
 from reelforge.worker import run_next
 from reelforge.workflow.check import check_workflow
 from reelforge.workflow.engine import plan, run_workflow
 from reelforge.workflow.loop import read_state
 from reelforge.workflow.model import Draft, Workflow, WorkflowError, loops, parse
+from reelforge.workflow.run import regenerate_scene
 from tests.test_pipeline import NARRATION, SCENES, TOPIC
 
 

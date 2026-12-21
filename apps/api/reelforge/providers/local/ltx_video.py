@@ -28,8 +28,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from reelforge.pipeline.motion import camera_move
-from reelforge.pipeline.script import Script
+from reelforge.modules.steps import Script, camera_move
 from reelforge.providers.cloud.jobs import motion_prompt
 from reelforge.providers.local.comfyui import ComfyUI
 from reelforge.providers.local.parallax import FPS, HEIGHT, WIDTH, frame_count

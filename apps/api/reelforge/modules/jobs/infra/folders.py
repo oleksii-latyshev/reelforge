@@ -4,11 +4,10 @@ from pydantic import ValidationError
 
 from reelforge.modules.jobs.domain import Scene
 from reelforge.modules.jobs.errors import JobScriptUnavailableError
-from reelforge.pipeline.job import JobError, approve, regenerate_scene
-from reelforge.pipeline.keyframes import keyframe_path
-from reelforge.pipeline.script import Script, read_script, script_path
+from reelforge.modules.steps import Script, keyframe_path, read_script, script_path
 from reelforge.workflow.engine import first_folder, video_file
 from reelforge.workflow.model import Workflow
+from reelforge.workflow.run import JobError, approve, regenerate_scene
 
 MILLISECOND_NS = 1_000_000
 

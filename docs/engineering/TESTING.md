@@ -12,7 +12,7 @@ in [`CODE_REQUIREMENTS.md`](../../CODE_REQUIREMENTS.md) §6.
 | Behaviour (web) | a feature works through its atoms and services | `bun test` + test layers | `features/<x>/tests/` |
 | Domain and service (Python) | rules and use cases with fake ports | `pytest` | `apps/api/tests/modules/<module>/` |
 | Route (Python) | request → service → response or `ApiError` | `pytest` + `TestClient` | `apps/api/tests/modules/<module>/` |
-| Pipeline | a whole job with fake providers | `pytest` | `apps/api/tests/pipeline/` |
+| Steps and whole jobs | one step, or a whole job, with fake providers | `pytest` | `apps/api/tests/modules/steps/`, `apps/api/tests/modules/workflows/` |
 | Cloud adapter | a provider against recorded responses | `pytest` | `apps/api/tests/fixtures/<provider>/` |
 | E2E (web) | a user flow in the real UI against a fake API | Playwright | `apps/web/e2e/` |
 | Landing | performance, accessibility, best practices, SEO | Lighthouse | CI |

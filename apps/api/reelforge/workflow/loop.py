@@ -13,9 +13,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from reelforge.pipeline.agent import Critique
-from reelforge.pipeline.files import write_atomic
-from reelforge.pipeline.script import Script
+from reelforge.modules.steps import Critique, Script, write_atomic
 
 LOOP_FILE = "loop.json"
 ROUNDS = "rounds"

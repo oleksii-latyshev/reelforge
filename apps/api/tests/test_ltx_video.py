@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from reelforge.pipeline.script import Script
+from reelforge.modules.steps import Script
 from reelforge.providers.local.comfyui import ComfyUI
 from reelforge.providers.local.ltx_video import (
     LtxVideoProvider,

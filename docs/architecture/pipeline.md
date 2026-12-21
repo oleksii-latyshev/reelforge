@@ -37,7 +37,7 @@ per step are in [providers](providers.md).
 
 `motion` is `parallax` (default) or `video` (stage 8). `seed` is the keyframe's seed
 ([Keyframes](#keyframes)); it is optional and defaults to 42, so a script without it still loads.
-The exact schema is the `Script` model in `apps/api/reelforge/pipeline/script.py`.
+The exact schema is the `Script` model in `apps/api/reelforge/modules/steps/domain/script.py`.
 
 The step asks the LLM for `character`, `style` and 6–8 scenes of `narration` and `image_prompt`,
 using Ollama structured output with the model's JSON schema; `topic`, `motion: parallax` and `seed:
@@ -69,7 +69,7 @@ and makes the same script draw the same pictures. A keyframe that already exists
 after a crash draws only the missing ones, and when none is missing the model is not loaded. The
 mflux provider loads FLUX.1 schnell once, encodes every prompt first, then lets mflux's low-RAM
 settings drop the text encoders before drawing; the model is unloaded when the step ends, also on
-failure. The code is `apps/api/reelforge/pipeline/keyframes.py`.
+failure. The code is `apps/api/reelforge/modules/steps/service/keyframes.py`.
 
 ### Depth and motion
 
@@ -110,7 +110,7 @@ scene (Kokoro's memory grows with the length of one call). Kokoro runs through m
 benchmarked model `mlx-community/Kokoro-82M-bf16`, voice `af_heart`, American English, speed 1.0.
 Each file is a standard mono 16-bit PCM WAV at Kokoro's 24 kHz, readable with Python's `wave`
 module. The model loads on the first scene and is unloaded when the step ends, also on failure.
-The code is `apps/api/reelforge/pipeline/voice.py`.
+The code is `apps/api/reelforge/modules/steps/service/voice.py`.
 
 ### Subtitles format
 
@@ -131,7 +131,7 @@ and writes `subtitles/scene-NN.json`, which `assemble` reads:
 Whisper's spelling, with punctuation attached to the word and no surrounding spaces. The step
 checks that every scene's WAV exists before loading the model, and unloads it when the step ends,
 also on failure. The exact schema is the `Subtitles` model in
-`apps/api/reelforge/pipeline/subtitles.py`.
+`apps/api/reelforge/modules/steps/service/subtitles.py`.
 
 ### Assemble
 
@@ -146,7 +146,7 @@ starts, and a scene's last caption stays 0.4 s after its last word, within the s
 white bold text with a black outline, centred at 70 % of the height, wrapped to 88 % of the
 width. Pillow draws each caption into a transparent PNG and ffmpeg's `overlay` shows it at its
 time: Homebrew's ffmpeg has neither the `subtitles` filter (libass) nor `drawtext` (freetype).
-The code is `apps/api/reelforge/pipeline/assemble.py`.
+The code is `apps/api/reelforge/modules/steps/service/assemble.py`.
 
 ### Running every step
 
@@ -234,7 +234,7 @@ the job's steps list every node but this one.
 
 An `agent` node is a language model with a role that reads the script and answers in a fixed shape;
 the shape is served as `answer` (JSON Schema) by `GET /api/nodes` and passed to Ollama as `format`.
-Code: `pipeline/agent.py`. The one role, `critic`, scores the script against Reelforge's rules and
+Code: `modules/steps/service/agent.py`. The one role, `critic`, scores the script against Reelforge's rules and
 the user's instructions and writes `answer.json`:
 
 | Field | Meaning |
@@ -329,7 +329,7 @@ measure it, then update the table there and in the benchmarks.
 
 ## Model manager
 
-`apps/api/reelforge/pipeline/manager.py`:
+`apps/api/reelforge/modules/steps/service/manager.py`:
 
 - A step declares the model it needs; the manager loads it before the step and unloads it after,
   even when the step fails. Steps themselves never unload.
@@ -370,12 +370,12 @@ jobs/<job-id>/
 for per-scene nodes, `scene_keys`. A node that is running is recorded `running` without a key.
 `jobs/` is git-ignored. A step is `done` only when all its outputs are written. Every output is
 written to a temporary name next to it (`scene-01.tmp.png`) and renamed when complete
-(`pipeline/files.py`), so a crash never leaves a half-written file that looks finished; a kill
+(`modules/steps/infra/files.py`), so a crash never leaves a half-written file that looks finished; a kill
 leaves at most a stale `.tmp` file, which the next run overwrites.
 
 ## Resume
 
-`apps/api/reelforge/workflow/engine.py` ([cache](#cache)) and `pipeline/job.py`; the CLI and
+`apps/api/reelforge/workflow/engine.py` ([cache](#cache)) and `workflow/run.py`; the CLI and
 the worker call the same functions.
 
 - A node is finished when it is a cache hit. The runner skips a finished node without loading its
