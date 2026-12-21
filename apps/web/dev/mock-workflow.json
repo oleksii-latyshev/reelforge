@@ -669,7 +669,7 @@
               "role": "critic",
               "provider": "ollama",
               "instructions": "",
-              "pass_score": 8
+              "pass_score": 9
             },
             "position": {
               "x": 480.0,

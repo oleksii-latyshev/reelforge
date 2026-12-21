@@ -122,7 +122,7 @@ limit and kept round 3. The script took 24.6, 22.3 and 21.6 s a round and the cr
 5.9 s, 89 s in all, on one load of the model. A run with a review step (2026-12-21) paused after the
 script (29.5 s, 5792 MB) with no model loaded, waited through a restart of the API and the worker,
 and after the approval the review took 0.0 s at 29 MB and the critic 12.4 s at 6303 MB. The
-"Explainer with critic" template then ran through the API and the worker (2026-12-21): script 27.0 s
+"Explainer with critic" template then ran through the API and the worker (2026-12-21), while its critic still had the default pass score of 8: script 27.0 s
 at 4466 MB, critic 6.8 s at 4505 MB (score 8, passed in round 1), a pause at the review, then after
 the approval review 0.0 s at 36 MB, keyframes 691.9 s at 10716 MB, depth 21.9 s at 1660 MB, voice
 13.4 s at 3998 MB, subtitles 20.0 s at 3210 MB, motion 43.7 s at 1399 MB and assemble 14.0 s at
@@ -167,6 +167,13 @@ the notes, two for a wrong fact or a broken sentence. Same topics and settings:
 Still mostly 8, and one score rose with no change to the narration, so the change does not clearly
 help and the prompt stays as it was. The loop is worth its time for the notes, not the score: every
 round 1 above scored 8, so with the default pass score of 8 the loop would have ended there.
+
+The template "Explainer with critic" therefore sets the critic's pass score to 9, so that its notes
+go back to the writer. Its loop alone (topic, script, critic) ran through the engine on "Why
+octopuses have three hearts" (2026-12-21): scores 8, 8, 8, ended at the limit and kept round 3, in
+93.6 s (script 72.9 s over three rounds at 6173 MB, critic 20.2 s at 6258 MB, one load of the
+model). The notes were about the pictures; the writer changed the image prompts (14% and 48% from
+the round before) and left the narration as it was.
 
 ## LTX-Video
 

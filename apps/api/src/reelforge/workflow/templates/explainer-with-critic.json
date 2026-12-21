@@ -4,7 +4,12 @@
   "nodes": [
     { "id": "topic", "type": "topic", "params": {}, "position": { "x": 0, "y": 200 } },
     { "id": "script", "type": "script", "params": {}, "position": { "x": 240, "y": 200 } },
-    { "id": "critic", "type": "agent", "params": {}, "position": { "x": 480, "y": 200 } },
+    {
+      "id": "critic",
+      "type": "agent",
+      "params": { "pass_score": 9 },
+      "position": { "x": 480, "y": 200 }
+    },
     { "id": "review", "type": "review", "params": {}, "position": { "x": 720, "y": 200 } },
     { "id": "keyframes", "type": "keyframes", "params": {}, "position": { "x": 960, "y": 80 } },
     { "id": "depth", "type": "depth", "params": {}, "position": { "x": 1200, "y": 80 } },

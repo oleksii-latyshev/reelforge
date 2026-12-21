@@ -135,14 +135,18 @@ comes in four pull requests:
    a restart ([pipeline](../architecture/pipeline.md#review)); the editor, the webhook, macOS and
    the MCP server say it waits, and the user approves from the job screen or over MCP.
 4. **Template:** "Explainer with critic" (topic → script ⇄ critic, up to 3 rounds → review → the
-   usual steps), opened from the Workflows dialog beside the built-in Explainer reel.
+   usual steps), opened from the Workflows dialog beside the built-in Explainer reel. Its critic
+   has a pass score of 9, so the script goes back with the critic's notes until it scores 9 or
+   the rounds run out; the notes drive the rewrite, and the score is not yet a reliable signal
+   ([critic scores](../engineering/benchmarks.md#critic-scores)).
 
 - **Done when:** the "Explainer with critic" template runs end to end, the loop stops at its
   limit, and a paused run resumes after approval.
-  - The template ran end to end through the API and the worker: its loop passed in round 1 (8 of
-    10 at the default pass score of 8), the job waited at the review, was approved and made a 41 s
-    video
-    ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)).
+  - The template ran end to end through the API and the worker, then with a pass score of 8: its
+    loop passed in round 1, the job waited at the review, was approved and made a 41 s video
+    ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)). With the pass score of 9 its
+    loop ran all 3 rounds through the engine
+    ([critic scores](../engineering/benchmarks.md#critic-scores)).
   - The loop stopped at its limit in the run of pull request 2 (three rounds of 8 against a pass
     score of 9; the best round kept).
   - A paused run resumed after approval in the run of pull request 3, across a restart of the API

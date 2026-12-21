@@ -678,6 +678,8 @@ def test_the_critic_template_loops_reviews_and_checks_clean(client: TestClient) 
     critic = client.get("/api/workflows/templates").json()[1]["workflow"]
 
     assert {"from": "critic.notes", "to": "script.notes", "max_rounds": 3} in critic["edges"]
+    agent = next(node for node in critic["nodes"] if node["id"] == "critic")
+    assert agent["params"]["pass_score"] == 9  # above the 8 it usually gives, so the notes go back
     takers = {edge["to"] for edge in critic["edges"] if edge["from"] == "review.script"}
     assert {f"{step}.script" for step in ("keyframes", "voice", "assemble")} <= takers
     answer = client.post("/api/workflows/check", json=critic).json()
