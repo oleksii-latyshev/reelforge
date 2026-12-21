@@ -1,8 +1,3 @@
-"""The MCP server, through the SDK's in-process client, against recorded HTTP API responses.
-
-The responses in fixtures/api/ were recorded from the real API during an end-to-end run.
-"""
-
 import asyncio
 import json
 from collections.abc import Callable
@@ -14,8 +9,7 @@ import pytest
 from mcp import Client
 from mcp.types import TextContent
 
-from reelforge.mcp import server as server_module
-from reelforge.mcp.server import build_server
+from reelforge.modules.mcp import HttpReelforgeApi, JobWatcher, build_server
 
 DONE = "49621d6cf48b"
 FAILED = "fc37505e181b"
@@ -23,8 +17,6 @@ Routes = dict[tuple[str, str], httpx.Response]
 
 
 class Api:
-    """Answers each recorded (method, path) and keeps every request it got."""
-
     def __init__(self, routes: Routes) -> None:
         self.routes = routes
         self.requests: list[httpx.Request] = []
@@ -32,19 +24,29 @@ class Api:
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         target = request.url.raw_path.decode()
-        return self.routes.get((request.method, target), httpx.Response(404, json={"detail": "?"}))
+        return self.routes.get(
+            (request.method, target),
+            httpx.Response(404, json={"code": "job_not_found", "message": "?"}),
+        )
+
+
+def server(http: httpx.AsyncClient, jobs: Path, poll_seconds: float = 5.0) -> Any:
+    api = HttpReelforgeApi(http)
+    return build_server(api, JobWatcher(api, jobs, poll_seconds))
 
 
 def call(
-    api: Callable[[httpx.Request], httpx.Response], tool: str, arguments: dict[str, Any], jobs: Path
+    api: Callable[[httpx.Request], httpx.Response],
+    tool: str,
+    arguments: dict[str, Any],
+    jobs: Path,
+    poll_seconds: float = 5.0,
 ) -> tuple[bool, Any]:
-    """Call one tool; return whether it failed and its structured result or error text."""
-
     async def run() -> tuple[bool, Any]:
         transport = httpx.MockTransport(api)
         async with (
             httpx.AsyncClient(transport=transport, base_url="http://api.test") as http,
-            Client(build_server(http, jobs)) as client,
+            Client(server(http, jobs, poll_seconds)) as client,
         ):
             result = await client.call_tool(tool, arguments)
         if result.is_error:
@@ -70,7 +72,7 @@ def failed(recorded: Callable[[str, str], Any]) -> dict[str, Any]:
 
 def test_every_tool_is_listed_with_a_description(tmp_path: Path) -> None:
     async def names() -> dict[str, str]:
-        async with httpx.AsyncClient() as http, Client(build_server(http, tmp_path)) as client:
+        async with httpx.AsyncClient() as http, Client(server(http, tmp_path)) as client:
             tools = (await client.list_tools()).tools
         return {tool.name: tool.description or "" for tool in tools}
 
@@ -119,12 +121,12 @@ def test_get_and_list_return_what_the_api_answers(
     assert call(api, "list_jobs", {"limit": 5}, tmp_path) == (False, {"jobs": jobs})
 
 
-def test_an_api_error_reaches_the_agent_as_its_detail(tmp_path: Path) -> None:
-    detail = "This job has no script yet, so there is no scene to regenerate. Press Retry."
+def test_an_api_error_reaches_the_agent_as_its_message(tmp_path: Path) -> None:
+    message = "This job has no script yet, so there is no scene to regenerate. Press Retry."
     api = Api(
         {
             ("POST", f"/api/jobs/{FAILED}/scenes/1/regenerate"): httpx.Response(
-                409, json={"detail": detail}
+                409, json={"code": "job_has_no_script", "message": message}
             ),
         }
     )
@@ -132,7 +134,7 @@ def test_an_api_error_reaches_the_agent_as_its_detail(tmp_path: Path) -> None:
     error, text = call(api, "regenerate_scene", {"job_id": FAILED, "scene": 1}, tmp_path)
 
     assert error
-    assert f"Reelforge answered 409: {detail}" in text
+    assert f"Reelforge answered 409: {message}" in text
 
 
 def test_regenerate_and_retry_post_to_the_job(tmp_path: Path, done: dict[str, Any]) -> None:
@@ -173,16 +175,13 @@ def test_a_scene_number_below_1_is_refused_before_the_api(tmp_path: Path) -> Non
     assert api.requests == []
 
 
-def test_wait_for_job_polls_until_the_job_finishes(
-    tmp_path: Path, failed: dict[str, Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(server_module, "POLL_SECONDS", 0.01)
+def test_wait_for_job_polls_until_the_job_finishes(tmp_path: Path, failed: dict[str, Any]) -> None:
     answers = [{**failed, "status": "queued"}, {**failed, "status": "running"}, failed]
 
     def api(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json=answers.pop(0))
 
-    error, job = call(api, "wait_for_job", {"job_id": FAILED}, tmp_path)
+    error, job = call(api, "wait_for_job", {"job_id": FAILED}, tmp_path, poll_seconds=0.01)
 
     assert not error
     assert job == {**failed, "timed_out": False}
@@ -190,13 +189,14 @@ def test_wait_for_job_polls_until_the_job_finishes(
 
 
 def test_wait_for_job_returns_the_job_when_time_runs_out(
-    tmp_path: Path, done: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, done: dict[str, Any]
 ) -> None:
-    monkeypatch.setattr(server_module, "POLL_SECONDS", 0.01)
     running = {**done, "status": "running", "video": None}
     api = Api({("GET", f"/api/jobs/{DONE}"): httpx.Response(200, json=running)})
 
-    error, job = call(api, "wait_for_job", {"job_id": DONE, "timeout_seconds": 0.05}, tmp_path)
+    error, job = call(
+        api, "wait_for_job", {"job_id": DONE, "timeout_seconds": 0.05}, tmp_path, poll_seconds=0.01
+    )
 
     assert not error
     assert job == {**running, "timed_out": True}

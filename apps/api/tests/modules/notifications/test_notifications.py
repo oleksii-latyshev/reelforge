@@ -1,27 +1,23 @@
-"""Job notifications: payload, signature, webhook, channel selection and contained failures."""
-
 import hashlib
 import hmac
 import json
 import logging
+import threading
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
-from reelforge.core import connect
+from reelforge.core import Settings, connect
 from reelforge.modules.jobs import SqliteJobStore
-from reelforge.notify import (
-    SIGNATURE_HEADER,
-    JobEvent,
-    channels,
-    job_event,
-    macos,
-    notify,
-    sign,
-    webhook,
-)
+from reelforge.modules.notifications import JobEvent, JobNotifier, channels_of, job_event
+from reelforge.modules.notifications.domain import sign
+from reelforge.modules.notifications.errors import JobNotFinishedError
+from reelforge.modules.notifications.infra.macos import macos
+from reelforge.modules.notifications.infra.webhook import BACKOFF, SIGNATURE_HEADER, webhook
+from reelforge.modules.notifications.service import notify
+from reelforge.modules.providers import Retries
 
 URL = "http://127.0.0.1:9999/hook"
 SECRET = "test-secret"
@@ -96,7 +92,7 @@ def test_a_failed_job_reports_the_failed_step_and_its_error(
 
 
 def test_an_unfinished_job_has_no_event(store: SqliteJobStore, tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="has not finished"):
+    with pytest.raises(JobNotFinishedError, match="has not finished"):
         job_event(store, store.create("Octopuses", "{}", None), tmp_path)
 
 
@@ -140,7 +136,7 @@ def test_the_webhook_retries_a_transient_failure() -> None:
     waits: list[float] = []
     client = httpx.Client(transport=httpx.MockTransport(lambda _: next(answers)))
 
-    webhook(URL, client=client, sleep=waits.append)(DONE)
+    webhook(URL, client=client, retries=Retries(waits.append, BACKOFF))(DONE)
 
     assert waits == [1.0]
 
@@ -170,7 +166,7 @@ def test_the_macos_channel_passes_the_text_as_arguments() -> None:
     ],
 )
 def test_the_environment_turns_channels_on(env: dict[str, str], platform: str, count: int) -> None:
-    assert len(channels(env, platform)) == count
+    assert len(channels_of(Settings.from_environment(env), platform)) == count
 
 
 def test_a_failing_channel_is_logged_and_the_next_still_runs(
@@ -193,6 +189,32 @@ def test_an_unreachable_webhook_does_not_raise(caplog: pytest.LogCaptureFixture)
         raise httpx.ConnectError("refused", request=request)
 
     client = httpx.Client(transport=httpx.MockTransport(refuse))
-    notify(DONE, [webhook(URL, client=client, sleep=lambda _: None)])
+    notify(DONE, [webhook(URL, client=client, retries=Retries(lambda _: None, BACKOFF))])
 
     assert "Could not send job.done" in caplog.text
+
+
+def test_a_finished_job_is_sent_in_the_background(store: SqliteJobStore, tmp_path: Path) -> None:
+    sent: list[JobEvent] = []
+    job_id = store.create("Octopuses", "{}", None)
+    store.finish(job_id, "failed")
+
+    JobNotifier(store, [sent.append]).job_finished(job_id, tmp_path / job_id)
+    for thread in threading.enumerate():
+        if thread.name == f"notify-{job_id}":
+            thread.join()
+
+    assert [event.event for event in sent] == ["job.failed"]
+
+
+def test_a_job_that_is_not_finished_is_logged_and_sends_nothing(
+    store: SqliteJobStore, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    sent: list[JobEvent] = []
+    job_id = store.create("Octopuses", "{}", None)
+
+    with caplog.at_level(logging.ERROR):
+        JobNotifier(store, [sent.append]).job_finished(job_id, tmp_path / job_id)
+
+    assert sent == []
+    assert f"Could not build the notification for job {job_id}" in caplog.text

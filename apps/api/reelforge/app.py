@@ -1,19 +1,20 @@
 import sqlite3
-from pathlib import Path
 
 from fastapi import FastAPI
 
-from reelforge.core import connect, health_routes, register_api_errors
+from reelforge.core import Settings, connect, health_routes, register_api_errors
 from reelforge.modules.jobs import JobFolders, JobService, SqliteJobStore, job_routes
 from reelforge.modules.saved_workflows import (
     SavedWorkflowService,
     SqliteSavedWorkflowStore,
     saved_workflow_routes,
 )
-from reelforge.modules.workflows import template, workflow_routes
+from reelforge.modules.workflows import template, use_keys, workflow_routes
 
 
-def create_app(jobs: Path) -> FastAPI:
+def create_app(settings: Settings) -> FastAPI:
+    jobs = settings.jobs
+    use_keys(settings.keys)
     app = FastAPI(title="Reelforge")
     register_api_errors(app)
 
@@ -31,4 +32,4 @@ def create_app(jobs: Path) -> FastAPI:
     return app
 
 
-app = create_app(Path("jobs"))
+app = create_app(Settings.from_environment())

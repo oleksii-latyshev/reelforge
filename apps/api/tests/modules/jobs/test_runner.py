@@ -1,5 +1,3 @@
-"""The worker, with the fake models of `test_pipeline`."""
-
 import json
 import shutil
 from collections import Counter
@@ -11,16 +9,13 @@ from typing import Any
 
 import pytest
 
-from reelforge.cli import JobProviders
 from reelforge.core import connect
-from reelforge.modules.jobs import SqliteJobStore, steps_of
+from reelforge.modules.jobs import UNEXPECTED, JobProviders, SqliteJobStore, run_next, steps_of
 from reelforge.modules.providers import ImageRequest, LLMError
 from reelforge.modules.workflows import Providers, parse
-from reelforge.worker import UNEXPECTED, run_next
-from tests.modules.workflows.fakes import SCENES, Models, fakes
+from tests.modules.workflows.fakes import SCENES, Models, fakes, ignore_finished
 
 TOPIC = "Why octopuses have three hearts"
-# The steps a job of the `explainer-reel` template shows, and those that count scenes.
 STEPS = ("script", "keyframes", "depth", "voice", "subtitles", "motion", "assemble")
 SCENE_STEPS = ("keyframes", "depth", "voice", "subtitles", "motion")
 
@@ -53,7 +48,7 @@ def test_worker_runs_the_oldest_queued_job_then_the_next(
     first = store.create(TOPIC, "{}", None)
     second = store.create("Why the sky is blue", "{}", None)
 
-    assert run_next(store, tmp_path, fakes(models))
+    assert run_next(store, tmp_path, fakes(models), ignore_finished)
 
     assert (job_status(store, first), job_status(store, second)) == ("done", "queued")
     assert (tmp_path / first / "assemble" / "final.mp4").exists()
@@ -68,9 +63,9 @@ def test_worker_runs_the_oldest_queued_job_then_the_next(
         else:
             assert (row["scenes_done"], row["scenes_total"]) == (0, None)
 
-    assert run_next(store, tmp_path, fakes(models))
+    assert run_next(store, tmp_path, fakes(models), ignore_finished)
     assert job_status(store, second) == "done"
-    assert not run_next(store, tmp_path, fakes(models))
+    assert not run_next(store, tmp_path, fakes(models), ignore_finished)
 
 
 @needs_ffmpeg
@@ -79,22 +74,22 @@ def test_a_restarted_worker_resumes_the_running_job_without_redoing_finished_ste
 ) -> None:
     interrupted = store.create(TOPIC, "{}", None)
     queued = store.create("Why the sky is blue", "{}", None)
-    # The worker is killed while the voice step speaks scene 3.
     with pytest.raises(KeyboardInterrupt):
-        run_next(store, tmp_path, fakes(Models(), kill_voice_at=3))
+        run_next(store, tmp_path, fakes(Models(), kill_voice_at=3), ignore_finished)
     statuses = {row["name"]: row["status"] for row in job_steps(store, interrupted)}
     assert job_status(store, interrupted) == "running"
     assert [statuses[name] for name in ("depth", "voice", "subtitles")] == [
-        "done", "running", "pending",
-    ]  # fmt: skip
+        "done",
+        "running",
+        "pending",
+    ]
     script_seconds = job_steps(store, interrupted)[0]["seconds"]
 
     resumed = Models()
-    assert run_next(store, tmp_path, fakes(resumed))
+    assert run_next(store, tmp_path, fakes(resumed), ignore_finished)
 
     assert (job_status(store, interrupted), job_status(store, queued)) == ("done", "queued")
     assert all(row["status"] == "done" for row in job_steps(store, interrupted))
-    # Finished steps load no model; voice redoes only the scenes it had not spoken.
     assert set(resumed.calls) == {"voice", "transcriber", "motion"}
     assert resumed.calls["voice"] == SCENES - 2
     assert job_steps(store, interrupted)[0]["seconds"] == script_seconds
@@ -116,14 +111,13 @@ def test_scene_progress_is_stored_while_a_step_runs(
 
     monkeypatch.setattr(store, "update_node", follow)
     store.create(TOPIC, "{}", None)
-    with pytest.raises(KeyboardInterrupt):  # killed while the voice step speaks scene 3
-        run_next(store, tmp_path, fakes(Models(), kill_voice_at=3))
+    with pytest.raises(KeyboardInterrupt):
+        run_next(store, tmp_path, fakes(Models(), kill_voice_at=3), ignore_finished)
     assert seen["keyframes"] == list(range(SCENES + 1))
     assert seen["voice"] == [0, 1, 2]
 
-    assert run_next(store, tmp_path, fakes(Models()))
+    assert run_next(store, tmp_path, fakes(Models()), ignore_finished)
 
-    # The resumed step starts from the scenes it already has.
     assert seen["voice"] == [0, 1, 2, *range(2, SCENES + 1)]
     for name in ("depth", "subtitles", "motion"):
         assert seen[name] == list(range(SCENES + 1))
@@ -166,7 +160,7 @@ def test_a_failed_step_keeps_its_error_and_fails_the_job(
     providers = break_step(fakes(Models()))
     job_id = store.create(TOPIC, "{}", None)
 
-    assert run_next(store, tmp_path, providers)
+    assert run_next(store, tmp_path, providers, ignore_finished)
 
     assert job_status(store, job_id) == "failed"
     rows = {row["name"]: row for row in job_steps(store, job_id)}
@@ -177,15 +171,15 @@ def test_a_failed_step_keeps_its_error_and_fails_the_job(
 
 
 def test_the_worker_runs_the_voice_the_job_chose(
-    store: SqliteJobStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    store: SqliteJobStore, tmp_path: Path, provider_keys: Callable[..., None]
 ) -> None:
-    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
-    providers = {**fakes(Models()), "ollama": OllamaDown}  # fails fast; only the choice matters
+    provider_keys("ELEVENLABS_API_KEY")
+    providers = {**fakes(Models()), "ollama": OllamaDown}
     default = store.create(TOPIC, "{}", None)
     eleven = store.create(TOPIC, JobProviders(voice="elevenlabs").model_dump_json(), None)
 
-    assert run_next(store, tmp_path, providers)
-    assert run_next(store, tmp_path, providers)
+    assert run_next(store, tmp_path, providers, ignore_finished)
+    assert run_next(store, tmp_path, providers, ignore_finished)
 
     voices = [
         parse((tmp_path / job_id / "workflow.json").read_text()).node("voice").params["provider"]
@@ -196,13 +190,13 @@ def test_the_worker_runs_the_voice_the_job_chose(
 
 
 def test_a_job_whose_cloud_key_is_gone_fails_with_one_line(
-    store: SqliteJobStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    store: SqliteJobStore, tmp_path: Path, provider_keys: Callable[..., None]
 ) -> None:
-    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
+    provider_keys("ELEVENLABS_API_KEY")
     job_id = store.create(TOPIC, JobProviders(voice="elevenlabs").model_dump_json(), None)
-    monkeypatch.delenv("ELEVENLABS_API_KEY")
+    provider_keys()
 
-    assert run_next(store, tmp_path, fakes(Models()))
+    assert run_next(store, tmp_path, fakes(Models()), ignore_finished)
 
     assert job_status(store, job_id) == "failed"
     script = job_steps(store, job_id)[0]
@@ -215,8 +209,7 @@ def test_a_job_folder_from_before_workflows_ends_with_every_step_done(
     store: SqliteJobStore, tmp_path: Path
 ) -> None:
     job_id = store.create(TOPIC, "{}", None)
-    assert run_next(store, tmp_path, fakes(Models()))
-    # What the folder looked like before Stage 10: no topic node, no workflow.json, no cache keys.
+    assert run_next(store, tmp_path, fakes(Models()), ignore_finished)
     job_dir = tmp_path / job_id
     metrics = json.loads((job_dir / "metrics.json").read_text())
     metrics["steps"] = {
@@ -231,7 +224,7 @@ def test_a_job_folder_from_before_workflows_ends_with_every_step_done(
         db.execute("UPDATE jobs SET status = 'queued' WHERE id = ?", (job_id,))
     models = Models()
 
-    assert run_next(store, tmp_path, fakes(models))
+    assert run_next(store, tmp_path, fakes(models), ignore_finished)
 
     assert models.calls == Counter()
     assert [(row["name"], row["status"]) for row in job_steps(store, job_id)] == [

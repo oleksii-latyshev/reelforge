@@ -88,18 +88,17 @@ name = "saved_workflows domain is pure"
 type = "forbidden"
 source_modules = ["reelforge.modules.saved_workflows.domain", "reelforge.modules.saved_workflows.ports"]
 forbidden_modules = ["fastapi", "httpx", "sqlite3"]
-allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "jobs is layered"
 type = "layers"
 containers = ["reelforge.modules.jobs"]
-layers = ["routes", "contracts", "service", "infra", "ports", "errors", "domain"]
+layers = ["routes", "contracts", "service | runner", "infra", "ports", "errors", "domain"]
 
 [[tool.importlinter.contracts]]
-name = "jobs service depends on ports, not adapters"
+name = "jobs service and runner depend on ports, not adapters"
 type = "forbidden"
-source_modules = ["reelforge.modules.jobs.service"]
+source_modules = ["reelforge.modules.jobs.service", "reelforge.modules.jobs.runner"]
 forbidden_modules = ["reelforge.modules.jobs.infra"]
 
 [[tool.importlinter.contracts]]
@@ -131,6 +130,7 @@ forbidden_modules = [
     "reelforge.modules.jobs",
     "reelforge.cli",
     "reelforge.worker",
+    "reelforge.mcp_server",
 ]
 
 [[tool.importlinter.contracts]]
@@ -194,10 +194,8 @@ forbidden_modules = [
     "reelforge.modules.steps",
     "reelforge.modules.workflows",
     "reelforge.modules.jobs",
-    "reelforge.cli",
-    "reelforge.worker",
-    "reelforge.notify",
-    "reelforge.mcp",
+    "reelforge.modules.notifications",
+    "reelforge.modules.mcp",
 ]
 
 [[tool.importlinter.contracts]]
@@ -207,14 +205,85 @@ source_modules = [
     "reelforge.modules.steps",
     "reelforge.modules.jobs",
     "reelforge.modules.saved_workflows",
+    "reelforge.modules.notifications",
+    "reelforge.modules.mcp",
     "reelforge.cli",
     "reelforge.worker",
-    "reelforge.notify",
-    "reelforge.mcp",
+    "reelforge.mcp_server",
     "reelforge.app",
 ]
 forbidden_modules = ["reelforge.modules.providers.infra"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "notifications is layered"
+type = "layers"
+containers = ["reelforge.modules.notifications"]
+layers = ["service", "infra", "ports", "errors", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "notifications service depends on ports, not adapters"
+type = "forbidden"
+source_modules = ["reelforge.modules.notifications.service"]
+forbidden_modules = ["reelforge.modules.notifications.infra"]
+
+[[tool.importlinter.contracts]]
+name = "notifications domain and ports are pure"
+type = "forbidden"
+source_modules = [
+    "reelforge.modules.notifications.domain",
+    "reelforge.modules.notifications.ports",
+    "reelforge.modules.notifications.errors",
+]
+forbidden_modules = ["fastapi", "httpx", "sqlite3", "subprocess"]
+
+[[tool.importlinter.contracts]]
+name = "mcp is layered"
+type = "layers"
+containers = ["reelforge.modules.mcp"]
+layers = ["tools", "service", "infra", "ports", "errors", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "mcp service depends on ports, not adapters"
+type = "forbidden"
+source_modules = ["reelforge.modules.mcp.service"]
+forbidden_modules = ["reelforge.modules.mcp.infra"]
+
+[[tool.importlinter.contracts]]
+name = "mcp domain, ports and service are pure"
+type = "forbidden"
+source_modules = [
+    "reelforge.modules.mcp.domain",
+    "reelforge.modules.mcp.ports",
+    "reelforge.modules.mcp.service",
+    "reelforge.modules.mcp.errors",
+]
+forbidden_modules = ["fastapi", "httpx", "sqlite3", "mcp"]
+
+[[tool.importlinter.contracts]]
+name = "mcp is an HTTP client and imports no other module"
+type = "forbidden"
+source_modules = ["reelforge.modules.mcp"]
+forbidden_modules = [
+    "reelforge.core",
+    "reelforge.modules.jobs",
+    "reelforge.modules.workflows",
+    "reelforge.modules.saved_workflows",
+    "reelforge.modules.steps",
+    "reelforge.modules.providers",
+    "reelforge.modules.notifications",
+]
+
+[[tool.importlinter.contracts]]
+name = "no module imports an entry point"
+type = "forbidden"
+source_modules = ["reelforge.modules", "reelforge.core", "reelforge.shared"]
+forbidden_modules = [
+    "reelforge.cli",
+    "reelforge.worker",
+    "reelforge.mcp_server",
+    "reelforge.app",
+]
 
 [tool.pytest.ini_options]
 addopts = "-ra"
@@ -242,10 +311,3 @@ addopts = "-ra"
     "TRY003",
 ]
 "apps/api/scripts/**" = ["PLC0415", "PLW1510", "RUF003", "S310", "S603", "S607", "T201", "TRY003"]
-"apps/api/reelforge/cli.py" = ["T201"]
-"apps/api/reelforge/mcp/**" = ["ANN401", "C901", "PLR0915", "RUF002", "TRY003"]
-"apps/api/reelforge/notify.py" = ["RUF002", "S105", "TRY003"]
-"apps/api/tests/conftest.py" = []
-"apps/api/tests/test_mcp.py" = []
-"apps/api/tests/test_notify.py" = []
-"apps/api/tests/test_worker.py" = []

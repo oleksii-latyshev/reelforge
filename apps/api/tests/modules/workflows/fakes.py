@@ -185,3 +185,7 @@ class Writer:
 
     def unload(self) -> None:
         pass
+
+
+def ignore_finished(job_id: str, job_dir: Path) -> None:
+    return

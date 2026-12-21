@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from reelforge.modules.providers.errors import MotionError
-from reelforge.modules.providers.infra.local.comfyui import ComfyUI
+from reelforge.modules.providers.infra.local.comfyui import ComfyUI, Runtime
 
 type Handler = Callable[[httpx.Request], httpx.Response]
 
@@ -52,8 +52,7 @@ def server(
     comfy = ComfyUI(
         home,
         client=httpx.Client(transport=httpx.MockTransport(handler), base_url="http://comfy"),
-        start=start,
-        sleep=lambda _: None,
+        runtime=Runtime(start=start, sleep=lambda _: None),
     )
     return comfy, launched
 

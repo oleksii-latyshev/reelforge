@@ -9,7 +9,8 @@ const EXPORT_OPENAPI = [
   'import json, tempfile',
   'from pathlib import Path',
   'from reelforge.app import create_app',
-  "print(json.dumps(create_app(Path(tempfile.mkdtemp()) / 'jobs').openapi()))",
+  'from reelforge.core import Settings',
+  "print(json.dumps(create_app(Settings(jobs=Path(tempfile.mkdtemp()) / 'jobs')).openapi()))",
 ].join('\n');
 
 async function exportOpenApi(): Promise<string> {

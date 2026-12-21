@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from reelforge.cli import job_workflow_for
+from reelforge.modules.jobs import job_workflow_for
 from reelforge.modules.workflows import Progress, Providers, Workflow, run_workflow
 from tests.modules.workflows.fakes import TOPIC, Models, fakes
 

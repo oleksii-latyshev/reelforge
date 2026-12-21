@@ -87,8 +87,9 @@ landing/src/
 - **Python owns jobs, workflows and their rules.** The web app renders results and captures input.
   A rule the UI needs without a round trip lives once in a feature `helpers/` and names its Python
   counterpart.
-- Code outside these layers is legacy that has not moved yet. It only shrinks: a change to a legacy
-  file moves that file to its layer, or leaves the file no worse.
+- The Python API is fully on these layers. Web and landing code outside them is legacy that has not
+  moved yet; it only shrinks: a change to a legacy file moves that file to its layer, or leaves the
+  file no worse.
 
 ## 2. Style
 

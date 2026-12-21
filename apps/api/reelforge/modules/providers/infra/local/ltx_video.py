@@ -1,5 +1,4 @@
 import math
-import os
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -13,7 +12,12 @@ from reelforge.modules.providers.errors import (
     NoClipSavedError,
     SceneNotVideoError,
 )
-from reelforge.modules.providers.infra.local.comfyui import ComfyUI, Stopped, ignore_stopped
+from reelforge.modules.providers.infra.local.comfyui import (
+    ComfyUI,
+    Runtime,
+    Stopped,
+    ignore_stopped,
+)
 from reelforge.modules.providers.infra.local.parallax import FPS, HEIGHT, WIDTH, frame_count
 
 DIFFUSION_MODEL = "ltxv-2b-0.9.8-distilled-model.safetensors"
@@ -200,16 +204,12 @@ def fit_command(
     ]
 
 
-def comfyui_home() -> Path:
-    return Path(os.environ.get("REELFORGE_COMFYUI", Path.home() / "ComfyUI")).expanduser()
-
-
 class LtxVideoProvider:
     def __init__(
         self,
         prompts: ScenePrompts,
+        home: Path,
         server: ComfyUI | None = None,
-        ffmpeg: str = "ffmpeg",
         stopped: Stopped = ignore_stopped,
     ) -> None:
         self.folder = tempfile.TemporaryDirectory(prefix="reelforge-comfyui-")
@@ -222,7 +222,7 @@ class LtxVideoProvider:
         self.scene_prompts = prompts
         self.prompts: dict[str, str] = {}
         self.server = server or ComfyUI(
-            comfyui_home(),
+            home,
             arguments=(
                 "--input-directory",
                 self.folder.name,
@@ -233,9 +233,8 @@ class LtxVideoProvider:
                 "--cache-none",
                 "--fast-disk",
             ),
-            stopped=stopped,
+            runtime=Runtime(stopped=stopped),
         )
-        self.ffmpeg = ffmpeg
 
     def render(self, clip: ClipRequest) -> None:
         scene = clip.keyframe.stem
@@ -257,7 +256,7 @@ class LtxVideoProvider:
         with tempfile.TemporaryDirectory() as folder:
             generated = Path(folder) / "clip.mp4"
             generated.write_bytes(self.server.download(files[0]))
-            command = fit_command(generated, frames, clip, self.ffmpeg)
+            command = fit_command(generated, frames, clip)
             try:
                 result = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
             except FileNotFoundError as error:

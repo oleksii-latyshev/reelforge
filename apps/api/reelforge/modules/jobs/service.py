@@ -1,12 +1,12 @@
 import asyncio
-import os
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from reelforge.cli import JobProviders, job_workflow_for
+from reelforge.core import ELEVENLABS_KEY
 from reelforge.modules.jobs.domain import (
     Job,
     JobListing,
+    JobProviders,
     JobState,
     NodeRun,
     Scene,
@@ -16,6 +16,7 @@ from reelforge.modules.jobs.domain import (
     can_approve,
     can_regenerate,
     is_settled,
+    job_workflow_for,
     nodes_after_script,
     state_of,
     steps_of,
@@ -33,8 +34,7 @@ from reelforge.modules.jobs.errors import (
     SceneNotFoundError,
 )
 from reelforge.modules.jobs.ports import JobFolders, JobStore, SceneReader
-from reelforge.modules.providers import KEY_VARIABLE
-from reelforge.modules.workflows import Workflow, WorkflowError, parse, template
+from reelforge.modules.workflows import Workflow, WorkflowError, has_key, parse, template
 
 POLL_SECONDS = 0.5
 STILL_RUNNING_AFTER_RACE = "The video is still being made. Wait until it finishes."
@@ -53,8 +53,8 @@ class JobService:
         self._poll_seconds = poll_seconds
 
     def create(self, topic: str, providers: JobProviders, workflow: Workflow | None) -> Job:
-        if providers.voice == "elevenlabs" and not os.environ.get(KEY_VARIABLE):
-            raise ElevenLabsKeyMissingError(KEY_VARIABLE)
+        if providers.voice == "elevenlabs" and not has_key(ELEVENLABS_KEY):
+            raise ElevenLabsKeyMissingError(ELEVENLABS_KEY)
         try:
             job_workflow_for(topic, workflow, providers)
         except WorkflowError as error:

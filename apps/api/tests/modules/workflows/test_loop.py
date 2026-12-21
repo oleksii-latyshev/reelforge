@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from reelforge.core import connect
-from reelforge.modules.jobs import SqliteJobStore, steps_of
+from reelforge.modules.jobs import SqliteJobStore, run_next, steps_of
 from reelforge.modules.steps import read_script
 from reelforge.modules.workflows import (
     Draft,
@@ -19,9 +19,8 @@ from reelforge.modules.workflows import (
     run_workflow,
 )
 from reelforge.modules.workflows.infra.rounds import read_state
-from reelforge.worker import run_next
 from tests.modules.workflows.builders import QUIET, looped
-from tests.modules.workflows.fakes import TOPIC, Writer
+from tests.modules.workflows.fakes import TOPIC, Writer, ignore_finished
 
 
 def run(fake: Writer, job: Path, max_rounds: int = 3, **critic: Any) -> None:
@@ -151,7 +150,7 @@ def test_the_worker_stores_the_rounds_of_the_loop(tmp_path: Path) -> None:
     job_id = store.create(TOPIC, "{}", Workflow.model_validate(looped()))
     fake = Writer([6, 9])
 
-    assert run_next(store, tmp_path, {"ollama": fake.make})
+    assert run_next(store, tmp_path, {"ollama": fake.make}, ignore_finished)
 
     steps = {step.id: step for step in steps_of(store.node_runs(job_id))}
     assert [(steps[name].status, steps[name].round) for name in ("script", "critic")] == [

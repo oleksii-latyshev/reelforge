@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from dataclasses import asdict
 from itertools import product
 from pathlib import Path
@@ -8,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reelforge.app import create_app
+from reelforge.core import Settings
 from reelforge.modules.workflows import NODE_TYPES, Draft, check_workflow, template
 from reelforge.modules.workflows.domain import check as checks
 from reelforge.modules.workflows.domain.check import MEASURED_GB
@@ -88,7 +90,7 @@ def test_the_shared_file_holds_the_answers_of_the_api() -> None:
 
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
-    return TestClient(create_app(tmp_path))
+    return TestClient(create_app(Settings(jobs=tmp_path)))
 
 
 def ask(client: TestClient, graph: Graph) -> dict[str, Any]:
@@ -123,9 +125,9 @@ def test_every_problem_is_returned_with_its_step(client: TestClient) -> None:
 
 
 def test_a_missing_key_a_loop_and_a_wrong_edge_are_problems(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, provider_keys: Callable[..., None]
 ) -> None:
-    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
+    provider_keys()
     cloud = default()
     next(n for n in cloud["nodes"] if n["id"] == "voice")["params"]["provider"] = "elevenlabs"
     [key] = ask(client, cloud)["problems"]
@@ -142,9 +144,9 @@ def test_a_missing_key_a_loop_and_a_wrong_edge_are_problems(
 
 
 def test_a_step_without_a_measurement_is_named_not_guessed(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, provider_keys: Callable[..., None]
 ) -> None:
-    monkeypatch.setenv("FAL_KEY", "test")
+    provider_keys("FAL_KEY")
     graph = default()
     for node in graph["nodes"]:
         if node["id"] in ("keyframes", "motion"):

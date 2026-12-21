@@ -10,9 +10,12 @@ reelforge/
 │       ├── scripts/          # standalone uv scripts, e.g. the model benchmark
 │       ├── reelforge/
 │       │   ├── app.py        # FastAPI app: the composition root
+│       │   ├── cli.py        # `reelforge run` and `reelforge regenerate`
 │       │   ├── worker.py     # the worker process: runs queued jobs through the jobs module
-│       │   ├── core/         # ApiError, the SQLite schema and connect, the health route
-│       │   └── modules/      # layered modules: jobs, saved_workflows, steps, workflows, providers (BACKEND.md)
+│       │   ├── mcp_server.py # `reelforge-mcp`: starts the MCP server on stdio
+│       │   ├── core/         # ApiError, Settings, the SQLite schema and connect, the health route
+│       │   ├── shared/       # product-agnostic types (JsonValue)
+│       │   └── modules/      # layered modules: jobs, workflows, saved_workflows, steps, providers, notifications, mcp (BACKEND.md)
 │       │       └── providers/infra/
 │       │           ├── local/  # ollama, mflux, depth, kokoro, whisper, parallax, comfyui, ltx
 │       │           └── cloud/  # elevenlabs, fal, replicate
@@ -31,7 +34,7 @@ reelforge/
 
 Folders marked with a stage are created by that stage ([roadmap](../product/roadmap.md)).
 The layout above is the code as it is today; [`CODE_REQUIREMENTS.md`](../../CODE_REQUIREMENTS.md#1-where-code-lives)
-§1 is the layout it is moving to, one slice at a time.
+§1 is the layout the web app and the landing page are still moving to, one slice at a time.
 
 ### Workspace tasks
 

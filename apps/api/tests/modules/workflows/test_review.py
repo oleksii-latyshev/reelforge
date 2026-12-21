@@ -5,8 +5,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reelforge.app import create_app
-from reelforge.core import connect
-from reelforge.modules.jobs import SqliteJobStore, steps_of
+from reelforge.core import Settings, connect
+from reelforge.modules.jobs import SqliteJobStore, run_next, steps_of
+from reelforge.modules.notifications import job_event
 from reelforge.modules.steps import read_script, script_path
 from reelforge.modules.workflows import (
     AwaitingReviewError,
@@ -15,10 +16,8 @@ from reelforge.modules.workflows import (
     run_workflow,
 )
 from reelforge.modules.workflows.infra.approvals import APPROVAL_FILE
-from reelforge.notify import job_event
-from reelforge.worker import run_next
 from tests.modules.workflows.builders import QUIET, reviewed
-from tests.modules.workflows.fakes import TOPIC, Writer
+from tests.modules.workflows.fakes import TOPIC, Writer, ignore_finished
 
 
 class Counted(Writer):
@@ -92,15 +91,15 @@ def test_the_worker_waits_and_the_api_approval_lets_it_finish(tmp_path: Path) ->
     store = SqliteJobStore(lambda: connect(tmp_path / "reelforge.db"))
     job_id = store.create(TOPIC, "{}", reviewed())
 
-    assert run_next(store, tmp_path, {"ollama": Writer([9]).make})
+    assert run_next(store, tmp_path, {"ollama": Writer([9]).make}, ignore_finished)
 
     steps = {step.id: step.status for step in steps_of(store.node_runs(job_id))}
     assert job_status(store, job_id) == "waiting"
     assert steps == {"script": "done", "review": "waiting", "critic": "pending"}
     assert job_event(store, job_id, tmp_path / job_id).event == "job.waiting"
-    assert not run_next(store, tmp_path)
+    assert not run_next(store, tmp_path, {}, ignore_finished)
 
-    with TestClient(create_app(tmp_path)) as client:
+    with TestClient(create_app(Settings(jobs=tmp_path))) as client:
         approved = client.post(f"/api/jobs/{job_id}/review")
         again = client.post(f"/api/jobs/{job_id}/review")
 
@@ -109,6 +108,6 @@ def test_the_worker_waits_and_the_api_approval_lets_it_finish(tmp_path: Path) ->
     assert (again.status_code, again.json()["code"]) == (409, "job_not_awaiting_review")
     assert json.loads((tmp_path / job_id / "review" / APPROVAL_FILE).read_text())["script"]
     fake = Writer([9])
-    assert run_next(store, tmp_path, {"ollama": fake.make})
+    assert run_next(store, tmp_path, {"ollama": fake.make}, ignore_finished)
     assert job_status(store, job_id) == "done"
     assert (fake.drafts, fake.critiques) == (0, 1)

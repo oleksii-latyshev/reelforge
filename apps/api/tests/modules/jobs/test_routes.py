@@ -1,11 +1,12 @@
 import json
 import sqlite3
+from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
 
+from reelforge.core import ELEVENLABS_KEY
 from reelforge.modules.jobs import SqliteJobStore
-from reelforge.modules.providers import KEY_VARIABLE
 from reelforge.modules.workflows import template
 from tests.modules.jobs.builders import (
     STEPS,
@@ -90,14 +91,14 @@ def test_elevenlabs_without_its_key_is_rejected_at_creation(
 
     assert response.status_code == 422
     assert response.json()["code"] == "elevenlabs_key_missing"
-    assert KEY_VARIABLE in response.json()["message"]
+    assert ELEVENLABS_KEY in response.json()["message"]
     assert db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 0
 
 
 def test_elevenlabs_with_its_key_is_stored_for_the_worker(
-    client: TestClient, db: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, db: sqlite3.Connection, provider_keys: Callable[..., None]
 ) -> None:
-    monkeypatch.setenv(KEY_VARIABLE, "test-key")
+    provider_keys(ELEVENLABS_KEY)
 
     job_id = create(client, providers={"voice": "elevenlabs"})
 

@@ -2,9 +2,8 @@ from typing import Self
 
 from pydantic import BaseModel, field_validator
 
-from reelforge.cli import JobProviders
 from reelforge.modules.jobs import domain
-from reelforge.modules.jobs.domain import JobStatus, StepStatus
+from reelforge.modules.jobs.domain import JobProviders, JobStatus, StepStatus
 from reelforge.modules.workflows import Workflow
 
 MAX_TOPIC = 200

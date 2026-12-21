@@ -5,9 +5,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from reelforge.cli import JobProviders, job_workflow_for
-from reelforge.modules.jobs import SqliteJobStore
-from reelforge.modules.providers import KEY_VARIABLE
+from reelforge.core import ELEVENLABS_KEY
+from reelforge.modules.jobs import JobProviders, SqliteJobStore, job_workflow_for
 from reelforge.modules.workflows import parse
 from tests.modules.jobs.builders import (
     STEPS,
@@ -66,9 +65,9 @@ def test_an_invalid_workflow_is_422_with_one_line(
 
 
 def test_a_workflow_keeps_its_voice_when_the_request_names_none(
-    client: TestClient, store: SqliteJobStore, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, store: SqliteJobStore, provider_keys: Callable[..., None]
 ) -> None:
-    monkeypatch.setenv(KEY_VARIABLE, "test-key")
+    provider_keys(ELEVENLABS_KEY)
     workflow = explainer()
     workflow["nodes"][4]["params"] = {"provider": "elevenlabs"}
 
@@ -84,9 +83,9 @@ def test_a_workflow_keeps_its_voice_when_the_request_names_none(
 
 
 def test_a_job_shows_the_workflow_it_runs_with_its_topic_and_voice(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, provider_keys: Callable[..., None]
 ) -> None:
-    monkeypatch.setenv(KEY_VARIABLE, "test-key")
+    provider_keys(ELEVENLABS_KEY)
     job_id = create(client, providers={"voice": "elevenlabs"})
 
     workflow = client.get(f"/api/jobs/{job_id}/workflow").json()
@@ -105,17 +104,17 @@ def test_a_job_shows_its_own_workflow(client: TestClient) -> None:
 
 
 def test_the_workflow_of_a_job_whose_key_was_removed_is_409_with_one_line(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, provider_keys: Callable[..., None]
 ) -> None:
-    monkeypatch.setenv(KEY_VARIABLE, "test-key")
+    provider_keys(ELEVENLABS_KEY)
     job_id = create(client, providers={"voice": "elevenlabs"})
-    monkeypatch.delenv(KEY_VARIABLE)
+    provider_keys()
 
     response = client.get(f"/api/jobs/{job_id}/workflow")
 
     assert response.status_code == 409
     assert response.json()["code"] == "job_workflow_unavailable"
-    assert KEY_VARIABLE in response.json()["message"]
+    assert ELEVENLABS_KEY in response.json()["message"]
 
 
 def test_the_workflow_of_an_unknown_job_is_404(client: TestClient) -> None:

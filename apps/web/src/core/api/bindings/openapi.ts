@@ -324,10 +324,7 @@ export interface components {
             /** Scenes */
             scenes: components["schemas"]["SceneModel"][];
         };
-        /**
-         * JobProviders
-         * @description The provider choice `POST /api/jobs` still takes: the voice, set on every voice node.
-         */
+        /** JobProviders */
         JobProviders: {
             /**
              * Voice
