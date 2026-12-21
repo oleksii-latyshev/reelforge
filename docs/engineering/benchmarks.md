@@ -129,6 +129,38 @@ switch, the process held 7700 MB at the reset and 1.0 GB after the unload, befor
 loaded: the two models were never in memory together. The manager now unloads first, and `depth`
 right after Flux peaks at 1665–1687 MB.
 
+## Critic scores
+
+Does the critic's score follow the script? The loop script ⇄ critic ran on four topics with Qwen3 8B
+(Ollama 0.40.8, 2026-12-21), pass score 10 so that all three rounds run. "Changed" is how much of
+the narration differs from the round before (1 − `difflib` ratio, 0 = the same words).
+
+| Topic | Scores by round | Weakest scene | Changed, round 1→2, 2→3 |
+| --- | --- | --- | --- |
+| Why octopuses have three hearts | 8, 8, 8 | 2, 2, 2 | 0.25, 0.00 |
+| How vaccines train the immune system | 8, 8, 8 | 5, 3, 2 | 0.16, 0.09 |
+| Why the sky is blue | 8, 8, 8 | 2, 2, 2 | 0.80, 0.18 |
+| How bees decide where to build a new hive | 8, 8, 8 | 3, 3, 4 | 0.00, 0.02 |
+
+The score was 8 in all twelve rounds, whether the script changed a lot, a little or not at all, so
+it does not tell a better script from a worse one. The notes are specific: they caught a Chinese
+character in the narration, a sentence cut off mid-way and vague wording, and named the scene. The
+writer acted on some of them; twice it returned the same narration.
+
+One small prompt change was tried: start from 10 and take off a point for each problem named in
+the notes, two for a wrong fact or a broken sentence. Same topics and settings:
+
+| Topic | Scores by round | Changed, round 1→2, 2→3 |
+| --- | --- | --- |
+| Why octopuses have three hearts | 8, 8, 9 | 0.00, 0.00 |
+| How vaccines train the immune system | 8, 8, 8 | 0.69, 0.71 |
+| Why the sky is blue | 8, 9, 9 | 0.64, 0.81 |
+| How bees decide where to build a new hive | 8, 8, 8 | 0.06, 0.00 |
+
+Still mostly 8, and one score rose with no change to the narration, so the change does not clearly
+help and the prompt stays as it was. The loop is worth its time for the notes, not the score: every
+round 1 above scored 8, so with the default pass score of 8 the loop would have ended there.
+
 ## LTX-Video
 
 The `motion` step alone with `--video` on the job above, with scenes 2 and 4 set to

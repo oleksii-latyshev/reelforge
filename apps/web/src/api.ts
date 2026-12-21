@@ -150,11 +150,17 @@ export function getJob(id: string): Promise<Job> {
   return request(`/api/jobs/${encodeURIComponent(id)}`);
 }
 
+export type Template = { id: string; workflow: Workflow };
+
+/** The built-in workflows; the first is the default one that a new video runs. */
+export function getTemplates(): Promise<Template[]> {
+  return request('/api/workflows/templates');
+}
+
 /** The workflow a job runs or, without a job, the default one that a new video runs. */
 export async function getWorkflow(jobId: string | null): Promise<Workflow> {
   if (jobId !== null) return request(`/api/jobs/${encodeURIComponent(jobId)}/workflow`);
-  const templates = await request<{ id: string; workflow: Workflow }[]>('/api/workflows/templates');
-  const standard = templates[0];
+  const standard = (await getTemplates())[0];
   if (!standard) throw new ApiError('The API has no workflow template. Update it and try again.');
   return standard.workflow;
 }

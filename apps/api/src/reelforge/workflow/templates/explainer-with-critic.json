@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "name": "Explainer with critic",
+  "nodes": [
+    { "id": "topic", "type": "topic", "params": {}, "position": { "x": 0, "y": 200 } },
+    { "id": "script", "type": "script", "params": {}, "position": { "x": 240, "y": 200 } },
+    { "id": "critic", "type": "agent", "params": {}, "position": { "x": 480, "y": 200 } },
+    { "id": "review", "type": "review", "params": {}, "position": { "x": 720, "y": 200 } },
+    { "id": "keyframes", "type": "keyframes", "params": {}, "position": { "x": 960, "y": 80 } },
+    { "id": "depth", "type": "depth", "params": {}, "position": { "x": 1200, "y": 80 } },
+    { "id": "voice", "type": "voice", "params": {}, "position": { "x": 960, "y": 320 } },
+    { "id": "subtitles", "type": "subtitles", "params": {}, "position": { "x": 1200, "y": 320 } },
+    { "id": "motion", "type": "motion", "params": {}, "position": { "x": 1440, "y": 80 } },
+    { "id": "assemble", "type": "assemble", "params": {}, "position": { "x": 1680, "y": 200 } }
+  ],
+  "edges": [
+    { "from": "topic.topic", "to": "script.topic" },
+    { "from": "script.script", "to": "critic.script" },
+    { "from": "critic.notes", "to": "script.notes", "max_rounds": 3 },
+    { "from": "script.script", "to": "review.script" },
+    { "from": "review.script", "to": "keyframes.script" },
+    { "from": "review.script", "to": "depth.script" },
+    { "from": "keyframes.images", "to": "depth.images" },
+    { "from": "review.script", "to": "voice.script" },
+    { "from": "review.script", "to": "subtitles.script" },
+    { "from": "voice.audio", "to": "subtitles.audio" },
+    { "from": "review.script", "to": "motion.script" },
+    { "from": "keyframes.images", "to": "motion.images" },
+    { "from": "depth.depth", "to": "motion.depth" },
+    { "from": "voice.audio", "to": "motion.audio" },
+    { "from": "review.script", "to": "assemble.script" },
+    { "from": "motion.clips", "to": "assemble.clips" },
+    { "from": "voice.audio", "to": "assemble.audio" },
+    { "from": "subtitles.words", "to": "assemble.words" }
+  ]
+}

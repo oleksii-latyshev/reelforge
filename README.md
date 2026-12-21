@@ -7,8 +7,9 @@ subtitles — generated locally on a 16 GB Apple Silicon Mac, for $0.
 **[Try the demo](https://oleksii-latyshev.github.io/reelforge/demo/)** — it replays recorded runs in the
 browser.
 
-> **Status:** the pipeline, the job queue, the web app and its workflow editor work end to end;
-> portfolio packaging is in progress ([roadmap](docs/product/roadmap.md)).
+> **Status:** the pipeline, the job queue, the web app, its workflow editor and the agents (a critic
+> that sends the script back, and a review that waits for your approval) work end to end; portfolio
+> packaging is in progress ([roadmap](docs/product/roadmap.md)).
 
 ## Gallery
 

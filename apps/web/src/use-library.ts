@@ -3,10 +3,12 @@ import {
   addSaved,
   deleteSaved,
   getSaved,
+  getTemplates,
   listSaved,
   readWorkflowFile,
   replaceSaved,
   type SavedSummary,
+  type Template,
   type Workflow,
 } from './api.js';
 import { messageOf } from './message-of.js';
@@ -17,6 +19,8 @@ import type { Source } from './use-workflow.js';
 export type Library = {
   /** The saved workflows; null until the first list. */
   list: SavedSummary[] | null;
+  /** The built-in workflows after the default one, such as Explainer with critic. */
+  templates: Template[];
   /** The saved workflow on the canvas, or null. */
   openId: string | null;
   /** The workflow on the canvas is not kept under its name. */
@@ -30,6 +34,8 @@ export type Library = {
   save: (newName?: string) => Promise<void>;
   /** Opens a saved workflow, or with null the built-in one. */
   open: (id: string | null) => Promise<void>;
+  /** Puts another built-in workflow on the canvas, to run or save. */
+  openTemplate: (template: Template) => void;
   importFile: (file: Blob) => Promise<void>;
   rename: (id: string, name: string) => Promise<void>;
   duplicate: (id: string) => Promise<void>;
@@ -46,6 +52,7 @@ export type Library = {
 export function useLibrary(source: Source, edits: WorkflowState, onNewVideo: () => void): Library {
   const { saved, builtIn, setSaved } = source;
   const [list, setList] = useState<SavedSummary[] | null>(null);
+  const [templates, setTemplates] = useState<Template[]>([]);
   const [leaving, setLeaving] = useState<Library['leaving']>(null);
   const workflow = edits.loaded?.workflow ?? null;
   const kept = saved?.workflow ?? builtIn;
@@ -54,7 +61,9 @@ export function useLibrary(source: Source, edits: WorkflowState, onNewVideo: () 
   useWarning(dirty && edits.edited);
 
   async function refresh(): Promise<void> {
-    setList(await listSaved());
+    const [saved, built] = await Promise.all([listSaved(), getTemplates()]);
+    setList(saved);
+    setTemplates(built.slice(1));
   }
 
   function show(next: Source['saved'], changed: Workflow | null): void {
@@ -100,6 +109,7 @@ export function useLibrary(source: Source, edits: WorkflowState, onNewVideo: () 
 
   return {
     list,
+    templates,
     openId: saved?.id ?? null,
     dirty,
     builtIn: saved === null && !dirty,
@@ -110,6 +120,7 @@ export function useLibrary(source: Source, edits: WorkflowState, onNewVideo: () 
       const next = id === null ? null : await getSaved(id);
       leave(() => show(next, null));
     },
+    openTemplate: (template) => leave(() => show(null, template.workflow)),
     importFile: async (file) => {
       const imported = portable(await readWorkflowFile(file));
       leave(() => show(null, imported));

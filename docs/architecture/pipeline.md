@@ -165,8 +165,10 @@ setting it ran with.
 
 ## Workflows
 
-Code: `apps/api/src/reelforge/workflow/` (`model.py`, `nodes.py`, `engine.py`); the template is
-`workflow/templates/explainer-reel.json`.
+Code: `apps/api/src/reelforge/workflow/` (`model.py`, `nodes.py`, `engine.py`). The built-in
+templates are in `workflow/templates/`: `explainer-reel.json`, the default, and
+`explainer-with-critic.json`, which adds a critic that sends the script back up to 3 times
+([loops](#loops)) and a [review](#review) before the steps that read the script.
 
 ### Format
 

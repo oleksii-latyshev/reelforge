@@ -663,15 +663,28 @@ def test_turborepo_passes_every_cloud_key_to_the_api_and_the_worker() -> None:
         assert keys <= set(turbo["tasks"][task]["passThroughEnv"])
 
 
-def test_templates_lists_the_explainer_reel(client: TestClient) -> None:
+def test_templates_lists_the_explainer_reel_first(client: TestClient) -> None:
     templates = client.get("/api/workflows/templates").json()
 
-    assert [template["id"] for template in templates] == ["explainer-reel"]
+    assert [template["id"] for template in templates] == ["explainer-reel", "explainer-with-critic"]
     workflow = templates[0]["workflow"]
     assert [node["id"] for node in workflow["nodes"]] == ["topic", *STEPS]
     assert {"from": "script.script", "to": "keyframes.script", "max_rounds": None} in (
         workflow["edges"]
     )
+
+
+def test_the_critic_template_loops_reviews_and_checks_clean(client: TestClient) -> None:
+    critic = client.get("/api/workflows/templates").json()[1]["workflow"]
+
+    assert {"from": "critic.notes", "to": "script.notes", "max_rounds": 3} in critic["edges"]
+    takers = {edge["to"] for edge in critic["edges"] if edge["from"] == "review.script"}
+    assert {f"{step}.script" for step in ("keyframes", "voice", "assemble")} <= takers
+    answer = client.post("/api/workflows/check", json=critic).json()
+    assert (answer["problems"], answer["unmeasured"], answer["unused"]) == ([], [], [])
+    providers = [node["params"].get("provider") for node in critic["nodes"]]
+    local = {name for name, provider in PROVIDERS.items() if provider.local}
+    assert set(filter(None, providers)) <= local
 
 
 def explainer() -> dict[str, Any]:

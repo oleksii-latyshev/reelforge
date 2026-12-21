@@ -40,6 +40,26 @@ export function SavedList({ library, locked, busy, run, onOpened }: Props) {
             Open
           </button>
         </li>
+        {library.templates.map((template) => (
+          <li key={template.id} className="saved-row">
+            <span className="saved-name">
+              {template.workflow.name}
+              <span className="footnote">Built in</span>
+            </span>
+            <button
+              type="button"
+              className="small-button"
+              aria-label={`Open ${template.workflow.name}`}
+              disabled={locked || busy}
+              onClick={() => {
+                library.openTemplate(template);
+                onOpened();
+              }}
+            >
+              Open
+            </button>
+          </li>
+        ))}
         {list?.map((saved) => (
           <SavedRow
             key={saved.id}
