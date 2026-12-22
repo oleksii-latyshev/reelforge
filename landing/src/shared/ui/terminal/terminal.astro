@@ -1,0 +1,9 @@
+---
+import { terminal } from './styles';
+
+const { frame } = terminal();
+---
+
+<div class={frame()}>
+  <slot />
+</div>

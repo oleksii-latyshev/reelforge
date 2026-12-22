@@ -1,0 +1,27 @@
+---
+import { reels } from '@/core/recorded-run';
+import { duration } from '@/shared/helpers/format';
+import { band } from '@/shared/ui/band';
+
+const { frame, title, subtitle } = band();
+---
+
+<section class={frame()} id="videos" data-section="gallery">
+  <h2 class={title()}>Four topics. Nobody touched them up.</h2>
+  <p class={subtitle()}>Every video came straight from one run. Press one to play it.</p>
+  <div class="mt-12 grid grid-cols-4 gap-reels compact:-mx-4 compact:flex compact:snap-x compact:snap-mandatory compact:scroll-px-4 compact:overflow-x-auto compact:px-4">
+    {
+      reels.map((reel) => (
+        <button type="button" class="group relative block p-0 text-left compact:shrink-0 compact:grow-0 compact:basis-17/25 compact:snap-start">
+          <span class="relative grid overflow-hidden rounded-card bg-black transition-transform duration-350 ease-lift group-hover:-translate-y-1.5">
+            <img class="col-start-1 row-start-1 aspect-9/16 h-auto w-full object-cover" src={`media/${reel.id}-1.jpg`} width="576" height="1024" alt="" loading="lazy" />
+            <video class="peer col-start-1 row-start-1 aspect-9/16 h-auto w-full object-cover opacity-0 data-seen:opacity-100" src={`media/${reel.id}.mp4`} width="576" height="1024" playsinline preload="none" />
+            <svg class="col-start-1 row-start-1 m-3.5 aspect-square h-auto w-12 place-self-end rounded-full bg-play fill-paper transition-opacity duration-200 peer-data-playing:opacity-0" viewBox="0 0 48 48" aria-hidden="true"><path d="M19 15l15 9-15 9z" /></svg>
+          </span>
+          <b class="mt-4 block text-body leading-title"><span class="sr-only">Play: </span>{reel.topic}</b>
+          <span class="text-ui text-soft">{Math.round(reel.length)} s long, made in {duration(reel.total)}</span>
+        </button>
+      ))
+    }
+  </div>
+</section>

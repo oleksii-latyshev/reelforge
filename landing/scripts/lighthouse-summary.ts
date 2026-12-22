@@ -1,4 +1,3 @@
-// Prints the Lighthouse runs in .lighthouseci/ as a Markdown table, for the PR comment and the job page.
 import { readdirSync, readFileSync } from 'node:fs';
 
 type Report = {

@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
@@ -9,6 +10,7 @@ export default defineConfig({
     inlineStylesheets: 'always',
   },
   vite: {
+    plugins: [tailwindcss()],
     // three.js is one chunk of about 570 kB, loaded by the worker that draws the story.
     build: { chunkSizeWarningLimit: 700 },
   },

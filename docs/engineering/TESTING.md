@@ -16,6 +16,7 @@ in [`CODE_REQUIREMENTS.md`](../../CODE_REQUIREMENTS.md) §6.
 | Cloud adapter | a provider against recorded responses | `pytest` | `apps/api/tests/fixtures/<provider>/` |
 | E2E (web) | a user flow in the real UI against a fake API | Playwright | `apps/web/e2e/` |
 | Landing | performance, accessibility, best practices, SEO | Lighthouse | CI |
+| Unit (landing) | a pure helper, the playhead, the camera, the capability | `bun test` | beside the file |
 | Manual | real models, memory, timing, picture and sound quality | the Mac | the PR's Verification section |
 
 Push each check to the lowest level that can prove it. E2E proves flows, not details.

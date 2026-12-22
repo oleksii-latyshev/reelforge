@@ -1,0 +1,15 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import { pill } from './styles';
+
+type Props = Omit<HTMLAttributes<'a'> & HTMLAttributes<'button'>, 'class'> & {
+  tone?: 'action' | 'quiet';
+  size?: 'regular' | 'big';
+  class?: string;
+};
+const { tone, size, class: layout, ...attributes } = Astro.props;
+const Control = attributes.href ? 'a' : 'button';
+const type = attributes.href ? undefined : 'button';
+---
+
+<Control type={type} {...attributes} class={pill({ tone, size, class: layout })}><slot /></Control>

@@ -1,0 +1,34 @@
+---
+import { band } from '@/shared/ui/band';
+import { Disclosure } from '@/shared/ui/disclosure';
+import { Pill } from '@/shared/ui/pill';
+import { Terminal, TerminalCommand } from '@/shared/ui/terminal';
+
+const { frame, title, subtitle } = band();
+const link = 'font-semibold text-link hover:underline';
+---
+
+<section
+  class={frame({ class: 'grid grid-cols-install items-center gap-columns compact:grid-cols-1' })}
+  id="install"
+  data-section="install"
+>
+  <div>
+    <h2 class={title()}>Run it on your Mac.</h2>
+    <p class={subtitle()}>You need Apple silicon, 16 GB of memory and <a class={link} href="https://mise.jdx.dev">mise</a> (<code class="font-mono text-code">brew install mise</code>). One command installs Bun, uv, ffmpeg, Ollama and the models, then starts Reelforge.</p>
+    <p class={subtitle()}>The first video takes longer, because the models are downloaded then.</p>
+  </div>
+  <Terminal>
+    <TerminalCommand id="commands" label="Install command">git clone https://github.com/oleksii-latyshev/reelforge.git && cd reelforge && mise run start</TerminalCommand>
+    <Pill tone="quiet" class="self-start" id="copy">Copy command</Pill>
+    <Disclosure summary="Step by step, without mise">
+      <p class="m-0 text-pretty">Install <a class="text-snow underline" href="https://bun.sh">Bun</a>, <a class="text-snow underline" href="https://docs.astral.sh/uv/">uv</a>, <a class="text-snow underline" href="https://ffmpeg.org">ffmpeg</a> and <a class="text-snow underline" href="https://ollama.com">Ollama</a>, start Ollama, then:</p>
+      <TerminalCommand label="Install steps">git clone https://github.com/oleksii-latyshev/reelforge.git
+cd reelforge
+ollama pull qwen3:8b
+bun install
+uv sync --all-packages --extra local
+bun run start</TerminalCommand>
+    </Disclosure>
+  </Terminal>
+</section>

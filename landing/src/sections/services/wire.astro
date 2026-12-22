@@ -1,0 +1,22 @@
+---
+type Props = { way: 'across' | 'down'; lines: string[] };
+const { way, lines } = Astro.props;
+const shown = { across: 'stacked:hidden', down: 'hidden stacked:inline' };
+---
+
+<g class={shown[way]}>
+  {
+    lines.map((line) => (
+      <>
+        <path class="stroke-line stroke-2" d={line} stroke-linecap="round" vector-effect="non-scaling-stroke" />
+        <path
+          class="stroke-line stroke-2 motion-safe:group-data-lit/wire:animate-flow motion-safe:group-data-lit/wire:stroke-pulse motion-safe:group-data-lit/wire:stroke-4 motion-safe:group-data-lit/wire:dash-flow"
+          d={line}
+          pathLength="100"
+          stroke-linecap="round"
+          vector-effect="non-scaling-stroke"
+        />
+      </>
+    ))
+  }
+</g>
