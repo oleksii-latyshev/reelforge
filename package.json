@@ -23,11 +23,11 @@
     "check:effect": "bun run --filter @reelforge/web check:effect"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "lefthook": "2.3.1",
-    "turbo": "^2.11.14",
-    "typescript": "7.0.2",
-    "knip": "6.53.0"
+    "@biomejs/biome": "2.6.11",
+    "lefthook": "2.3.3",
+    "turbo": "^2.11.17",
+    "typescript": "7.1.2",
+    "knip": "6.56.2"
   },
   "engines": {
     "node": ">=24"
