@@ -24,8 +24,8 @@ import {
   tidyUp,
   writeNote,
 } from '@/core/workflow-draft';
+import { StepLibrary } from '@/features/workflow-editor';
 import { NotePanel } from './note-panel.js';
-import { StepLibrary } from './step-library.js';
 import { StepPanel } from './step-panel.js';
 import { useJobSteps } from './use-critiques.js';
 import type { WorkflowState } from './use-draft.js';

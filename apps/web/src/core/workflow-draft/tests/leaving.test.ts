@@ -167,3 +167,18 @@ describe('a second command', () => {
     expect(draft.registry.get(actionAtom('dialog'))).toMatchObject({ busy: false, said: 'Saved.' });
   });
 });
+
+describe('a save that answers late', () => {
+  it('does not claim the workflow opened in the meantime', async () => {
+    const draft = await dirtyDraft();
+    const release = draft.hold(({ method }) => method === 'POST');
+    draft.registry.set(saveAtom, { place: 'name' });
+    await settle();
+    draft.registry.set(openTemplateAtom, { id: 't', workflow: workflowNamed('Template') });
+    draft.registry.set(proceedAtom, null);
+    release(ok(aSaved('n', 'Night')));
+    await settle();
+    expect(draft.registry.get(savedAtom)).toBeNull();
+    expect(shownName(draft)).toBe('Template');
+  });
+});

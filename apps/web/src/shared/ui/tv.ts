@@ -7,7 +7,7 @@ export const tv = createTV({
       classGroups: {
         'font-size': [{ text: ['caption', 'footnote', 'callout', 'body', 'title', 'large-title'] }],
         rounded: [{ rounded: ['badge', 'small', 'segment', 'control', 'list', 'card'] }],
-        shadow: [{ shadow: ['card', 'segment'] }],
+        shadow: [{ shadow: ['card', 'segment', 'hairline', 'sheet'] }],
       },
     },
   },

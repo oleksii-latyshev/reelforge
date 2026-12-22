@@ -136,6 +136,20 @@ describe('the check of the canvas', () => {
     expect(draft.registry.get(problemAtom)).toBe('Late.');
   });
 
+  it('stops blocking a run on a problem the change may have fixed', async () => {
+    const draft = await loaded(
+      makeDraft((request) => (isCheck(request) ? ok(problem('Too long.')) : undefined)),
+    );
+    expect(draft.registry.get(problemAtom)).toBe('Too long.');
+    const release = draft.hold(isCheck);
+    instruct(draft, 'Short');
+    await settle();
+    expect(draft.registry.get(problemAtom)).toBeNull();
+    release(ok(NO_PROBLEMS));
+    await settle();
+    expect(draft.registry.get(problemAtom)).toBeNull();
+  });
+
   it('never lets a late answer to an older check replace a newer one', async () => {
     const draft = await loaded();
     const older = draft.hold(isCheck);

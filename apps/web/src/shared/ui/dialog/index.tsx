@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { CloseButton } from '@/shared/ui/close-button';
 
 type Props = { title: string; onClose: () => void; children: ReactNode };
 
@@ -29,14 +30,7 @@ export function Dialog({ title, onClose, children }: Props) {
         <h2 id={titleId} className="text-title m-0 font-semibold wrap-anywhere">
           {title}
         </h2>
-        <button
-          type="button"
-          className="bg-fill text-label focus-visible:outline-action/50 size-9 cursor-pointer rounded-full border-0 font-sans text-xl leading-none focus-visible:outline-3"
-          aria-label="Close"
-          onClick={onClose}
-        >
-          ×
-        </button>
+        <CloseButton label="Close" onClick={onClose} />
       </div>
       {children}
     </dialog>

@@ -1,5 +1,5 @@
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react';
-import { StepIcon, toneOf } from './step-look.js';
+import { StepIcon } from '@/features/workflow-editor';
 import type { CanvasStep } from './workflow-graph.js';
 
 type StepData = CanvasStep & {
@@ -19,7 +19,6 @@ export function WorkflowStep({ data }: NodeProps<StepNode>) {
   return (
     <div
       className="canvas-step"
-      data-tone={toneOf(data.type)}
       data-status={data.run?.status}
       data-needs={data.needs !== null}
       data-unused={data.unused}

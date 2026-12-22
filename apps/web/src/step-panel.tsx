@@ -9,11 +9,11 @@ import {
   type WorkflowNode,
 } from '@/core/workflow-draft';
 import { TOPIC_MAX_LENGTH } from '@/features/new-video';
+import { StepSettings } from '@/features/workflow-editor';
 import { formatMemory, formatSeconds } from '@/shared/helpers/format';
 import type { Critique } from './critique.js';
 import { StepConnections } from './step-connections.js';
 import { LoopSetting, loopOutcome } from './step-loop.js';
-import { StepSettings } from './step-settings.js';
 
 type Props = {
   workflow: Workflow;
