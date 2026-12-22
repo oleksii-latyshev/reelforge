@@ -77,6 +77,7 @@ WHOLE = "An octopus has three hearts, and two of them stop beating each time it 
     [
         (f"{WHOLE} What do you think? Do\u00a0", f"{WHOLE} What do you think?"),
         (f"{WHOLE} It pumps 3.5", WHOLE),
+        (f"Bees collect nectar. {WHOLE[:-3]}", "Bees collect nectar."),
         (f"{WHOLE} ", WHOLE),
         (f"{WHOLE[:-1]}!”", f"{WHOLE[:-1]}!”"),
         (f"{WHOLE[:-1]}…", f"{WHOLE[:-1]}…"),
@@ -94,12 +95,11 @@ def test_an_unfinished_last_sentence_is_dropped(written: str, kept: str) -> None
 @pytest.mark.parametrize(
     ("written", "ending"),
     [
-        (f"Bees collect nectar. {WHOLE[:-3]}", "swims away to hu"),
         (f"{WHOLE[:-1]} and to the n", "to hunt and to the n"),
         (" " * 90, ""),
     ],
 )
-def test_a_scene_without_enough_whole_sentences_is_written_again(written: str, ending: str) -> None:
+def test_a_scene_without_a_whole_sentence_is_written_again(written: str, ending: str) -> None:
     llm = FakeLLM(draft_with_narration(written), draft())
 
     generate_script("topic", llm)

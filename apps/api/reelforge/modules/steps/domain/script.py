@@ -40,9 +40,7 @@ class Script(BaseModel):
 def whole_sentences(narration: str) -> str:
     text = narration.strip()
     end = max((match.end() for match in SENTENCE_END.finditer(text)), default=0)
-    if text and end == len(text):
-        return text
-    if end < NARRATION_MIN_CHARS:
+    if end == 0:
         raise UnfinishedNarrationError(text[-CUT_ENDING_CHARS:], NARRATION_MAX_CHARS)
     return text[:end]
 

@@ -58,6 +58,6 @@ def draft(scenes: int = 6, words_per_scene: int = 15, word: str = "octopus") -> 
 
 
 def draft_with_narration(narration: str) -> str:
-    answer = json.loads(draft())
+    answer = json.loads(draft(scenes=7))
     answer["scenes"][3] = {"narration": narration, "image_prompt": "a reef"}
     return json.dumps(answer)
