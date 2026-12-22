@@ -5,6 +5,6 @@ import { button } from './styles';
 type Props = VariantProps<typeof button> &
   Omit<BaseButton.Props, 'className' | 'render'> & { className?: string };
 
-export function Button({ tone, size, className, type = 'button', ...rest }: Props) {
-  return <BaseButton className={button({ tone, size, className })} type={type} {...rest} />;
+export function Button({ tone, shape, size, className, type = 'button', ...rest }: Props) {
+  return <BaseButton className={button({ tone, shape, size, className })} type={type} {...rest} />;
 }

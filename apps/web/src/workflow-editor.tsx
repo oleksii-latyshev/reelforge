@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useRef, useState } from 'react';
-import { isFinal, type Job, type NodeType } from './api.js';
+import { isFinal, type Job } from '@/core/api';
+import type { NodeType } from './api.js';
 import {
   type Arrow,
   addStep,

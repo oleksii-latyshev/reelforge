@@ -12,7 +12,8 @@ import {
 import { useMemo, useState } from 'react';
 import '@xyflow/react/dist/base.css';
 import './workflow.css';
-import type { NodeType, Step, Workflow } from './api.js';
+import type { Step } from '@/core/api';
+import type { NodeType, Workflow } from './api.js';
 import { EditBar, type EditBarProps, ZoomBar } from './canvas-bars.js';
 import type { Critique } from './critique.js';
 import { type Arrow, join, missing } from './graph-edits.js';
@@ -41,7 +42,7 @@ type Props = {
   workflow: Workflow;
   types: NodeType[];
   /** The steps of the job that runs the workflow; empty before a job. */
-  steps: Step[];
+  steps: readonly Step[];
   /** What the job's finished critics scored, by step id. */
   critiques: Record<string, Critique>;
   /** The steps whose result nothing uses. */

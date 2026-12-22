@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test';
+import type { Job, Step } from '@/core/api';
+import { applyEvent } from '@/core/current-job';
 import { defaultWorkflow, jobWorkflow, nodeTypes } from '../dev/mock-workflow.js';
-import type { Job, Step, Workflow } from './api.js';
-import { applyEvent } from './job-state.js';
+import type { Workflow } from './api.js';
 import {
   canvasSteps,
   connections,

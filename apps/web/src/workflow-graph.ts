@@ -1,8 +1,10 @@
 // From the API's workflow to what the canvas draws. Pure, so it is tested without a browser.
 
-import type { NodeType, Step, StepStatus, Workflow, WorkflowEdge, WorkflowNode } from './api.js';
+import type { Step, StepStatus } from '@/core/api';
+import { sceneText } from '@/core/current-job';
+import { formatMemory, formatSeconds } from '@/shared/helpers/format';
+import type { NodeType, Workflow, WorkflowEdge, WorkflowNode } from './api.js';
 import type { Critique } from './critique.js';
-import { formatMemory, formatSeconds, sceneText } from './job-state.js';
 
 export const STEP_WIDTH = 176;
 /** Without and with the status line that a job adds. */
@@ -47,7 +49,7 @@ export type Connection = {
 export function canvasSteps(
   workflow: Workflow,
   types: NodeType[],
-  steps: Step[],
+  steps: readonly Step[],
   critiques: Record<string, Critique> = {},
 ): CanvasStep[] {
   const rounds = loopRounds(workflow);

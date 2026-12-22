@@ -44,10 +44,6 @@
   color: var(--destructive);
 }
 
-.workflow-header .failure {
-  margin-block-start: 12px;
-}
-
 .canvas {
   grid-column: 1 / -1;
   position: relative;

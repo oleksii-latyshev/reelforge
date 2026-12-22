@@ -150,7 +150,8 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 
 Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelforge/modules/jobs/contracts.py`,
 `reelforge/modules/saved_workflows/contracts.py` and `reelforge/modules/workflows/contracts.py` (and `JobProviders` in `reelforge/modules/jobs/domain.py`); this section is the contract, and the web client
-(`apps/web/src/api.ts`) and its dev mock (`apps/web/dev/mock-api.ts`) follow it.
+(`apps/web/src/core/api`, `core/job-events`, `core/current-job` and, for workflows, the legacy
+`apps/web/src/api.ts`) and its dev mock (`apps/web/dev/mock-api.ts`) follow it.
 
 | Shape | Fields |
 | --- | --- |

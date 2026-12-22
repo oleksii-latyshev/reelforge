@@ -116,3 +116,28 @@ test('a finished job without a video offers only a new one', async ({ app, video
   await expect(videoPage.result).toBeHidden();
   await expect(videoPage.actions.newVideoButton).toBeVisible();
 });
+
+test('a second click on Retry waits for the first request', async ({
+  app,
+  videoPage,
+  page,
+  api,
+}) => {
+  await app.open();
+  await videoPage.generate(TOPIC);
+  await expect(videoPage.progress).toBeVisible();
+  const id = api.jobs.latest;
+  api.jobs.fail(id, 'voice', ERROR);
+  await expect(videoPage.actions.retryButton).toBeVisible();
+  const held = Promise.withResolvers<void>();
+  await page.route('**/retry', async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+
+  await videoPage.actions.retryButton.dblclick();
+  held.resolve();
+
+  await expect(videoPage.status).toHaveText('Waiting for the worker to start');
+  expect(api.jobs.retried).toEqual([id]);
+});

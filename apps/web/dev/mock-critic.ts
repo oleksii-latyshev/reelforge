@@ -1,7 +1,8 @@
 // The critics of the mock API, their loops and the review step. Every critic scores 6, then 9, then 10, so with the
 // default pass score of 8 a loop passes in round 2, and a stricter one reaches its limit.
 
-import type { Job, Step, Workflow } from '../src/api.js';
+import type { Workflow } from '../src/api.js';
+import type { JobModel as Job, StepModel as Step } from '../src/core/api/bindings/openapi';
 import type { Critique, LoopResult } from '../src/critique.js';
 
 const SCORES = [6, 9, 10];
