@@ -22,6 +22,7 @@ export const button = tv({
     { shape: 'rounded', size: 'sm', class: 'text-footnote narrow:px-2 px-3' },
     { shape: 'rounded', size: 'md', class: 'text-callout px-4' },
     { shape: 'pill', size: 'sm', class: 'text-callout' },
+    { shape: 'pill', size: 'md', class: 'text-body' },
     { shape: 'pill', size: 'lg', class: 'text-body' },
   ],
   defaultVariants: { tone: 'secondary', shape: 'rounded', size: 'sm' },

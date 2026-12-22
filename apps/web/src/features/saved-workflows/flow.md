@@ -1,9 +1,10 @@
 # Saved workflows
 
-The workflows the user keeps. The list is the atom `savedListAtom`; every command declares the
-reactivity key `saved-workflows`, so a finished command refreshes the list. Opening a workflow and
-saving the one on the canvas belong to the canvas coordination in `use-library.ts` (legacy); they use
-the public atoms of this feature.
+The workflows the user keeps, the name line of the one on the canvas, and the question asked before
+unsaved changes are lost. The list is the atom `savedListAtom`; `SavedWorkflowsService`
+(`core/workflow-draft`) runs every change as a reactivity mutation of the key `saved-workflows`, so
+the list refreshes. The canvas and its edits are `core/workflow-draft` state. A command that is
+still running ignores a second click; what it did or why it failed is in `actionAtom`.
 
 ## List
 
@@ -59,7 +60,7 @@ sequenceDiagram
         Python-->>Component: ApiError saved_workflow_not_found
     else
         Store-->>Atoms: saved workflow
-        Atoms-->>Component: onRenamed, list refreshed by the reactivity key
+        Atoms-->>Component: the canvas takes the name if it is the open one, list refreshed
     end
 ```
 
@@ -115,7 +116,7 @@ sequenceDiagram
         Python-->>Component: ApiError saved_workflow_not_found, shown in the dialog
     else
         Store-->>Atoms: done
-        Atoms-->>Component: onRemoved, list refreshed by the reactivity key
+        Atoms-->>Component: the open one stays on the canvas as not saved, list refreshed
     end
 ```
 
@@ -124,8 +125,8 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor User
-    participant Component as Workflows dialog (legacy)
-    participant Atoms as addSavedAtom / replaceSavedAtom
+    participant Component as WorkflowNameLine / WorkflowsDialog / LeaveQuestion
+    participant Atoms as saveAtom
     participant Service as SavedWorkflowsService
     participant Api
     participant Route as POST or PUT /api/workflows
@@ -133,16 +134,79 @@ sequenceDiagram
     participant Store as workflow store
 
     User->>Component: presses Save
-    Component->>Atoms: set the workflow
+    Component->>Atoms: set { place, name? }
     Atoms->>Service: add, or replace when it is open
     Service->>Api: request
     Api->>Route: fetch
     Route->>Python: add / replace
     Python->>Store: write
     alt name taken or not keepable
-        Python-->>Component: ApiError, shown in the dialog
+        Python-->>Component: ApiError, shown where Save was pressed; the edits stay
+    else another workflow was put on the canvas meanwhile
+        Store-->>Atoms: saved workflow
+        Atoms-->>Component: list refreshed, the canvas is left alone
     else
         Store-->>Atoms: saved workflow
-        Atoms-->>Component: canvas marked saved, list refreshed by the reactivity key
+        Atoms-->>Component: canvas marked saved, list refreshed
+    end
+```
+
+## Open a workflow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Component as OpenList
+    participant Atoms as openSavedAtom / openTemplateAtom / openBuiltInAtom
+    participant Service as SavedWorkflowsService
+    participant Api
+    participant Route as GET /api/workflows/{id}
+    participant Python as SavedWorkflowService
+    participant Store as workflow store
+
+    User->>Component: presses Open
+    Component->>Atoms: set
+    Atoms->>Service: get (a saved one only)
+    Service->>Api: request GET
+    Api->>Route: fetch
+    Route->>Python: get
+    Python->>Store: read
+    alt workflow gone
+        Python-->>Component: ApiError saved_workflow_not_found, shown in the dialog
+    else another one was asked for meanwhile
+        Store-->>Atoms: the answer is dropped
+    else the canvas has unsaved changes
+        Atoms-->>User: LeaveQuestion: Save, Do not save, Cancel
+    else
+        Atoms-->>Component: on the canvas, the dialog closes
+    end
+```
+
+## Leave with unsaved changes
+
+Opening, importing and New video go through one gate in `core/workflow-draft`.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Component as LeaveQuestion
+    participant Atoms as leavingAtom / saveAtom / proceedAtom / stayAtom
+    participant Service as SavedWorkflowsService
+    participant Api
+
+    User->>Component: asks for another workflow or a new video
+    Component->>Atoms: leavingAtom holds where the user was going
+    alt Save
+        Atoms->>Service: add or replace
+        Service->>Api: request
+        alt it fails
+            Api-->>Component: ApiError, the question stays
+        else
+            Atoms-->>Atoms: proceedAtom goes there
+        end
+    else Do not save
+        Component->>Atoms: proceedAtom drops the changes and goes there
+    else Cancel
+        Component->>Atoms: stayAtom
     end
 ```

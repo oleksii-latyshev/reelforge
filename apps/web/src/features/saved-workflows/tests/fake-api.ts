@@ -1,66 +1,105 @@
 import { Effect, Layer } from 'effect';
-import { Api, type ApiRequest, type ApiResponse, ApiUnreachable } from '@/core/api';
+import { AtomRegistry, Reactivity } from 'effect/reactivity';
+import { Api, type ApiRequest } from '@/core/api';
+import { BrowserFiles, ClipboardRefused } from '@/core/browser-files';
+import {
+  actionAtom,
+  draftRuntime,
+  loadedAtom,
+  SavedWorkflowsService,
+  type Workflow,
+  WorkflowService,
+} from '@/core/workflow-draft';
+import { defaultWorkflow, nodeTypes } from '../../../../dev/mock-workflow';
 
-export type Stored = { id: string; name: string };
+export type Reply = { readonly status: number; readonly body: unknown };
 
-const NAME_TAKEN = {
-  code: 'workflow_name_taken',
-  message: "Another workflow is called 'Night'. Choose another name.",
-};
-
-export function draftOf(name: string) {
-  return { version: 1, name, nodes: [], edges: [], notes: [] };
+export function workflowNamed(name: string): Workflow {
+  return { ...defaultWorkflow(), name };
 }
 
-function respond(status: number, body: unknown): Effect.Effect<ApiResponse> {
-  return Effect.succeed({ status, text: JSON.stringify(body) });
+export function ok(body: unknown): Reply {
+  return { status: 200, body };
 }
 
-function summary({ id, name }: Stored) {
-  return { id, name, updated_at: '2026-01-01T00:00:00Z' };
+const TEMPLATES = [
+  { id: 'explainer-reel', workflow: defaultWorkflow() },
+  { id: 'with-critic', workflow: workflowNamed('Explainer with critic') },
+];
+
+const NO_PROBLEMS = { problems: [], peak: null, limit_gb: 11, unmeasured: [], unused: [] };
+
+function usual(request: ApiRequest): Reply {
+  if (request.path === '/api/workflows/templates') return ok(TEMPLATES);
+  if (request.path === '/api/nodes') return ok(nodeTypes);
+  if (request.path === '/api/workflows/check') return ok(NO_PROBLEMS);
+  return { status: 404, body: { code: 'saved_workflow_not_found', message: 'Gone.' } };
 }
 
-function full(one: Stored) {
-  return { ...summary(one), workflow: draftOf(one.name) };
-}
+type Held = { readonly matches: (request: ApiRequest) => boolean; readonly reply: Promise<Reply> };
 
-function nameIn(body: unknown): string {
-  return (body as { name: string }).name;
-}
+export function makeDraft(
+  answer: (request: ApiRequest) => Reply | undefined = () => undefined,
+  options: { readonly isClipboardRefused?: boolean } = {},
+) {
+  const requests: ApiRequest[] = [];
+  const copied: string[] = [];
+  const downloads: { name: string; text: string }[] = [];
+  const held: Held[] = [];
 
-function change(store: Stored[], found: Stored, { method, body }: ApiRequest) {
-  if (method === 'GET') return respond(200, full(found));
-  if (method === 'DELETE') {
-    store.splice(store.indexOf(found), 1);
-    return Effect.succeed({ status: 204, text: '' });
+  function respond(reply: Reply) {
+    return { status: reply.status, text: JSON.stringify(reply.body) };
   }
-  if (store.some((one) => one.id !== found.id && one.name === nameIn(body))) {
-    return respond(409, NAME_TAKEN);
-  }
-  found.name = nameIn(body);
-  return respond(200, full(found));
-}
 
-function serve(store: Stored[], request: ApiRequest) {
-  const id = request.path.split('/')[3];
-  if (request.method === 'GET' && !id) return respond(200, store.map(summary));
-  if (request.method === 'POST') {
-    const created = { id: `new-${store.length}`, name: nameIn(request.body) };
-    store.push(created);
-    return respond(201, full(created));
-  }
-  const found = store.find((one) => one.id === id);
-  if (!found) return respond(404, { code: 'saved_workflow_not_found', message: 'Gone.' });
-  return change(store, found, request);
-}
-
-export function fakeApi(initial: Stored[]) {
-  const store = [...initial];
-  return Layer.succeed(Api, { request: (request) => serve(store, request) });
-}
-
-export function unreachableApi() {
-  return Layer.succeed(Api, {
-    request: () => Effect.fail(new ApiUnreachable({ status: null })),
+  const api = Layer.succeed(Api, {
+    request: (request) =>
+      Effect.suspend(() => {
+        requests.push(request);
+        const index = held.findIndex(({ matches }) => matches(request));
+        const [waiting] = index < 0 ? [] : held.splice(index, 1);
+        if (waiting) return Effect.promise(() => waiting.reply).pipe(Effect.map(respond));
+        return Effect.succeed(respond(answer(request) ?? usual(request)));
+      }),
   });
+  const files = Layer.succeed(BrowserFiles, {
+    copyText: (text) =>
+      options.isClipboardRefused
+        ? Effect.fail(new ClipboardRefused({ cause: 'denied' }))
+        : Effect.sync(() => {
+            copied.push(text);
+          }),
+    download: (file) =>
+      Effect.sync(() => {
+        downloads.push(file);
+      }),
+  });
+  const registry = AtomRegistry.make({
+    initialValues: [
+      [
+        draftRuntime.layer,
+        Layer.mergeAll(WorkflowService.layer, SavedWorkflowsService.layer).pipe(
+          Layer.provideMerge(Layer.mergeAll(api, files)),
+          Layer.provideMerge(Reactivity.layer),
+        ),
+      ],
+    ],
+  });
+  registry.mount(loadedAtom);
+  registry.mount(actionAtom('dialog'));
+
+  function hold(matches: Held['matches']): (reply: Reply) => void {
+    const { promise, resolve } = Promise.withResolvers<Reply>();
+    held.push({ matches, reply: promise });
+    return resolve;
+  }
+
+  function sent(method: ApiRequest['method'], path: string) {
+    return requests.filter((request) => request.method === method && request.path === path);
+  }
+
+  return { registry, sent, hold, copied, downloads };
+}
+
+export function settle(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 15));
 }

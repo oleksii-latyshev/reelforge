@@ -5,6 +5,7 @@ export type ApiRequest = {
   readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   readonly path: string;
   readonly body?: unknown;
+  readonly file?: Blob;
 };
 
 export type ApiResponse = { readonly status: number; readonly text: string };
@@ -15,16 +16,16 @@ export type ApiShape = {
 
 const GATEWAY_FAILURES = [502, 503, 504];
 
-function fetchResponse({ method, path, body }: ApiRequest) {
+function payload({ body, file }: ApiRequest): RequestInit {
+  if (file !== undefined) return { body: file };
+  if (body === undefined) return {};
+  return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+}
+
+function fetchResponse(request: ApiRequest) {
+  const { method, path } = request;
   return Effect.tryPromise({
-    try: (signal) =>
-      fetch(path, {
-        method,
-        signal,
-        ...(body === undefined
-          ? {}
-          : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-      }),
+    try: (signal) => fetch(path, { method, signal, ...payload(request) }),
     catch: () => new ApiUnreachable({ status: null }),
   });
 }

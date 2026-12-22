@@ -7,6 +7,7 @@ export {
   stepFill,
   stepTitle,
 } from './helpers/step-words';
+export { TOPIC_MAX_LENGTH } from './helpers/topic-limit';
 export {
   approveScriptAtom,
   createJobAtom,

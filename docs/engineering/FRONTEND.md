@@ -49,7 +49,7 @@ the saved-workflows library and the run button all read it, so it lives in `core
 ```text
 features/saved-workflows/
   index.ts                         public API: the only file other layers import
-  types.ts                         feature-wide types used by more than one folder below
+  types.ts                         feature-wide types, only when more than one folder below needs them
   components/
     saved-rows/
       index.tsx                    the component (named export, PascalCase)
@@ -64,10 +64,10 @@ features/saved-workflows/
       index.ts                     one helper = one job
       <name>.test.ts               unit test beside it
   model/
-    runtime.ts                     the feature's Effect runtime on top of CoreLive
-    atoms.ts                       state: atoms built on that runtime (EFFECT.md §5)
-  services/
-    saved-workflows-service.ts     Effect service: talks to core/api, typed errors
+    runtime.ts                     the feature's Effect runtime, when it has its own services
+    atoms.ts                       state: atoms built on a runtime (EFFECT.md §5); here the one
+                                   of core/workflow-draft, which owns the services
+  services/                        when the feature has its own; Effect services, typed errors
   tests/
     saved-workflows.test.ts        behaviour tests: atoms + services with a fake Api layer
   flow.md                          Mermaid sequence diagram of the feature's data flow
@@ -127,7 +127,10 @@ core/
   job-events/                      the server-sent event stream of one job (Scope-managed)
   current-job/                     the job on screen, for both screens: atoms that open, create,
                                    retry, approve, regenerate and follow it, and the job's words
-  workflow-draft/                  the workflow on the canvas, shared by editor, library and run
+  workflow-draft/                  the workflow on the canvas, shared by editor, library and run:
+                                   graph rules, edits and history, the API check, the leave gate,
+                                   and the services for workflows, so features build atoms on it
+  browser-files/                   clipboard and file download as Effects
   runtime/                         CoreLive: every core live layer; the shared atom registry
 ```
 
@@ -153,7 +156,8 @@ editor feature; `shared/ui` holds only generic controls.
   ephemeral state that lives and dies with one component (an input draft, a hover).
 - No `useEffect` for data loading or for synchronising state. Remote data is an atom backed by an
   Effect; derived values are derived atoms or computed in render. `useEffect` remains only for DOM
-  synchronisation in `shared/ui` and `app/` (the address bar, keyboard shortcuts).
+  synchronisation: the address bar, keyboard shortcuts, moving the focus, and the viewport of the
+  workflow canvas.
 - No `useMemo` / `useCallback` by reflex.
 - One level of ternary in JSX; past that, return early or extract a component.
 - Render `AsyncResult` with `AsyncResult.match` (or `builder`), so loading, failure and success are

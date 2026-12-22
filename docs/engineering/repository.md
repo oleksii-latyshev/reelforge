@@ -65,8 +65,8 @@ The Python workspace's `package.json` scripts call `uv run --frozen` against the
   so three.js never blocks the page. The page (`src/sections/story/playback/`) owns the playhead,
   the text, the sound and the video, and sends the worker its state (`scene/messages.ts`).
 - Until the scene has loaded, the opening is a picture of its first frame,
-  `src/sections/opening/opening-*.webp`. Take these pictures again when the opening pose, its pictures or the
-  canvas size rules change, or the switch to the live scene becomes visible.
+  `src/sections/opening/opening-*.webp`. Take these pictures again when the opening pose, its
+  pictures or the canvas size rules change, or the switch to the live scene becomes visible.
 - With reduced motion, without WebGL or without scripts the story is shown as ordinary sections.
 - "Under the hood" (`src/sections/services/services.astro`) is a simplified
   [system shape](../architecture/overview.md#system-shape); change both together.

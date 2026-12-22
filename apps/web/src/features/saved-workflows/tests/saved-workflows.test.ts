@@ -1,106 +1,167 @@
 import { describe, expect, it } from 'bun:test';
-import { Cause, Effect, Exit, Layer } from 'effect';
-import { type AsyncResult, type Atom, AtomRegistry, Reactivity } from 'effect/reactivity';
-import type { Api, ApiFailure } from '@/core/api';
+import { Effect } from 'effect';
+import { AtomRegistry } from 'effect/reactivity';
 import {
-  addSavedAtom,
+  actionAtom,
+  draftErrorMessage,
+  loadedAtom,
+  openSavedAtom,
+  savedAtom,
+} from '@/core/workflow-draft';
+import {
   duplicateSavedAtom,
+  openDialogAtom,
   removeSavedAtom,
   renameSavedAtom,
   savedListAtom,
+  templatesAtom,
 } from '../model/atoms';
-import { runtime } from '../model/runtime';
-import { SavedWorkflowsService } from '../services/saved-workflows-service';
-import { draftOf, fakeApi, unreachableApi } from './fake-api';
+import { makeDraft, ok, type Reply, settle, workflowNamed } from './fake-api';
 
-function makeRegistry(api: Layer.Layer<Api>) {
-  const registry = AtomRegistry.make({
-    initialValues: [
-      [
-        runtime.layer,
-        SavedWorkflowsService.layer.pipe(Layer.provide(api), Layer.provideMerge(Reactivity.layer)),
-      ],
-    ],
+function aSaved(id: string, name: string) {
+  return { id, name, updated_at: '2026-01-01T00:00:00Z', workflow: workflowNamed(name) };
+}
+
+function refused(name: string): Reply {
+  const message = `Another workflow is called '${name}'.`;
+  return { status: 409, body: { code: 'workflow_name_taken', message } };
+}
+
+type Saved = ReturnType<typeof aSaved>;
+
+function answerList(store: Saved[], method: string, body: unknown): Reply {
+  if (method === 'GET') return ok(store);
+  const created = aSaved(`new-${store.length}`, (body as { name: string }).name);
+  store.push(created);
+  return ok(created);
+}
+
+function answerOne(store: Saved[], found: Saved, method: string, body: unknown): Reply {
+  if (method === 'GET') return ok(found);
+  if (method === 'DELETE') {
+    store.splice(store.indexOf(found), 1);
+    return { status: 204, body: null };
+  }
+  const { name } = body as { name: string };
+  if (store.some((one) => one !== found && one.name === name)) return refused(name);
+  Object.assign(found, aSaved(found.id, name));
+  return ok(found);
+}
+
+function aStore(names: string[]) {
+  const store = names.map((name) => aSaved(name.toLowerCase(), name));
+  const draft = makeDraft(({ method, path, body }) => {
+    if (path === '/api/workflows') return answerList(store, method, body);
+    const found = store.find((one) => one.id === path.split('/')[3]);
+    return found && answerOne(store, found, method, body);
   });
-  registry.mount(savedListAtom);
-  return registry;
+  draft.registry.mount(savedListAtom);
+  draft.registry.mount(templatesAtom);
+  return draft;
 }
 
-type Registry = ReturnType<typeof makeRegistry>;
+type Draft = ReturnType<typeof aStore>;
 
-function names(registry: Registry) {
-  return Effect.runPromise(
+async function names({ registry }: Draft) {
+  await settle();
+  const list = await Effect.runPromise(
     AtomRegistry.getResult(registry, savedListAtom, { suspendOnWaiting: true }),
-  ).then((list) => list.map(({ name }) => name));
+  );
+  return list.map(({ name }) => name);
 }
 
-function failureOf(
-  registry: Registry,
-  atom: Atom.Atom<AsyncResult.AsyncResult<unknown, ApiFailure>>,
-) {
-  return Effect.runPromiseExit(AtomRegistry.getResult(registry, atom)).then((exit) =>
-    Exit.isFailure(exit) ? Cause.squash(exit.cause) : null,
-  );
+function said({ registry }: Draft) {
+  return registry.get(actionAtom('dialog')).said;
 }
 
 describe('saved workflows', () => {
   it('loads the list', async () => {
-    const registry = makeRegistry(
-      fakeApi([
-        { id: 'a', name: 'Night' },
-        { id: 'b', name: 'Day' },
-      ]),
-    );
-    expect(await names(registry)).toEqual(['Night', 'Day']);
+    expect(await names(aStore(['Night', 'Day']))).toEqual(['Night', 'Day']);
   });
 
-  it('refreshes the list after removing one', async () => {
-    const registry = makeRegistry(
-      fakeApi([
-        { id: 'a', name: 'Night' },
-        { id: 'b', name: 'Day' },
-      ]),
-    );
-    await names(registry);
-
-    registry.set(removeSavedAtom, 'a');
-    await Effect.runPromise(AtomRegistry.getResult(registry, removeSavedAtom));
-
-    expect(await names(registry)).toEqual(['Day']);
+  it('reads the built-in workflows after the default one when the dialog opens', async () => {
+    const draft = aStore([]);
+    draft.registry.set(openDialogAtom, null);
+    await settle();
+    expect(draft.registry.get(templatesAtom).map(({ id }) => id)).toEqual(['with-critic']);
   });
 
-  it('refreshes the list after adding and duplicating', async () => {
-    const registry = makeRegistry(fakeApi([{ id: 'a', name: 'Night' }]));
-    await names(registry);
-
-    registry.set(addSavedAtom, draftOf('Dusk'));
-    await Effect.runPromise(AtomRegistry.getResult(registry, addSavedAtom));
-    registry.set(duplicateSavedAtom, 'a');
-    await Effect.runPromise(AtomRegistry.getResult(registry, duplicateSavedAtom));
-
-    expect(await names(registry)).toEqual(['Night', 'Dusk', 'Night']);
+  it('removes once for a double click', async () => {
+    const draft = aStore(['Night', 'Day']);
+    await names(draft);
+    const release = draft.hold(({ method }) => method === 'DELETE');
+    draft.registry.set(removeSavedAtom, { savedId: 'night', name: 'Night' });
+    draft.registry.set(removeSavedAtom, { savedId: 'night', name: 'Night' });
+    await settle();
+    release({ status: 204, body: null });
+    await settle();
+    expect(said(draft)).toBe('“Night” deleted.');
+    expect(draft.sent('DELETE', '/api/workflows/night')).toHaveLength(1);
   });
 
-  it('fails a rename to a taken name with the API error code', async () => {
-    const registry = makeRegistry(
-      fakeApi([
-        { id: 'a', name: 'Night' },
-        { id: 'b', name: 'Day' },
-      ]),
-    );
-    await names(registry);
-
-    registry.set(renameSavedAtom, { savedId: 'b', name: 'Night' });
-    const failure = await failureOf(registry, renameSavedAtom);
-
-    expect(failure).toMatchObject({ _tag: 'ApiError', code: 'workflow_name_taken' });
-    expect(await names(registry)).toEqual(['Night', 'Day']);
+  it('reads the list again after a removal', async () => {
+    const draft = aStore(['Night', 'Day']);
+    await names(draft);
+    draft.registry.set(removeSavedAtom, { savedId: 'night', name: 'Night' });
+    expect(await names(draft)).toEqual(['Day']);
   });
 
-  it('reports an unreachable API as ApiUnreachable', async () => {
-    const registry = makeRegistry(unreachableApi());
-    registry.set(removeSavedAtom, 'a');
-    const failure = await failureOf(registry, removeSavedAtom);
-    expect(failure).toMatchObject({ _tag: 'ApiUnreachable' });
+  it('reads the list again after duplicating', async () => {
+    const draft = aStore(['Night']);
+    await names(draft);
+    draft.registry.set(duplicateSavedAtom, 'night');
+    expect(await names(draft)).toEqual(['Night', 'Night']);
+  });
+
+  it('duplicates once for a double click', async () => {
+    const draft = aStore(['Night']);
+    await names(draft);
+    const release = draft.hold(({ method }) => method === 'POST');
+    draft.registry.set(duplicateSavedAtom, 'night');
+    draft.registry.set(duplicateSavedAtom, 'night');
+    await settle();
+    release(ok(aSaved('copy', 'Night 2')));
+    await settle();
+    expect(draft.sent('POST', '/api/workflows')).toHaveLength(1);
+    expect(said(draft)).toBe('Duplicated.');
+  });
+
+  it('renames the open workflow on the canvas too, once for a double click', async () => {
+    const draft = aStore(['Night']);
+    await settle();
+    draft.registry.set(openSavedAtom, { savedId: 'night' });
+    await settle();
+    let closed = 0;
+    const rename = { savedId: 'night', name: 'Dusk', onDone: () => closed++ };
+    const release = draft.hold(({ method }) => method === 'PUT');
+    draft.registry.set(renameSavedAtom, rename);
+    draft.registry.set(renameSavedAtom, rename);
+    await settle();
+    release(ok(aSaved('night', 'Dusk')));
+    await settle();
+    expect(draft.sent('PUT', '/api/workflows/night')).toHaveLength(1);
+    expect(closed).toBe(1);
+    expect(draft.registry.get(loadedAtom)?.workflow.name).toBe('Dusk');
+    expect(draft.registry.get(savedAtom)?.name).toBe('Dusk');
+  });
+
+  it('keeps a deleted open workflow on the canvas as not saved', async () => {
+    const draft = aStore(['Night']);
+    await settle();
+    draft.registry.set(openSavedAtom, { savedId: 'night' });
+    await settle();
+    draft.registry.set(removeSavedAtom, { savedId: 'night', name: 'Night' });
+    await settle();
+    expect(draft.registry.get(savedAtom)).toBeNull();
+    expect(draft.registry.get(loadedAtom)?.workflow.name).toBe('Night');
+  });
+
+  it('fails a rename to a taken name with the text of the API', async () => {
+    const draft = aStore(['Night', 'Day']);
+    await names(draft);
+    draft.registry.set(renameSavedAtom, { savedId: 'day', name: 'Night' });
+    expect(await names(draft)).toEqual(['Night', 'Day']);
+    const { failure } = draft.registry.get(actionAtom('dialog'));
+    expect(failure && draftErrorMessage(failure)).toBe("Another workflow is called 'Night'.");
   });
 });
