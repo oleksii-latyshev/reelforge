@@ -1,7 +1,8 @@
 import type { ComponentProps } from 'react';
 
-type Props = ComponentProps<'p'>;
+type Props = Omit<ComponentProps<'p'>, 'className'> & { tone?: 'warning' | undefined };
 
-export function Footnote(props: Omit<Props, 'className'>) {
-  return <p className="text-footnote text-secondary m-0" {...props} />;
+export function Footnote({ tone, ...rest }: Props) {
+  const color = tone ? 'text-destructive' : 'text-secondary';
+  return <p className={`text-footnote m-0 ${color}`} {...rest} />;
 }

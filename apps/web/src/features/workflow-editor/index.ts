@@ -1,3 +1,1 @@
-export { StepIcon } from './components/step-icon';
-export { StepLibrary } from './components/step-library';
-export { StepSettings } from './components/step-settings';
+export { WorkflowEditor } from './components/workflow-editor';

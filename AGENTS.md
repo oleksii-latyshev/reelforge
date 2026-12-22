@@ -12,7 +12,7 @@ specification: build what it says, and change the document (and `docs/decisions.
 choice) in the same change when the plan changes.
 
 The code is moving onto the layered architecture in `CODE_REQUIREMENTS.md` (milestone
-*Architecture*). The Python API is fully on it. In the web app and the landing page, code outside
+*Architecture*). The Python API and the web app are fully on it. In the landing page, code outside
 the new layers is legacy: it only shrinks, and new code never goes there.
 
 ## Where to look

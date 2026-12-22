@@ -156,7 +156,8 @@ editor feature; `shared/ui` holds only generic controls.
   ephemeral state that lives and dies with one component (an input draft, a hover).
 - No `useEffect` for data loading or for synchronising state. Remote data is an atom backed by an
   Effect; derived values are derived atoms or computed in render. `useEffect` remains only for DOM
-  synchronisation in `shared/ui` and `app/` (the address bar, keyboard shortcuts).
+  synchronisation: the address bar, keyboard shortcuts, moving the focus, and the viewport of the
+  workflow canvas.
 - No `useMemo` / `useCallback` by reflex.
 - One level of ternary in JSX; past that, return early or extract a component.
 - Render `AsyncResult` with `AsyncResult.match` (or `builder`), so loading, failure and success are

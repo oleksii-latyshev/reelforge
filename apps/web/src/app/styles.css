@@ -1,3 +1,4 @@
+@layer xyflow, theme, base, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 
@@ -7,6 +8,25 @@
 @custom-variant progress-track (&::-webkit-progress-bar);
 @custom-variant progress-fill (&::-webkit-progress-value);
 @custom-variant progress-fill-moz (&::-moz-progress-bar);
+@custom-variant handle-joining (&:is(.connectingfrom, .valid));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    font-family: var(--font-sans);
+    color: var(--color-label);
+    background: var(--color-ground);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+  }
+}
 
 @theme {
   --color-ground: #f5f5f7;
@@ -22,6 +42,14 @@
   --color-warning: #ff9f0a;
   --color-destructive: #c4271b;
   --color-note: #fff3bf;
+  --color-edge: #8e8e93;
+  --color-canvas-dot: #d6d6db;
+  --color-disabled: #aeaeb2;
+  --color-badge: #55555a;
+  --color-badge-fill: #f2f2f5;
+  --color-local: #1b7a35;
+  --color-local-fill: #e6f6ea;
+  --color-live-fill: #e8f2fe;
   --color-tint-start: #f0f0f3;
   --color-tint-story: #eeeefc;
   --color-tint-picture: #fff0e0;
@@ -36,13 +64,23 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
+  --text-micro: 11px;
   --text-caption: 12px;
   --text-footnote: 13px;
   --text-callout: 15px;
   --text-body: 17px;
   --text-title: 20px;
   --text-title--letter-spacing: -0.3px;
+  --text-score: 28px;
+  --text-score--letter-spacing: -0.4px;
   --text-large-title: 34px;
+  --text-large-title--letter-spacing: -0.6px;
+
+  --leading-note: 1.4;
+  --leading-notes: 1.45;
+
+  --container-page: 1120px;
+  --container-page-wide: 1520px;
 
   --radius-badge: 4px;
   --radius-small: 6px;
@@ -56,9 +94,26 @@
   --shadow-dialog: 0 16px 48px rgba(0, 0, 0, 0.24);
   --shadow-hairline: 0 0 0 1px rgba(0, 0, 0, 0.06);
   --shadow-sheet: 0 0 24px rgba(0, 0, 0, 0.16);
+  --shadow-node: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --shadow-node-needs: 0 0 0 1px var(--color-destructive), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --shadow-node-running: 0 0 0 2px var(--color-action), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --shadow-node-failed: 0 0 0 2px var(--color-destructive), 0 2px 6px rgba(0, 0, 0, 0.05);
+  --shadow-node-selected: 0 0 0 2px var(--color-action), 0 6px 16px rgba(0, 113, 227, 0.18);
+  --shadow-note: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.08);
+  --shadow-note-selected: 0 0 0 2px var(--color-action);
+  --shadow-arrow-tools: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.1);
+  --shadow-arrow-label: 0 0 0 1px var(--color-separator);
 
   --animate-progress-indeterminate: progress-indeterminate 1.5s infinite linear;
   --animate-progress-indeterminate-slow: progress-indeterminate 10s infinite linear;
+
+  --animate-step-pulse: step-pulse 1.2s ease-in-out infinite alternate;
+
+  @keyframes step-pulse {
+    to {
+      opacity: 0.3;
+    }
+  }
 
   @keyframes progress-indeterminate {
     from {
@@ -95,4 +150,31 @@
   &::before {
     content: "⚠︎ " / "Error: ";
   }
+}
+
+@utility grid-workflow {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@utility grid-choice {
+  grid-template-columns: auto 1fr auto;
+}
+
+@utility grid-input {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+
+@utility h-canvas {
+  block-size: max(420px, 100dvh - 280px);
+}
+
+@utility container-canvas {
+  container: canvas / size;
+}
+
+@utility flow-tokens {
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: var(--color-canvas-dot);
+  --xy-connectionline-stroke: var(--color-action);
+  --xy-connectionline-stroke-width: 1.5;
 }

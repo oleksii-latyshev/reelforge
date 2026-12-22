@@ -1,1 +1,1 @@
-export { TOPIC_MAX_LENGTH, TopicForm } from './components/topic-form';
+export { TopicForm } from './components/topic-form';
