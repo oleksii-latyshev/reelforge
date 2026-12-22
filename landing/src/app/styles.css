@@ -1,0 +1,237 @@
+@layer theme, base, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../";
+@source not "../core/recorded-run/*.json";
+
+@custom-variant hover (&:hover);
+@custom-variant current (&[aria-current]);
+@custom-variant concealed (&[hidden]);
+@custom-variant tall (@media (max-aspect-ratio: 1 / 1));
+@custom-variant compact (@media (max-width: 780px));
+@custom-variant stacked (@media (max-width: 1100px));
+@custom-variant plain (&:is([data-plain] *));
+@custom-variant live (&:is(html:not([data-plain]) *));
+
+@theme {
+  --spacing: 4px;
+
+  --color-paper: #fff;
+  --color-snow: #f5f5f7;
+  --color-night: #0b0b0d;
+  --color-graphite: #1d1d1f;
+  --color-stone: #5a5a60;
+  --color-mist: #b4b4ba;
+  --color-blue: #0071e3;
+  --color-blue-hover: #0064c8;
+  --color-link: #0062c4;
+  --color-pulse: #4da3ff;
+  --color-line: #36363d;
+  --color-card: #1c1c20;
+  --color-frost: rgb(255 255 255 / 16%);
+  --color-frost-strong: rgb(255 255 255 / 26%);
+  --color-veil: rgb(255 255 255 / 94%);
+  --color-play: rgb(11 11 13 / 72%);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-weight-brand: 650;
+
+  --text-code: 0.85em;
+  --text-small: 14px;
+  --text-ui: 15px;
+  --text-body: 17px;
+  --text-sub: 19px;
+  --text-lede: clamp(17px, 1.5vw, 21px);
+  --text-topic: clamp(17px, 1.6vw, 21px);
+  --text-words-tall: 18px;
+  --text-words: clamp(20px, 2vw, 29px);
+  --text-terminal: clamp(13px, 1.15vw, 17px);
+  --text-gigabytes: clamp(48px, 6vw, 84px);
+  --text-gigabytes-tall: 38px;
+  --text-hero: clamp(42px, 6.1vw, 92px);
+  --text-hero--line-height: 1.04;
+  --text-hero--letter-spacing: -0.03em;
+  --text-hero--font-weight: 700;
+  --text-section: clamp(34px, 4.6vw, 68px);
+  --text-section--line-height: 1.04;
+  --text-section--letter-spacing: -0.03em;
+  --text-section--font-weight: 700;
+
+  --leading-title: 1.3;
+  --leading-note: 1.4;
+  --leading-stage: 1.45;
+  --leading-terminal: 1.9;
+  --tracking-tight: -0.01em;
+  --tracking-figure: -0.04em;
+
+  --spacing-gutter: clamp(16px, 6.2vw, 120px);
+  --spacing-edge: clamp(16px, 4vw, 56px);
+  --spacing-band: clamp(72px, 10vw, 150px);
+  --spacing-mid-top: clamp(84px, 12vh, 130px);
+  --spacing-reels: clamp(12px, 1.8vw, 28px);
+  --spacing-terminal: clamp(20px, 2.6vw, 40px);
+  --spacing-columns: clamp(32px, 6vw, 100px);
+  --spacing-loose: clamp(40px, 5vw, 72px);
+  --spacing-stages: clamp(16px, 2vw, 32px);
+
+  --container-chapter: min(40vw, 620px);
+  --container-chapter-mid: min(860px, calc(100vw - 32px));
+  --container-chapter-plain: min(760px, 100% - 32px);
+  --container-lede: 34em;
+  --container-still: min(320px, 100%);
+  --container-film: min(320px, 100% - 32px);
+  --container-stage-card: min(76%, 300px);
+
+  --grid-template-columns-install: minmax(0, 2fr) minmax(0, 3fr);
+  --grid-template-columns-bar: 110px 1fr 70px;
+
+  --translate-opening: -23.1%;
+  --translate-opening-tall: -35.6%;
+
+  --radius-bar: 2px;
+  --radius-row: 10px;
+  --radius-card: 20px;
+  --radius-nav: 22px;
+  --radius-panel: 24px;
+  --radius-big: 26px;
+  --radius-topic: 28px;
+
+  --shadow-topic: 0 8px 30px rgb(0 0 0 / 10%);
+
+  --ease-lift: cubic-bezier(0.3, 0.7, 0, 1);
+  --default-transition-duration: 0.15s;
+  --default-transition-timing-function: ease;
+}
+
+@theme inline {
+  --color-ink: var(--ink, var(--color-graphite));
+  --color-soft: var(--soft, var(--color-stone));
+  --color-ground: var(--ground, var(--color-paper));
+
+  --animate-stage: stage var(--time) linear var(--play, running) both;
+  --animate-flow: flow 1.4s linear var(--way, normal) var(--play, running) infinite;
+  --animate-turn: turn 1s var(--turn) var(--play, running) both;
+
+  @keyframes stage {
+    from {
+      scale: 0 1;
+    }
+  }
+  @keyframes flow {
+    from {
+      stroke-dashoffset: 14;
+    }
+    to {
+      stroke-dashoffset: -100;
+    }
+  }
+  @keyframes turn {
+    0%,
+    100% {
+      background: transparent;
+      color: inherit;
+    }
+    12%,
+    88% {
+      background: var(--tone);
+      color: var(--color-paper);
+    }
+  }
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+  }
+  a {
+    text-decoration: none;
+  }
+  button {
+    min-height: 44px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+  }
+}
+
+@utility tone-night {
+  --ink: var(--color-snow);
+  --soft: var(--color-mist);
+  color: var(--color-snow);
+}
+@utility tone-lit {
+  --soft: var(--color-stone);
+  background-color: var(--color-snow);
+  color: var(--color-graphite);
+}
+@utility ground-night {
+  --ground: var(--color-night);
+}
+
+@utility transition-text {
+  transition: color 0.3s;
+}
+@utility transition-hidden {
+  transition: visibility 0s 0.25s;
+}
+
+@utility hold-motion {
+  --play: paused;
+}
+@utility flow-back {
+  --way: reverse;
+}
+@utility dash-flow {
+  stroke-dasharray: 14 100;
+}
+
+@utility system-row {
+  grid-template:
+    "web ask api save queue take worker run rack" 1fr
+    "agent ask api save queue take worker run rack" 1fr
+    / 1fr 4vw 1fr 4vw 1fr 4vw 1fr 4vw 1.55fr;
+}
+@utility system-column {
+  grid-template:
+    "web agent"
+    "ask ask" 48px
+    "api api"
+    "save save" 32px
+    "queue queue"
+    "take take" 32px
+    "worker worker"
+    "run run" 32px
+    "rack rack"
+    / 1fr 1fr;
+}
+@utility area-* {
+  grid-area: --value(
+    "web",
+    "agent",
+    "api",
+    "queue",
+    "worker",
+    "rack",
+    "ask",
+    "save",
+    "take",
+    "run"
+  );
+}

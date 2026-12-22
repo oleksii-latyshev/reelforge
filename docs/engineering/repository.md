@@ -59,17 +59,16 @@ The Python workspace's `package.json` scripts call `uv run --frozen` against the
 `bun run dev`. `build`, `check-types` and `test` run through Turborepo like the other workspaces.
 
 - The scroll position is the playhead of one 3D scene. Pictures, depth maps, narration, step times
-  and memory come from the recorded gallery runs (`src/recording.json`, `src/voice.json`,
-  `public/story/`).
+  and memory come from the recorded gallery runs (`src/core/recorded-run/`, `public/story/`).
 - The text is in the HTML, and CSS shows only the opening chapter until the script runs.
-- `src/story/scene.worker.ts` draws the 3D scene in a worker on an `OffscreenCanvas`, so three.js
-  never blocks the page. The page (`src/story/story.ts`) owns the playhead, the text, the sound and
-  the video, and sends the worker its state (`src/story/messages.ts`).
+- `src/sections/story/scene/scene.worker.ts` draws the 3D scene in a worker on an `OffscreenCanvas`,
+  so three.js never blocks the page. The page (`src/sections/story/playback/`) owns the playhead,
+  the text, the sound and the video, and sends the worker its state (`scene/messages.ts`).
 - Until the scene has loaded, the opening is a picture of its first frame,
-  `src/assets/opening-*.webp`. Take these pictures again when the opening pose, its pictures or the
-  canvas size rules change, or the switch to the live scene becomes visible.
+  `src/sections/opening/opening-*.webp`. Take these pictures again when the opening pose, its
+  pictures or the canvas size rules change, or the switch to the live scene becomes visible.
 - With reduced motion, without WebGL or without scripts the story is shown as ordinary sections.
-- "Under the hood" (`src/components/services.astro`) is a simplified
+- "Under the hood" (`src/sections/services/services.astro`) is a simplified
   [system shape](../architecture/overview.md#system-shape); change both together.
 - `public/demo/` replays recorded runs and shows the design of the workflow editor, unbuilt steps
   included; it generates nothing and says so. The real editor is in `apps/web`.

@@ -11,7 +11,8 @@
     },
     "landing": {
       "entry": ["src/pages/**/*.astro", "src/**/*.test.ts", "scripts/*.ts"],
-      "project": ["src/**/*.{ts,astro}", "scripts/**/*.ts"]
+      "project": ["src/**/*.{ts,astro}", "scripts/**/*.ts"],
+      "ignoreDependencies": ["tailwindcss"]
     },
     "scripts": {
       "entry": ["*.ts"],

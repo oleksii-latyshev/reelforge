@@ -9,18 +9,21 @@
     "lighthouse": "bunx @lhci/cli@0.18.0 collect && bunx @lhci/cli@0.18.0 assert",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview --port 4321",
     "site": "ASTRO_TELEMETRY_DISABLED=1 astro dev --port 4321",
-    "test": "vitest run"
+    "test": "bun test src"
   },
   "dependencies": {
     "astro": "7.5.2",
     "sharp": "0.35.6",
+    "tailwind-variants": "4.1.0",
     "three": "0.187.0"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "1.5.0",
     "@types/node": "26.6.11",
     "@types/three": "0.187.0",
-    "typescript": "^6.0.0",
-    "vitest": "5.1.2"
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.0"
   }
 }

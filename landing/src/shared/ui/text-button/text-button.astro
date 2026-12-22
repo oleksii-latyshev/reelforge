@@ -1,0 +1,14 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import { textButton } from './styles';
+
+type Props = Omit<HTMLAttributes<'a'> & HTMLAttributes<'button'>, 'class'> & {
+  tone?: 'nav' | 'link';
+  class?: string;
+};
+const { tone, class: layout, ...attributes } = Astro.props;
+const Control = attributes.href ? 'a' : 'button';
+const type = attributes.href ? undefined : 'button';
+---
+
+<Control type={type} {...attributes} class={textButton({ tone, class: layout })}><slot /></Control>

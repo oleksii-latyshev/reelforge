@@ -1,0 +1,8 @@
+---
+import { still } from './styles';
+
+type Props = { src: string; width: number; height: number; alt: string; size?: 'card' | 'full' };
+const { size, ...picture } = Astro.props;
+---
+
+<img class={still({ size })} {...picture} loading="lazy" />

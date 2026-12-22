@@ -1,0 +1,144 @@
+---
+import { steps, toneOf } from '@/core/recorded-run';
+import { duration } from '@/shared/helpers/format';
+import { band } from '@/shared/ui/band';
+import { Pill } from '@/shared/ui/pill';
+import { part, wireArea } from './styles';
+import Wire from './wire.astro';
+
+const parts = [
+  { id: 'web' as const, name: 'Web app', tech: 'React', text: 'You type a topic.', stages: '1 5' },
+  {
+    id: 'agent' as const,
+    name: 'AI agent',
+    tech: 'MCP',
+    text: 'Or Claude asks for you.',
+    stages: '1 5',
+  },
+  {
+    id: 'api' as const,
+    name: 'API',
+    tech: 'FastAPI',
+    text: 'Takes jobs, shares progress.',
+    stages: '1 2 5',
+  },
+  {
+    id: 'queue' as const,
+    name: 'Queue',
+    tech: 'SQLite',
+    text: 'Remembers every job.',
+    stages: '2 3 5',
+  },
+  {
+    id: 'worker' as const,
+    name: 'Worker',
+    tech: 'Python',
+    text: 'Does one job at a time.',
+    stages: '3 4 5',
+  },
+];
+const wires = [
+  {
+    id: 'ask' as const,
+    stages: '1 5',
+    returns: '5',
+    across: ['M0 25C55 25 45 50 100 50', 'M0 75C55 75 45 50 100 50'],
+    down: ['M25 0C25 55 50 45 50 100', 'M75 0C75 55 50 45 50 100'],
+  },
+  { id: 'save' as const, stages: '2 5', returns: '5', across: ['M0 50H100'], down: ['M50 0V100'] },
+  { id: 'take' as const, stages: '3 5', returns: '5', across: ['M0 50H100'], down: ['M50 0V100'] },
+  { id: 'run' as const, stages: '4', returns: '', across: ['M0 50H100'], down: ['M50 0V100'] },
+];
+const stages = [
+  {
+    title: 'Ask',
+    seconds: 5,
+    text: 'You type a topic, or an AI agent sends one through MCP. Both reach the same API.',
+  },
+  {
+    title: 'Queue',
+    seconds: 5,
+    text: 'The API saves the job and answers at once. Close the tab, and nothing is lost.',
+  },
+  {
+    title: 'Pick up',
+    seconds: 5,
+    text: 'A separate worker takes the next job. If a model crashes, the API stays up.',
+  },
+  {
+    title: 'Make',
+    seconds: steps.length,
+    text: 'The worker runs the steps in order. If one fails, the next try starts from it.',
+  },
+  {
+    title: 'Follow',
+    seconds: 5,
+    text: 'Progress streams back to the browser live. Your Mac or a webhook can tell you it’s done.',
+  },
+];
+const { frame, title, subtitle } = band({ ground: 'night' });
+const rack = part({ area: 'rack' });
+---
+
+<section
+  class={frame({ class: 'group/services data-away:hold-motion stacked:flex stacked:flex-col' })}
+  id="services"
+  data-section="services"
+  data-ground="night"
+>
+  <h2 class={title({ class: 'stacked:-order-2' })}>Small parts, one clear job each.</h2>
+  <p class={subtitle({ class: 'stacked:-order-2' })}>Behind the button is a small system, and all of it runs on one Mac. Follow a topic through it.</p>
+  <div class="mt-loose grid system-row items-center gap-y-5 stacked:mx-auto stacked:mt-4 stacked:mb-8 stacked:w-full stacked:max-w-140 stacked:system-column stacked:gap-x-3 stacked:gap-y-0">
+    {
+      parts.map((entry) => {
+        const styles = part({ area: entry.id });
+        return (
+          <div class={styles.frame()} data-stages={entry.stages}>
+            <b class={styles.name()}>{entry.name}</b>
+            <small class={styles.tech()}>{entry.tech}</small>
+            <p class="mt-3 mb-0 text-ui leading-note text-pretty">{entry.text}</p>
+          </div>
+        );
+      })
+    }
+    <div class={rack.frame()} data-stages="4">
+      <b class={rack.name()}>Steps</b>
+      <small class={rack.tech()}>MLX, Ollama, ffmpeg</small>
+      <ol class="mx-0 mt-3 mb-0 list-none p-0">
+        {
+          steps.map((step, i) => (
+            <li
+              class="-mx-2.5 flex justify-between gap-2 rounded-row px-2.5 py-1.5 text-small whitespace-nowrap tabular-nums motion-safe:group-data-lit/rack:animate-turn"
+              style={`--tone: ${toneOf(step)}; --turn: ${i}s`}
+            >
+              <span>{step.model}</span>
+              <span>{duration(step.seconds)}</span>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+    {
+      wires.map((wire) => (
+        <svg class={wireArea({ area: wire.id })} data-stages={wire.stages} data-return={wire.returns} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <Wire way="across" lines={wire.across} />
+          <Wire way="down" lines={wire.down} />
+        </svg>
+      ))
+    }
+  </div>
+  <ol class="relative mx-0 mt-loose mb-7 grid list-none grid-cols-5 gap-stages p-0 stacked:sticky stacked:top-15 stacked:z-1 stacked:-order-1 stacked:-mx-gutter stacked:mt-6 stacked:mb-0 stacked:flex stacked:snap-x stacked:snap-mandatory stacked:scroll-px-gutter stacked:overflow-x-auto stacked:bg-night stacked:px-gutter stacked:py-4 stacked:scrollbar-none" id="stages">
+    {
+      stages.map((stage) => (
+        <li class="stacked:shrink-0 stacked:grow-0 stacked:basis-stage-card stacked:snap-start">
+          <button type="button" class="group/stage flex h-full w-full flex-col px-0 pt-0 pb-2 text-left" style={`--time: ${stage.seconds}s`}>
+            <i class="mb-4.5 h-0.75 flex-none overflow-hidden rounded-bar bg-line before:block before:h-full before:origin-left before:scale-x-0 before:rounded-bar before:bg-snow group-current/stage:before:scale-x-100 motion-safe:group-data-running/services:group-current/stage:before:animate-stage" />
+            <b class="mb-1.5 text-sub text-soft transition-colors duration-300 group-hover/stage:text-ink group-current/stage:text-ink">{stage.title}</b>
+            <span class="text-ui leading-stage text-soft">{stage.text}</span>
+          </button>
+        </li>
+      ))
+    }
+  </ol>
+  <Pill tone="quiet" class="motion-reduce:hidden stacked:self-center" id="services-play" hidden>Pause</Pill>
+</section>

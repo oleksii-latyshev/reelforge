@@ -1,0 +1,111 @@
+---
+import { steps, toneOf, topic, voice } from '@/core/recorded-run';
+import { Pill } from '@/shared/ui/pill';
+import { Still } from '@/shared/ui/still';
+import { TextButton } from '@/shared/ui/text-button';
+import { chapter } from './styles';
+import { TOTAL_VH } from './timeline';
+
+const MAC_MEMORY_GB = 16;
+const left = chapter();
+const mid = chapter({ place: 'mid' });
+---
+
+<div class="relative h-(--length) plain:h-auto" id="track" data-section="story" style={`--length: ${TOTAL_VH + 100}vh`}>
+  <div
+    class="group/stage sticky top-0 h-svh overflow-hidden bg-(--sky,var(--color-paper)) data-night:tone-night plain:static plain:h-auto plain:overflow-visible plain:pt-18"
+    id="stage"
+  >
+    <div
+      class="opacity-(--shown) group-data-ready/stage:invisible group-data-ready/stage:transition-hidden plain:hidden"
+      data-opening
+    >
+      <slot name="opening" />
+    </div>
+    <canvas
+      class="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-250 group-data-ready/stage:opacity-100 plain:hidden"
+      id="world"
+      aria-hidden="true"></canvas>
+    <section class={left.frame()} data-chapter>
+      <h1 class="m-0 max-w-full font-display text-hero text-balance">Turn a topic into a short video.</h1>
+      <p class={left.lede()}>Reelforge writes the script, draws every scene, then adds a voice and captions. It all runs on your Mac, for free.</p>
+      <div class="flex max-w-full flex-wrap items-center gap-2">
+        <Pill size="big" class="pointer-events-auto" href="demo/index.html">Try the demo</Pill>
+        <TextButton tone="link" class="pointer-events-auto tall:hidden" data-how>See how it works</TextButton>
+      </div>
+      <Still src="media/octopus-1.jpg" width={576} height={1024} alt="A small orange octopus in a teal bandana, from a video made by Reelforge" />
+    </section>
+    <section class={mid.frame()} data-chapter data-away>
+      <h2 class={mid.title()}>It starts with one sentence.</h2>
+      <p class={mid.lede()}>A language model on your Mac turns the topic into short scenes.</p>
+      <div class="flex min-h-14 max-w-full items-center rounded-topic bg-paper px-6.5 text-topic font-medium whitespace-nowrap shadow-topic">
+        <span id="typed">{topic}</span><i class="ml-0.75 h-6 w-0.5 bg-blue"></i>
+      </div>
+    </section>
+    <section class={mid.frame()} data-chapter data-away>
+      <h2 class={mid.title()}>Every scene gets a picture.</h2>
+      <p class={mid.lede()}>FLUX draws them one by one, about 80 seconds each. This is the slow part.</p>
+      <Still src="media/octopus-2.jpg" width={576} height={1024} alt="Scene 2: the octopus holding two hearts" />
+    </section>
+    <section class={left.frame()} data-chapter data-away>
+      <h2 class={left.title()}>A flat picture gets depth.</h2>
+      <p class={left.lede()}>Another model works out how far away everything is: white is near, black is far. This relief is built from its real depth map.</p>
+      <Still src="media/octopus-depth-1.jpg" width={576} height={1024} alt="Depth map of scene 1: the octopus is white, the background is black" />
+    </section>
+    <section class={left.frame()} data-chapter data-away>
+      <h2 class={left.title()}>So the camera can move.</h2>
+      <p class={left.lede()}>Near things shift more than far ones, and a still picture becomes a shot. All six shots took 44 seconds.</p>
+    </section>
+    <section class={left.frame()} data-chapter data-away>
+      <h2 class={left.title()}>A voice reads it. Captions keep time.</h2>
+      <p class="m-0 max-w-lede text-words leading-note font-semibold text-pretty text-snow tall:text-words-tall plain:text-ink" id="words">
+        {voice.words.map((word) => <><span class="opacity-32 data-said:opacity-100 plain:opacity-100">{word.text}</span>{' '}</>)}
+      </p>
+      <Pill tone="quiet" class="pointer-events-auto max-w-full self-start" id="listen">Listen to this scene</Pill>
+    </section>
+    <section class={left.frame()} data-chapter data-away>
+      <h2 class={left.title()}>Ten minutes later, it’s a video.</h2>
+      <p class={left.lede()}>39.6 seconds long, made in 10 minutes 20 seconds on a MacBook Pro with M1 Pro and 16 GB of memory.</p>
+      <Pill tone="quiet" class="pointer-events-auto max-w-full self-start" id="sound">Play with sound</Pill>
+    </section>
+    <section class={left.frame()} data-chapter data-away>
+      <h2 class={left.title()}>One heavy model at a time.</h2>
+      <p class={left.lede()}>Each model loads, does its work and leaves. That is how the whole run fits in a 16 GB Mac.</p>
+      <div class="flex min-h-30 max-w-full flex-col tall:min-h-0 tall:flex-row tall:items-baseline tall:gap-3 plain:hidden" aria-hidden="true">
+        <b class="text-gigabytes leading-none tracking-figure tabular-nums tall:text-gigabytes-tall tall:whitespace-nowrap" id="gb">0 GB</b>
+        <span class="mt-2 text-sub font-medium text-soft tall:m-0 tall:text-ui" id="who"></span>
+      </div>
+      <ul class="m-0 max-w-full list-none p-0 live:sr-only plain:w-full">
+        {
+          steps.map((step) => (
+            <li class="plain:grid plain:grid-cols-bar plain:items-center plain:gap-3 plain:py-1.5 plain:text-ui">
+              <span>{step.name}</span>
+              <i
+                class="w-(--share) bg-(--tone) plain:block plain:h-5 plain:rounded-md"
+                style={`--share: ${(step.peak / MAC_MEMORY_GB) * 100}%; --tone: ${toneOf(step)}`}
+              />
+              <span>{step.peak.toFixed(1)} GB</span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+    <section class={mid.frame()} data-chapter data-away>
+      <h2 class={mid.title()}>Change any step.</h2>
+      <p class={mid.lede()}>In the workflow editor you swap a model, add a step or leave a note. Its design is in the demo, ready to click through.</p>
+      <Still size="full" src="media/editor.jpg" width={2000} height={1056} alt="Design of the workflow editor: connected steps from topic to final video" />
+    </section>
+    <video
+      class="pointer-events-none absolute top-0 left-0 z-1 h-(--height) w-(--width) rounded-(--radius) bg-black object-cover opacity-(--shown) transform-(--place) plain:pointer-events-auto plain:static plain:mx-auto plain:mt-0 plain:mb-14 plain:block plain:h-auto plain:w-film plain:transform-none plain:rounded-card plain:opacity-100"
+      id="film"
+      style="--shown: 0; --width: 576px; --height: 1024px"
+      src="media/octopus.mp4"
+      width="576"
+      height="1024"
+      muted
+      loop
+      playsinline
+      preload="none"
+      aria-label="Why octopuses have three hearts"></video>
+  </div>
+</div>

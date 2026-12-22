@@ -1,0 +1,15 @@
+---
+import { band } from '@/shared/ui/band';
+import { Pill } from '@/shared/ui/pill';
+
+const { frame, title } = band({ ground: 'night' });
+---
+
+<section class={frame({ class: 'flex flex-col items-center gap-5 text-center' })} data-ground="night">
+  <h2 class={title()}>See a run for yourself.</h2>
+  <p class="m-0 text-sub text-pretty text-soft">Pick a topic and watch each step replay in the browser. Nothing to install.</p>
+  <div class="flex flex-wrap items-center gap-2">
+    <Pill size="big" href="demo/index.html">Try the demo</Pill>
+    <Pill size="big" tone="quiet" href="https://github.com/oleksii-latyshev/reelforge">View on GitHub</Pill>
+  </div>
+</section>

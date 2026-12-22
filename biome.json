@@ -93,17 +93,6 @@
   },
   "overrides": [
     {
-      "includes": ["**/*.astro"],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "noUnusedImports": "off",
-            "noUnusedVariables": "off"
-          }
-        }
-      }
-    },
-    {
       "includes": ["**/vite.config.ts", "**/astro.config.ts", "**/playwright.config.ts"],
       "linter": {
         "rules": {
@@ -542,6 +531,17 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.astro"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedImports": "off",
+            "noUnusedVariables": "off"
           }
         }
       }

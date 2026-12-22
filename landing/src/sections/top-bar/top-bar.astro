@@ -1,0 +1,23 @@
+---
+import { Pill } from '@/shared/ui/pill';
+import { TextButton } from '@/shared/ui/text-button';
+---
+
+<header
+  class="fixed inset-x-0 top-0 z-5 flex items-center justify-between px-edge py-3 text-ink transition-text data-night:ground-night data-night:tone-night data-solid:bg-veil data-night:data-solid:bg-night"
+  data-section="top-bar"
+>
+  <a class="flex items-center gap-2.5 text-body font-brand text-inherit" href="./">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+      <rect width="28" height="28" rx="8" fill="currentColor"></rect>
+      <path d="M11 9l8 5-8 5z" class="fill-ground"></path>
+    </svg>Reelforge
+  </a>
+  <nav class="flex items-center gap-2" aria-label="Page">
+    <TextButton class="compact:hidden" data-how>How it works</TextButton>
+    <TextButton class="compact:hidden" href="#videos">Videos</TextButton>
+    <TextButton class="compact:hidden" href="#services">Under the hood</TextButton>
+    <TextButton href="https://github.com/oleksii-latyshev/reelforge">GitHub</TextButton>
+    <Pill href="demo/index.html">Try the demo</Pill>
+  </nav>
+</header>

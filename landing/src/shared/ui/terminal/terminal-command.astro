@@ -1,0 +1,9 @@
+---
+import { terminal } from './styles';
+
+type Props = { label: string; id?: string };
+const { label, id } = Astro.props;
+const { command } = terminal();
+---
+
+<pre id={id} tabindex="0" role="region" aria-label={label} class={command()}><code><slot /></code></pre>
