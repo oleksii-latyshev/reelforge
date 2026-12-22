@@ -45,12 +45,13 @@ using Ollama structured output with the model's JSON schema; `topic`, `motion: p
 15–30 words that lists only what can be seen (kind, colours, clothing, one distinctive detail) and
 for each `image_prompt` to show the character, named only by its kind, so the keyframes repeat one
 exact description. Each narration is 90–130 characters, a limit in the schema that Ollama enforces
-while the model writes; Qwen3 8B ignores word counts in the prompt. Thinking is off (`think:
-false`). An answer is rejected when it is not valid JSON, has fewer than 6 or more than 8 scenes, or
-its narration would not take 30–45 s to speak at Kokoro's measured 3.0 words a second (90–135 words
-in total; [benchmarks](../engineering/benchmarks.md)). A rejected answer is retried with the answer
-and the reason, up to 3 attempts; then the step fails with the last reason. The model is unloaded
-(`keep_alive: 0`) when the step ends, also on failure.
+while the model writes; Qwen3 8B ignores word counts in the prompt. The limit can cut a narration in
+mid-sentence: the unfinished tail is dropped, and a narration without one whole sentence is
+rejected. Thinking is off (`think: false`). An answer is also rejected when it is not valid JSON,
+has fewer than 6 or more than 8 scenes, or its narration would not take 30–45 s to speak at Kokoro's
+measured 3.0 words a second (90–135 words in total; [benchmarks](../engineering/benchmarks.md)). A
+rejected answer is retried with the answer and the reason, up to 3 attempts; then the step fails
+with the last reason. The model is unloaded (`keep_alive: 0`) when the step ends, also on failure.
 
 The node's `instructions` param is the user's own text. It goes after Reelforge's rules in the
 system prompt, in every attempt, and the model is told to follow it only as far as the rules hold.

@@ -47,7 +47,7 @@ def write_voice(job_dir: Path) -> None:
 
 
 def draft(scenes: int = 6, words_per_scene: int = 15, word: str = "octopus") -> str:
-    narration = " ".join([word] * words_per_scene)
+    narration = " ".join([word] * words_per_scene) + "."
     return json.dumps(
         {
             "character": "a small orange cartoon octopus",
@@ -55,3 +55,9 @@ def draft(scenes: int = 6, words_per_scene: int = 15, word: str = "octopus") -> 
             "scenes": [{"narration": narration, "image_prompt": "a reef"}] * scenes,
         }
     )
+
+
+def draft_with_narration(narration: str) -> str:
+    answer = json.loads(draft(scenes=7))
+    answer["scenes"][3] = {"narration": narration, "image_prompt": "a reef"}
+    return json.dumps(answer)
