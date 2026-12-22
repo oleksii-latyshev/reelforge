@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'bun:test';
-import { nodeTypes } from '../dev/mock-workflow.js';
-import { previewPrompt, STYLE_PRESETS } from './style-presets.js';
+import recorded from '../../../../../dev/mock-workflow.json' with { type: 'json' };
+import { previewPrompt, STYLE_PRESETS } from '.';
 
-const style = nodeTypes.find(({ type }) => type === 'keyframes')?.params.properties?.style;
-const text = (own: string) =>
-  previewPrompt(style?.prompt ?? '', own)
+const style = recorded.nodes.find(({ type }) => type === 'keyframes')?.params.properties?.style;
+function text(own: string) {
+  return previewPrompt(style?.prompt ?? '', own)
     .map((part) => (part.open ? `[${part.text}]` : part.text))
     .join('');
+}
 
 describe('previewPrompt', () => {
   it('names what the script fills in', () => {

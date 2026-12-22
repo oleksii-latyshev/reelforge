@@ -5,6 +5,7 @@ import type { SavedWorkflowSchema, SavedWorkflowSummarySchema } from './schemas/
 
 export type { ApiRequest, ApiResponse } from './api';
 export { Api } from './api';
+export type { Node, NodeTypeModel as NodeType } from './bindings/openapi';
 export { API_NOT_RUNNING, apiErrorMessage } from './error-message';
 export type { ApiFailure } from './errors';
 export { ApiDecodeError, ApiUnreachable, isApiFailure } from './errors';

@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useRef, useState } from 'react';
 import { isFinal, type Job } from '@/core/api';
+import { StepLibrary } from '@/features/workflow-editor';
 import type { NodeType } from './api.js';
 import {
   type Arrow,
@@ -23,7 +24,6 @@ import {
   writeNote,
 } from './note-edits.js';
 import { NotePanel } from './note-panel.js';
-import { StepLibrary } from './step-library.js';
 import { StepPanel } from './step-panel.js';
 import { tidyUp } from './tidy-up.js';
 import { useJobSteps } from './use-critiques.js';

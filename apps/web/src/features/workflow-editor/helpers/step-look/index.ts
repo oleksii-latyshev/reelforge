@@ -1,10 +1,8 @@
-// How a step type looks: its icon and the kind of work it does (docs/product/design.md › Step).
+type Tone = 'start' | 'story' | 'picture' | 'sound' | 'video';
 
-import './step-look.css';
-import type { NodeType } from './api.js';
+type Look = { readonly tone: Tone; readonly icon: string };
 
-// Presentation only: a step type without an entry gets the neutral colour and a plain square.
-const LOOKS: Record<string, { tone: string; icon: string }> = {
+const LOOKS: Readonly<Record<string, Look | undefined>> = {
   topic: { tone: 'start', icon: 'M2.5 3.5h11v7.5h-6l-3 2.5V11h-2z' },
   script: { tone: 'story', icon: 'M10.5 2.5l3 3-7.5 7.5H3v-3z' },
   agent: {
@@ -22,7 +20,8 @@ const LOOKS: Record<string, { tone: string; icon: string }> = {
   motion: { tone: 'video', icon: 'M2.5 4.5h8v7h-8zM10.5 7l3-1.8v5.6l-3-1.8' },
   assemble: { tone: 'video', icon: 'M2.5 3h11v10h-11zM5 3v10M11 3v10M2.5 8H5M11 8h2.5' },
 };
-const PLAIN = { tone: 'start', icon: 'M3.5 3.5h9v9h-9z' };
+
+const PLAIN_LOOK: Look = { tone: 'start', icon: 'M3.5 3.5h9v9h-9z' };
 
 const KINDS = [
   ['start', 'Start'],
@@ -32,29 +31,15 @@ const KINDS = [
   ['video', 'Video'],
 ] as const;
 
-function lookOf(type: string): { tone: string; icon: string } {
-  return LOOKS[type] ?? PLAIN;
+export function lookOf(type: string): Look {
+  return LOOKS[type] ?? PLAIN_LOOK;
 }
 
-export function toneOf(type: string): string {
-  return lookOf(type).tone;
-}
-
-/** The types under the name of their kind, kinds without types left out. */
-export function byKind(types: NodeType[]): { kind: string; types: NodeType[] }[] {
+export function byKind<Entry extends { readonly type: string }>(
+  types: readonly Entry[],
+): { kind: string; types: Entry[] }[] {
   return KINDS.map(([tone, kind]) => ({
     kind,
-    types: types.filter(({ type }) => toneOf(type) === tone),
+    types: types.filter(({ type }) => lookOf(type).tone === tone),
   })).filter((group) => group.types.length > 0);
-}
-
-/** Takes its colours from the closest `data-tone`. */
-export function StepIcon({ type }: { type: string }) {
-  return (
-    <span className="canvas-step-icon">
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d={lookOf(type).icon} />
-      </svg>
-    </span>
-  );
 }
