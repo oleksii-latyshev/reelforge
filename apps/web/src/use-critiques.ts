@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Job, Step } from '@/core/api';
-import type { Workflow } from './api.js';
+import type { Workflow } from '@/core/workflow-draft';
 import { type Critique, getCritique } from './critique.js';
 
 /** The steps of the job on screen and what its critics answered; none for a changed workflow. */

@@ -1,6 +1,5 @@
 import type { Node, NodeProps } from '@xyflow/react';
-import type { Note } from './api.js';
-import { canvasId, NOTE_SIZE } from './note-edits.js';
+import { canvasId, NOTE_SIZE, type Note } from '@/core/workflow-draft';
 import type { StepNode } from './workflow-step.js';
 
 export type NoteNode = Node<{ text: string }, 'note'>;

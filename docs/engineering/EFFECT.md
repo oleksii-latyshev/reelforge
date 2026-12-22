@@ -52,7 +52,7 @@ type SavedWorkflowsServiceShape = {
 export class SavedWorkflowsService extends Context.Service<
   SavedWorkflowsService,
   SavedWorkflowsServiceShape
->()('features/saved-workflows/SavedWorkflowsService') {
+>()('core/workflow-draft/SavedWorkflowsService') {
   static readonly layer = Layer.effect(
     SavedWorkflowsService,
     Effect.gen(function* () {
@@ -131,8 +131,10 @@ are added as Schema checks, mirroring the Pydantic validation.
 
 ## 5. State: atoms
 
-Atoms are the state layer. Each feature builds its runtime in `model/runtime.ts` from its own
-service layers on top of `CoreLive` (all `core/*` live layers, exported by `@/core/runtime`):
+Atoms are the state layer. Each slice with services builds its runtime in `model/runtime.ts` from
+its own service layers on top of `CoreLive` (all `core/*` live layers, exported by
+`@/core/runtime`). When the services belong to a core slice, that slice exports the runtime and the
+features build their atoms on it (`draftRuntime` of `core/workflow-draft`):
 
 ```ts
 import { Layer } from 'effect';

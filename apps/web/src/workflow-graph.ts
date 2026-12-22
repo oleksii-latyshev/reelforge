@@ -2,13 +2,10 @@
 
 import type { Step, StepStatus } from '@/core/api';
 import { sceneText } from '@/core/current-job';
+import { type NodeType, STEP_WIDTH, stepName, stepOf, type Workflow } from '@/core/workflow-draft';
 import { formatMemory, formatSeconds } from '@/shared/helpers/format';
-import type { NodeType, Workflow, WorkflowEdge, WorkflowNode } from './api.js';
 import type { Critique } from './critique.js';
 
-export const STEP_WIDTH = 176;
-/** Without and with the status line that a job adds. */
-export const STEP_HEIGHT = { idle: 72, run: 96 };
 const MARGIN = 32;
 const EDGE = 16;
 /** The room the editing bar takes above a step. */
@@ -34,21 +31,13 @@ export type CanvasStep = {
 type Size = { width: number; height: number };
 type Viewport = { x: number; y: number; zoom: number };
 
-export type Connection = {
-  id: string;
-  source: string;
-  target: string;
-  /** The round limit of an arrow that closes a loop; null for any other. */
-  rounds: number | null;
-};
-
 /**
  * The workflow's steps with their names and models and, for a job, how far each one is and what
  * each finished critic scored.
  */
 export function canvasSteps(
   workflow: Workflow,
-  types: NodeType[],
+  types: readonly NodeType[],
   steps: readonly Step[],
   critiques: Record<string, Critique> = {},
 ): CanvasStep[] {
@@ -107,41 +96,12 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** The step's title, numbered when it is not the first of its type ("Voice 2"). */
-export function stepName(node: WorkflowNode, types: NodeType[]): string {
-  const title = types.find((type) => type.type === node.type)?.title ?? node.type;
-  const number = node.id.startsWith(`${node.type}-`) ? node.id.slice(node.type.length + 1) : '';
-  return /^\d+$/.test(number) ? `${title} ${number}` : title;
-}
-
 /** What a screen reader says for a step. */
 export function stepLabel({ title, subtitle, cloud, run }: CanvasStep): string {
   const status = run?.status === 'done' && run.detail !== 'Done' ? `Done, ${run.detail}` : null;
   return [title, subtitle, cloud ? 'cloud' : null, status ?? run?.detail]
     .filter((part) => part)
     .join(', ');
-}
-
-/**
- * One connection per pair of joined steps. A connection that a longer path already implies (the
- * script goes to almost every step) is left out, except at the selected step, which shows all.
- */
-export function connections(workflow: Workflow, selected: string | null): Connection[] {
-  const pairs = new Map<string, Connection>();
-  for (const edge of workflow.edges) {
-    const { source, target } = ends(edge);
-    const id = `${source}-${target}`;
-    pairs.set(id, { id, source, target, rounds: edge.max_rounds });
-  }
-  const all = [...pairs.values()];
-  const next = nextSteps(workflow);
-  return all.filter(
-    ({ source, target, rounds }) =>
-      rounds !== null ||
-      source === selected ||
-      target === selected ||
-      !(next.get(source) ?? []).some((step) => step !== target && reaches(next, step, target)),
-  );
 }
 
 /** The round limit of every step in a loop, by step id: the critic and the step it sends back to. */
@@ -156,47 +116,6 @@ export function loopRounds(workflow: Workflow): Map<string, number> {
           ],
     ),
   );
-}
-
-/** Whether a run ends with a video: only a step that makes one gives it. */
-export function makesVideo(workflow: Workflow, types: NodeType[]): boolean {
-  return workflow.nodes.some((node) => {
-    const type = types.find((candidate) => candidate.type === node.type);
-    return Object.values(type?.outputs ?? {}).includes('Video');
-  });
-}
-
-/** The step of a port written `node.port`. */
-export function stepOf(port: string): string {
-  return port.split('.')[0] ?? port;
-}
-
-function ends(edge: WorkflowEdge): { source: string; target: string } {
-  return { source: stepOf(edge.from), target: stepOf(edge.to) };
-}
-
-/** Step → the steps it goes to, without the arrows that close a loop. */
-export function nextSteps(workflow: Workflow): Map<string, string[]> {
-  const next = new Map<string, string[]>();
-  for (const edge of workflow.edges) {
-    if (edge.max_rounds !== null) continue;
-    const { source, target } = ends(edge);
-    next.set(source, [...(next.get(source) ?? []), target]);
-  }
-  return next;
-}
-
-/** Whether `goal` is `start` or comes after it. */
-export function reaches(next: Map<string, string[]>, start: string, goal: string): boolean {
-  const seen = new Set<string>();
-  const stack = [start];
-  for (let step = stack.pop(); step !== undefined; step = stack.pop()) {
-    if (step === goal) return true;
-    if (seen.has(step)) continue;
-    seen.add(step);
-    stack.push(...(next.get(step) ?? []));
-  }
-  return false;
 }
 
 /** Too narrow for the panel beside the graph: it opens as a sheet over it. */
@@ -232,7 +151,11 @@ export function reveal(
 
 /** The whole graph in the middle or, when that is too small to read, its start at the left. */
 export function fitViewport(
-  steps: { position: { x: number; y: number }; width?: number; height?: number }[],
+  steps: readonly {
+    readonly position: { readonly x: number; readonly y: number };
+    readonly width?: number;
+    readonly height?: number;
+  }[],
   stepHeight: number,
   canvas: Size,
 ): Viewport {

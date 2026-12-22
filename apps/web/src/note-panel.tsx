@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import './step-panel.css';
-import type { Note } from './api.js';
-import { canvasId, NOTE_MAX_LENGTH } from './note-edits.js';
+import { canvasId, NOTE_MAX_LENGTH, type Note } from '@/core/workflow-draft';
 
 type Props = {
   /** Null while no note is selected. */

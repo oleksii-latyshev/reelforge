@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 import type { Job, Step } from '@/core/api';
 import { applyEvent } from '@/core/current-job';
+import { STEP_HEIGHT } from '@/core/workflow-draft';
 import { defaultWorkflow, jobWorkflow, nodeTypes } from '../dev/mock-workflow.js';
-import type { Workflow } from './api.js';
 import {
   canvasSteps,
-  connections,
   fitViewport,
   freeArea,
   MIN_READABLE_ZOOM,
   reveal,
   runDetail,
-  STEP_HEIGHT,
   stepLabel,
 } from './workflow-graph.js';
 
@@ -30,8 +28,6 @@ function step(overrides: Partial<Step> = {}): Step {
 }
 
 const measured = step({ status: 'done', seconds: 565, peak_memory_mb: 10854 });
-const pairs = (workflow: Workflow, selected: string | null = null) =>
-  connections(workflow, selected).map(({ id }) => id);
 
 describe('canvasSteps', () => {
   it('names every node of the default workflow and its model from the registry', () => {
@@ -132,36 +128,6 @@ describe('a critic', () => {
 
   it('shows its time and memory while its answer is not read', () => {
     expect(runDetail(done)).toBe('34 s · 6.1 GB');
-  });
-});
-
-describe('connections', () => {
-  it('leaves out what a longer path implies', () => {
-    expect(pairs(defaultWorkflow())).toEqual([
-      'topic-script',
-      'script-keyframes',
-      'keyframes-depth',
-      'script-voice',
-      'voice-subtitles',
-      'depth-motion',
-      'voice-motion',
-      'motion-assemble',
-      'subtitles-assemble',
-    ]);
-  });
-
-  it('shows every connection of the selected step', () => {
-    expect(pairs(defaultWorkflow(), 'assemble')).toEqual(
-      expect.arrayContaining(['script-assemble', 'voice-assemble']),
-    );
-    expect(pairs(defaultWorkflow(), 'script')).toHaveLength(13);
-  });
-
-  it('keeps a loop back and does not follow it', () => {
-    const workflow = defaultWorkflow();
-    const back = { from: 'motion.clips', to: 'keyframes.notes', max_rounds: 3 };
-    const looped = { ...workflow, edges: [...workflow.edges, back] };
-    expect(pairs(looped)).toEqual([...pairs(workflow), 'motion-keyframes']);
   });
 });
 

@@ -1,10 +1,8 @@
-import type { NodeType, Workflow } from './api.js';
-import { inputsOf, makers } from './graph-edits.js';
-import { stepName } from './workflow-graph.js';
+import { inputsOf, makers, type NodeType, stepName, type Workflow } from '@/core/workflow-draft';
 
 type Props = {
   workflow: Workflow;
-  types: NodeType[];
+  types: readonly NodeType[];
   id: string;
   locked: boolean;
   onConnect: (to: string, from: string | null) => void;

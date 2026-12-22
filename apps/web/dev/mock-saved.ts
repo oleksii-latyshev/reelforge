@@ -2,7 +2,7 @@
 // also checks every step, model and setting.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Workflow } from '../src/api.js';
+import type { Workflow } from '../src/core/workflow-draft/types';
 
 type SavedWorkflow = { id: string; name: string; updated_at: string; workflow: Workflow };
 
