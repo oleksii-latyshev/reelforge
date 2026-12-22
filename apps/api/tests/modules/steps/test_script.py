@@ -6,7 +6,7 @@ from reelforge.modules.providers import LLMError
 from reelforge.modules.steps import Script, ScriptError, ScriptRequest, run_script
 from reelforge.modules.steps.domain.script import SYSTEM_PROMPT, ScriptDraft
 from reelforge.modules.steps.service.script import generate_script
-from tests.modules.steps.builders import draft
+from tests.modules.steps.builders import draft, draft_with_narration
 from tests.modules.steps.fakes import BrokenLLM, FakeLLM
 
 
@@ -67,6 +67,46 @@ def test_out_of_range_answers_fail_after_bounded_attempts(answer: str, reason: s
 
     assert reason in str(failure.value)
     assert len(llm.prompts) == 3
+
+
+WHOLE = "An octopus has three hearts, and two of them stop beating each time it swims away to hunt."
+
+
+@pytest.mark.parametrize(
+    ("written", "kept"),
+    [
+        (f"{WHOLE} What do you think? Do\u00a0", f"{WHOLE} What do you think?"),
+        (f"{WHOLE} It pumps 3.5", WHOLE),
+        (f"{WHOLE} ", WHOLE),
+        (f"{WHOLE[:-1]}!”", f"{WHOLE[:-1]}!”"),
+        (f"{WHOLE[:-1]}…", f"{WHOLE[:-1]}…"),
+    ],
+)
+def test_an_unfinished_last_sentence_is_dropped(written: str, kept: str) -> None:
+    llm = FakeLLM(draft_with_narration(written))
+
+    script = generate_script("topic", llm)
+
+    assert script.scenes[3].narration == kept
+    assert len(llm.prompts) == 1
+
+
+@pytest.mark.parametrize(
+    ("written", "ending"),
+    [
+        (f"Bees collect nectar. {WHOLE[:-3]}", "swims away to hu"),
+        (f"{WHOLE[:-1]} and to the n", "to hunt and to the n"),
+        (" " * 90, ""),
+    ],
+)
+def test_a_scene_without_enough_whole_sentences_is_written_again(written: str, ending: str) -> None:
+    llm = FakeLLM(draft_with_narration(written), draft())
+
+    generate_script("topic", llm)
+
+    assert "scenes.3.narration" in llm.prompts[1]
+    assert "stops in mid-sentence" in llm.prompts[1]
+    assert f'{ending}";' in llm.prompts[1]
 
 
 def test_provider_error_fails_at_once() -> None:

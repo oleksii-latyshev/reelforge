@@ -1,10 +1,11 @@
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from reelforge.modules.steps.domain.problems import NarrationLengthError
+from reelforge.modules.steps.domain.problems import NarrationLengthError, UnfinishedNarrationError
 
 MIN_SCENES = 6
 MAX_SCENES = 8
@@ -16,6 +17,8 @@ MAX_WORDS = round(MAX_SECONDS * WORDS_PER_SECOND)
 TARGET_WORDS = (MIN_WORDS + MAX_WORDS) // 2
 NARRATION_MIN_CHARS = 90
 NARRATION_MAX_CHARS = 130
+SENTENCE_END = re.compile(r"[.!?\u2026][\"'\u201d\u2019)]*(?=\s|$)")
+CUT_ENDING_CHARS = 30
 MAX_ATTEMPTS = 3
 DEFAULT_SEED = 42
 
@@ -34,9 +37,24 @@ class Script(BaseModel):
     scenes: list[Scene] = Field(min_length=MIN_SCENES, max_length=MAX_SCENES)
 
 
+def whole_sentences(narration: str) -> str:
+    text = narration.strip()
+    end = max((match.end() for match in SENTENCE_END.finditer(text)), default=0)
+    if text and end == len(text):
+        return text
+    if end < NARRATION_MIN_CHARS:
+        raise UnfinishedNarrationError(text[-CUT_ENDING_CHARS:], NARRATION_MAX_CHARS)
+    return text[:end]
+
+
 class DraftScene(BaseModel):
     narration: str = Field(min_length=NARRATION_MIN_CHARS, max_length=NARRATION_MAX_CHARS)
     image_prompt: str = Field(min_length=1)
+
+    @field_validator("narration")
+    @classmethod
+    def ends_with_a_whole_sentence(cls, narration: str) -> str:
+        return whole_sentences(narration)
 
 
 class ScriptDraft(BaseModel):

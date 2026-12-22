@@ -12,6 +12,14 @@ class NarrationLengthError(ValueError):
         )
 
 
+class UnfinishedNarrationError(ValueError):
+    def __init__(self, ending: str, max_chars: int) -> None:
+        super().__init__(
+            f'the narration stops in mid-sentence, at "{ending}"; write shorter sentences that '
+            f"end before {max_chars} characters"
+        )
+
+
 class WeakestSceneError(ValueError):
     def __init__(self, weakest: int, scenes: int) -> None:
         super().__init__(f"weakest_scene is {weakest}, but the script has {scenes} scenes")
