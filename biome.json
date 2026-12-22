@@ -103,16 +103,6 @@
       }
     },
     {
-      "includes": ["tests/e2e/**"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noUndeclaredEnvVars": "off"
-          }
-        }
-      }
-    },
-    {
       "includes": ["tsconfig*.json", ".vscode/*.json"],
       "json": {
         "parser": {
@@ -121,14 +111,7 @@
       }
     },
     {
-      "includes": [
-        "apps/web/src/app/**",
-        "apps/web/src/screens/**",
-        "apps/web/src/features/**",
-        "apps/web/src/core/**",
-        "apps/web/src/shared/**",
-        "apps/web/e2e/**"
-      ],
+      "includes": ["apps/web/src/**", "apps/web/e2e/**"],
       "plugins": ["./biome/plugins/function-declarations.grit"],
       "linter": {
         "rules": {
@@ -187,11 +170,7 @@
     },
     {
       "includes": [
-        "apps/web/src/app/**",
-        "apps/web/src/screens/**",
-        "apps/web/src/features/**",
-        "apps/web/src/core/**",
-        "apps/web/src/shared/**",
+        "apps/web/src/**",
         "!apps/web/src/app/**",
         "!apps/web/src/**/*.test.ts",
         "!apps/web/src/**/*.test.tsx",
@@ -338,12 +317,7 @@
       }
     },
     {
-      "includes": [
-        "apps/landing/src/app/**",
-        "apps/landing/src/sections/**",
-        "apps/landing/src/core/**",
-        "apps/landing/src/shared/**"
-      ],
+      "includes": ["apps/landing/src/**"],
       "plugins": ["./biome/plugins/function-declarations.grit"],
       "linter": {
         "rules": {
