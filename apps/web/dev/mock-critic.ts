@@ -3,7 +3,10 @@
 
 import type { JobModel as Job, StepModel as Step } from '../src/core/api/bindings/openapi';
 import type { Workflow } from '../src/core/workflow-draft/types';
-import type { Critique, LoopResult } from '../src/critique.js';
+import type {
+  Critique,
+  LoopResult,
+} from '../src/features/workflow-editor/services/critique-schemas';
 
 const SCORES = [6, 9, 10];
 const NOTES =

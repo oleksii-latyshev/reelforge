@@ -87,9 +87,9 @@ landing/src/
 - **Python owns jobs, workflows and their rules.** The web app renders results and captures input.
   A rule the UI needs without a round trip lives once in a feature `helpers/` and names its Python
   counterpart.
-- The Python API is fully on these layers. Web and landing code outside them is legacy that has not
-  moved yet; it only shrinks: a change to a legacy file moves that file to its layer, or leaves the
-  file no worse.
+- The Python API and the web app are fully on these layers. Landing code outside them is legacy that
+  has not moved yet; it only shrinks: a change to a legacy file moves that file to its layer, or
+  leaves the file no worse.
 
 ## 2. Style
 
@@ -171,8 +171,8 @@ landing/src/
 ## 4. React, Astro and UI
 
 - Function components declared with `function`, `type Props`. No classes.
-- No `useEffect` for loading or synchronising data; only for DOM synchronisation in `shared/ui` and
-  `app/`. No `useMemo`/`useCallback` by reflex.
+- No `useEffect` for loading or synchronising data; only for DOM synchronisation (the address bar,
+  keyboard shortcuts, focus, the canvas viewport). No `useMemo`/`useCallback` by reflex.
 - Render `AsyncResult` with `AsyncResult.match` so loading, failure and success are all handled.
 - One level of ternary in JSX; past that, return early or extract a component.
 - **Our own UI kit lives in `shared/ui/`**, built on unstyled **Base UI** primitives

@@ -1,12 +1,9 @@
 import type { ComponentProps } from 'react';
+import type { VariantProps } from 'tailwind-variants';
+import { select } from './styles';
 
-type Props = Omit<ComponentProps<'select'>, 'className'>;
+type Props = VariantProps<typeof select> & Omit<ComponentProps<'select'>, 'className' | 'size'>;
 
-export function Select(props: Props) {
-  return (
-    <select
-      className="rounded-control border-separator focus-visible:border-action aria-invalid:border-destructive text-callout box-border w-full border-2 px-3.5 py-3 font-sans text-inherit focus-visible:outline-none"
-      {...props}
-    />
-  );
+export function Select({ size, ...rest }: Props) {
+  return <select className={select({ size })} {...rest} />;
 }

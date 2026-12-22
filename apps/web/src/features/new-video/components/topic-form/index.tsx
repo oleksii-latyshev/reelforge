@@ -1,13 +1,11 @@
 import { useAtom, useAtomValue } from '@effect/atom-react';
 import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
 import type { Draft } from '@/core/api';
-import { createJobAtom, noticeAtom } from '@/core/current-job';
+import { createJobAtom, noticeAtom, TOPIC_MAX_LENGTH } from '@/core/current-job';
 import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { ErrorText } from '@/shared/ui/error-text';
 import { TextArea } from '@/shared/ui/text-area';
-
-export const TOPIC_MAX_LENGTH = 200;
 
 type Props = {
   topic: string;
