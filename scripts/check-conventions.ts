@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { findFunctionAtomsWithoutLifetime } from './check-atom-lifetimes';
@@ -17,9 +17,8 @@ const TOOL_DIRECTIVE = /^(biome-ignore\b.*:\s*\S|@ts-expect-error\s+\S)/;
 const WEB_SRC = join('apps', 'web', 'src');
 const WEB_E2E = join('apps', 'web', 'e2e');
 const LANDING_SRC = join('apps', 'landing', 'src');
-const WEB_LAYERS = ['app', 'screens', 'features', 'core', 'shared'];
-const LANDING_LAYERS = ['app', 'sections', 'core', 'shared'];
-const LANDING_ASTRO_LAYERS = ['app', 'sections', 'shared'];
+const WEB_SRC_ENTRIES = ['app', 'screens', 'features', 'core', 'shared', 'main.tsx'];
+const LANDING_SRC_ENTRIES = ['pages', 'app', 'sections', 'core', 'shared', 'assets'];
 const GENERATED_BINDINGS_DIR = join(WEB_SRC, 'core', 'api', 'bindings');
 const GLOBAL_STYLESHEETS = [
   join(WEB_SRC, 'app', 'styles.css'),
@@ -139,15 +138,20 @@ export function isGlobalStylesheet(relativePath: string): boolean {
   return GLOBAL_STYLESHEETS.includes(relativePath);
 }
 
-function layerFiles(
-  root: string,
-  base: string,
-  layers: readonly string[],
-  extensions: readonly string[],
-): string[] {
-  return layers
-    .flatMap((layer) => filesUnder(join(root, base, layer), extensions))
-    .filter((file) => !relative(root, file).startsWith(GENERATED_BINDINGS_DIR));
+function sourceFiles(root: string, base: string, extensions: readonly string[]): string[] {
+  return filesUnder(join(root, base), extensions).filter(
+    (file) => !relative(root, file).startsWith(GENERATED_BINDINGS_DIR),
+  );
+}
+
+function strayEntryViolations(root: string, base: string, allowed: readonly string[]): Violation[] {
+  if (!existsSync(join(root, base))) return [];
+  return readdirSync(join(root, base))
+    .filter((name) => !name.startsWith('.') && !allowed.includes(name))
+    .map((name) => ({
+      location: join(base, name),
+      message: `lives outside the layers; only ${allowed.join(', ')} belong in ${base}`,
+    }));
 }
 
 function commentViolations(
@@ -164,10 +168,7 @@ function commentViolations(
 }
 
 function astroViolations(root: string): Violation[] {
-  const layers = existsSync(join(root, LANDING_SRC, 'app'))
-    ? [...LANDING_ASTRO_LAYERS, 'pages']
-    : LANDING_ASTRO_LAYERS;
-  const files = layerFiles(root, LANDING_SRC, layers, ['.astro']);
+  const files = sourceFiles(root, LANDING_SRC, ['.astro']);
   return files.flatMap((file) =>
     findAstroViolations(readFileSync(file, 'utf8')).map((hit) => ({
       location: `${relative(root, file)}:${hit.line}`,
@@ -180,8 +181,8 @@ function astroViolations(root: string): Violation[] {
 
 function stylesheetViolations(root: string): Violation[] {
   const cssFiles = [
-    ...layerFiles(root, WEB_SRC, WEB_LAYERS, ['.css']),
-    ...layerFiles(root, LANDING_SRC, LANDING_LAYERS, ['.css']),
+    ...sourceFiles(root, WEB_SRC, ['.css']),
+    ...sourceFiles(root, LANDING_SRC, ['.css']),
   ];
   const stray = cssFiles
     .filter((file) => !isGlobalStylesheet(relative(root, file)))
@@ -222,11 +223,13 @@ function lifetimeViolations(root: string): Violation[] {
 
 export function collectViolations(root: string): Violation[] {
   const typeScriptFiles = [
-    ...layerFiles(root, WEB_SRC, WEB_LAYERS, ['.ts', '.tsx']),
-    ...layerFiles(root, LANDING_SRC, LANDING_LAYERS, ['.ts', '.tsx']),
+    ...sourceFiles(root, WEB_SRC, ['.ts', '.tsx']),
+    ...sourceFiles(root, LANDING_SRC, ['.ts', '.tsx']),
     ...filesUnder(join(root, WEB_E2E), ['.ts']),
   ];
   return [
+    ...strayEntryViolations(root, WEB_SRC, WEB_SRC_ENTRIES),
+    ...strayEntryViolations(root, LANDING_SRC, LANDING_SRC_ENTRIES),
     ...commentViolations(root, typeScriptFiles, (file) =>
       findTypeScriptComments(readFileSync(file, 'utf8'), file),
     ),

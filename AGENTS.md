@@ -79,7 +79,7 @@ corrected twice, add a tool check for it and a row here.
 | Layers go down; features and sections never import each other; public `index.ts` only | Biome `noRestrictedImports` (`bun run check`) |
 | No import cycles, `any`, enums, default exports, non-null `!`, floating promises, nested ternaries; `function` declarations, `type` over `interface`, `kebab-case` files, exhaustive `switch` | Biome and its Grit plugins (`bun run check`) |
 | No `async`/`try`/`Effect.run*` in web layers outside `app/` and tests | Biome plugins `no-promise-control-flow`, `no-effect-run` |
-| No comments or docstrings; `flow.md` per web feature; one stylesheet per app, no `<style>`; command atoms declare a lifetime; Python modules under 300 lines | `bun run check:conventions` |
+| No comments or docstrings; no file outside the layers of a web app; `flow.md` per web feature; one stylesheet per app, no `<style>`; command atoms declare a lifetime; Python modules under 300 lines | `bun run check:conventions` |
 | No unused files, exports or dependencies | `bun run check:knip` |
 | Python lint, format, complexity and strict types | Ruff and mypy (`bun run lint`, `bun run check-types`) |
 | All of the above and the tests before commit | Lefthook `pre-commit` |

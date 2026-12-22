@@ -12,17 +12,10 @@ import {
   isGlobalStylesheet,
 } from './check-conventions';
 
-const PYPROJECT = [
-  '[tool.ruff.lint.per-file-ignores]',
-  '"apps/api/tests/**" = ["S101"]',
-  '"apps/api/reelforge/old/**" = ["TRY003"]',
-  '"apps/api/tests/test_old.py" = []',
-].join('\n');
-
 function withProject(files: Record<string, string>, run: (root: string) => void): void {
   const root = mkdtempSync(join(tmpdir(), 'conventions-'));
   try {
-    for (const [path, content] of Object.entries({ 'pyproject.toml': PYPROJECT, ...files })) {
+    for (const [path, content] of Object.entries(files)) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), content);
     }
@@ -108,15 +101,13 @@ it('recognises only the two global stylesheets', () => {
   expect(isGlobalStylesheet(join('apps', 'web', 'src', 'shared', 'styles.css'))).toBe(false);
 });
 
-it('reports comments in web and landing layer files but not in legacy files', () => {
+it('reports comments in web and landing files but not in the generated bindings', () => {
   withProject(
     {
       'apps/web/src/features/a/view.tsx': '// note\nexport const a = 1;',
       'apps/web/src/features/a/flow.md': '```mermaid\nsequenceDiagram\n  A->>B: x\n```',
       'apps/web/src/core/api/bindings/gen.ts': '// generated\nexport const g = 1;',
-      'apps/web/src/legacy.ts': '// note\nexport const l = 1;',
       'apps/landing/src/sections/x/index.ts': '/* note */\nexport const s = 1;',
-      'apps/landing/src/story/old.ts': '// note\nexport const o = 1;',
     },
     (root) => {
       expect(locationsOf(root)).toEqual([
@@ -138,7 +129,6 @@ it('reports stray .css files in layer folders and comments in the global stylesh
     {
       'apps/web/src/app/styles.css': '/* note */\n@import "tailwindcss";',
       'apps/web/src/shared/ui/button.css': '.a { color: red; }',
-      'apps/web/src/legacy.css': '.a { color: red; }',
       'apps/landing/src/app/styles.css': '@import "tailwindcss";',
       'apps/landing/src/sections/x/x.css': '.a { color: red; }',
     },
@@ -152,12 +142,27 @@ it('reports stray .css files in layer folders and comments in the global stylesh
   );
 });
 
-it('checks landing pages only once the app layer exists', () => {
-  const page = { 'apps/landing/src/pages/index.astro': '<!-- note -->\n<p>hi</p>' };
-  withProject(page, (root) => expect(locationsOf(root)).toEqual([]));
-  withProject({ ...page, 'apps/landing/src/app/layout.astro': '<slot />' }, (root) => {
+it('reports comments in landing pages', () => {
+  withProject({ 'apps/landing/src/pages/index.astro': '<!-- note -->\n<p>hi</p>' }, (root) => {
     expect(locationsOf(root)).toEqual([join('apps', 'landing', 'src', 'pages', 'index.astro:1')]);
   });
+});
+
+it('reports files and folders outside the layers', () => {
+  withProject(
+    {
+      'apps/web/src/main.tsx': 'export const a = 1;',
+      'apps/web/src/hooks/use-a.ts': 'export const a = 1;',
+      'apps/landing/src/assets/a.txt': 'a',
+      'apps/landing/src/story.ts': 'export const a = 1;',
+    },
+    (root) => {
+      expect(locationsOf(root)).toEqual([
+        join('apps', 'landing', 'src', 'story.ts'),
+        join('apps', 'web', 'src', 'hooks'),
+      ]);
+    },
+  );
 });
 
 it('requires a flow.md with a sequenceDiagram in every web feature', () => {
@@ -190,9 +195,9 @@ it('finds function atoms that declare no lifetime', () => {
 
 it('reports a function atom without a lifetime in web source', () => {
   withProject(
-    { 'apps/web/src/legacy/a.ts': "export const a = runtime.fn(Effect.fn('a')(function* () {}));" },
+    { 'apps/web/src/core/a.ts': "export const a = runtime.fn(Effect.fn('a')(function* () {}));" },
     (root) => {
-      expect(locationsOf(root)).toEqual([`${join('apps', 'web', 'src', 'legacy', 'a.ts')}:1`]);
+      expect(locationsOf(root)).toEqual([`${join('apps', 'web', 'src', 'core', 'a.ts')}:1`]);
     },
   );
 });
@@ -229,19 +234,6 @@ it('rejects a bare noqa and a type: ignore without a code', () => {
   withProject(
     { 'apps/api/reelforge/bad.py': 'import os  # noqa\nx: int = "a"  # type: ignore\n' },
     (root) => expect(collectViolations(root)).toHaveLength(2),
-  );
-});
-
-it('skips Python files matched by the legacy globs in pyproject.toml', () => {
-  withProject(
-    {
-      'apps/api/reelforge/old/a.py': '# note\nx = 1',
-      'apps/api/tests/test_old.py': '# note\nx = 1',
-      'apps/api/tests/test_new.py': '# note\nx = 1',
-    },
-    (root) => {
-      expect(locationsOf(root)).toEqual([`${join('apps', 'api', 'tests', 'test_new.py')}:1`]);
-    },
   );
 });
 
