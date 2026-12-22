@@ -10,7 +10,7 @@
       "**",
       "!**/dist",
       "!bun.lock",
-      "!landing/public",
+      "!apps/landing/public",
       "!apps/web/src/core/api/bindings"
     ]
   },
@@ -339,10 +339,10 @@
     },
     {
       "includes": [
-        "landing/src/app/**",
-        "landing/src/sections/**",
-        "landing/src/core/**",
-        "landing/src/shared/**"
+        "apps/landing/src/app/**",
+        "apps/landing/src/sections/**",
+        "apps/landing/src/core/**",
+        "apps/landing/src/shared/**"
       ],
       "plugins": ["./biome/plugins/function-declarations.grit"],
       "linter": {
@@ -401,7 +401,7 @@
       }
     },
     {
-      "includes": ["landing/src/shared/**"],
+      "includes": ["apps/landing/src/shared/**"],
       "linter": {
         "rules": {
           "style": {
@@ -430,7 +430,7 @@
       }
     },
     {
-      "includes": ["landing/src/core/**"],
+      "includes": ["apps/landing/src/core/**"],
       "linter": {
         "rules": {
           "style": {
@@ -461,7 +461,7 @@
       }
     },
     {
-      "includes": ["landing/src/sections/**"],
+      "includes": ["apps/landing/src/sections/**"],
       "linter": {
         "rules": {
           "style": {
@@ -492,7 +492,7 @@
       }
     },
     {
-      "includes": ["landing/src/app/**"],
+      "includes": ["apps/landing/src/app/**"],
       "linter": {
         "rules": {
           "style": {
@@ -516,7 +516,7 @@
       }
     },
     {
-      "includes": ["landing/src/pages/**"],
+      "includes": ["apps/landing/src/pages/**"],
       "linter": {
         "rules": {
           "style": {

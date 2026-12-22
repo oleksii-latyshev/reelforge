@@ -27,8 +27,7 @@ section (`grep -n '^#' <file>`, then that range); never read the docs end to end
 | System shape, HTTP and SSE API, pipeline, providers | `docs/architecture/` |
 | How a web feature flows | the feature's `flow.md` |
 
-The reference implementation of every pattern is the pilot slice (built in the first migration
-step; until it lands, the engineering docs are the specification): `apps/web/src/features/saved-workflows`,
+The reference implementation of every pattern is the pilot slice: `apps/web/src/features/saved-workflows`,
 `apps/web/src/core/api`, `apps/web/src/core/runtime`, `apps/api/reelforge/modules/saved_workflows`,
 `apps/api/reelforge/core`. Copy its shape.
 

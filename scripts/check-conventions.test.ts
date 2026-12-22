@@ -104,7 +104,7 @@ it('recognises a mermaid sequenceDiagram', () => {
 
 it('recognises only the two global stylesheets', () => {
   expect(isGlobalStylesheet(join('apps', 'web', 'src', 'app', 'styles.css'))).toBe(true);
-  expect(isGlobalStylesheet(join('landing', 'src', 'app', 'styles.css'))).toBe(true);
+  expect(isGlobalStylesheet(join('apps', 'landing', 'src', 'app', 'styles.css'))).toBe(true);
   expect(isGlobalStylesheet(join('apps', 'web', 'src', 'shared', 'styles.css'))).toBe(false);
 });
 
@@ -115,13 +115,13 @@ it('reports comments in web and landing layer files but not in legacy files', ()
       'apps/web/src/features/a/flow.md': '```mermaid\nsequenceDiagram\n  A->>B: x\n```',
       'apps/web/src/core/api/bindings/gen.ts': '// generated\nexport const g = 1;',
       'apps/web/src/legacy.ts': '// note\nexport const l = 1;',
-      'landing/src/sections/x/index.ts': '/* note */\nexport const s = 1;',
-      'landing/src/story/old.ts': '// note\nexport const o = 1;',
+      'apps/landing/src/sections/x/index.ts': '/* note */\nexport const s = 1;',
+      'apps/landing/src/story/old.ts': '// note\nexport const o = 1;',
     },
     (root) => {
       expect(locationsOf(root)).toEqual([
+        `${join('apps', 'landing', 'src', 'sections', 'x', 'index.ts')}:1`,
         `${join('apps', 'web', 'src', 'features', 'a', 'view.tsx')}:1`,
-        `${join('landing', 'src', 'sections', 'x', 'index.ts')}:1`,
       ]);
     },
   );
@@ -139,24 +139,24 @@ it('reports stray .css files in layer folders and comments in the global stylesh
       'apps/web/src/app/styles.css': '/* note */\n@import "tailwindcss";',
       'apps/web/src/shared/ui/button.css': '.a { color: red; }',
       'apps/web/src/legacy.css': '.a { color: red; }',
-      'landing/src/app/styles.css': '@import "tailwindcss";',
-      'landing/src/sections/x/x.css': '.a { color: red; }',
+      'apps/landing/src/app/styles.css': '@import "tailwindcss";',
+      'apps/landing/src/sections/x/x.css': '.a { color: red; }',
     },
     (root) => {
       expect(locationsOf(root)).toEqual([
+        join('apps', 'landing', 'src', 'sections', 'x', 'x.css'),
         join('apps', 'web', 'src', 'app', 'styles.css:1'),
         join('apps', 'web', 'src', 'shared', 'ui', 'button.css'),
-        join('landing', 'src', 'sections', 'x', 'x.css'),
       ]);
     },
   );
 });
 
 it('checks landing pages only once the app layer exists', () => {
-  const page = { 'landing/src/pages/index.astro': '<!-- note -->\n<p>hi</p>' };
+  const page = { 'apps/landing/src/pages/index.astro': '<!-- note -->\n<p>hi</p>' };
   withProject(page, (root) => expect(locationsOf(root)).toEqual([]));
-  withProject({ ...page, 'landing/src/app/layout.astro': '<slot />' }, (root) => {
-    expect(locationsOf(root)).toEqual([join('landing', 'src', 'pages', 'index.astro:1')]);
+  withProject({ ...page, 'apps/landing/src/app/layout.astro': '<slot />' }, (root) => {
+    expect(locationsOf(root)).toEqual([join('apps', 'landing', 'src', 'pages', 'index.astro:1')]);
   });
 });
 

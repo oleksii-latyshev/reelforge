@@ -16,7 +16,7 @@ Reference implementation: `apps/web/src/features/saved-workflows` with `apps/web
 - Features never import each other. If you need another feature, the screen composes both.
 - Python: a new module → `apps/api/reelforge/modules/<snake_name>/`; a new use case of an
   existing module → that module's `service.py`.
-- Landing: one band of the page → `landing/src/sections/<kebab-name>/`.
+- Landing: one band of the page → `apps/landing/src/sections/<kebab-name>/`.
 
 ## Build in this order
 

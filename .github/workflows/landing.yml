@@ -3,12 +3,12 @@ name: Landing
 on:
   pull_request:
     paths:
-      - "landing/**"
+      - "apps/landing/**"
       - ".github/workflows/landing.yml"
   push:
     branches: [main]
     paths:
-      - "landing/**"
+      - "apps/landing/**"
       - ".github/workflows/landing.yml"
   workflow_dispatch:
 
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  # A score below the budget in landing/lighthouserc.json fails this job, so it is never deployed.
+  # A score below the budget in apps/landing/lighthouserc.json fails this job, so it is never deployed.
   lighthouse:
     name: Build and Lighthouse
     # GitHub Pages needs a public repository on the Free plan; until then the workflow is skipped.
@@ -30,7 +30,7 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     defaults:
       run:
-        working-directory: landing
+        working-directory: apps/landing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -67,7 +67,7 @@ jobs:
       - if: ${{ github.event_name != 'pull_request' }}
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: landing/dist
+          path: apps/landing/dist
 
   deploy:
     needs: lighthouse
