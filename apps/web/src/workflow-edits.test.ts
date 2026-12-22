@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { defaultWorkflow, jobWorkflow, nodeTypes } from '../dev/mock-workflow.js';
 import { addStep, deleteStep, moveStep, setParam } from './graph-edits.js';
 import { change, cloudNote, edited, isChanged, NO_EDITS, redo, undo } from './workflow-edits.js';

@@ -27,6 +27,10 @@ jobs/
 !apps/api/tests/modules/jobs/
 /models/
 
+# Playwright
+test-results/
+playwright-report/
+
 # Misc
 .DS_Store
 *.pem

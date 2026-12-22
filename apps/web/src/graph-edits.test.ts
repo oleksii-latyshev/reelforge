@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { defaultWorkflow, nodeTypes } from '../dev/mock-workflow.js';
 import type { NodeType, Workflow } from './api.js';
 import {

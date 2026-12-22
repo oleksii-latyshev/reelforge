@@ -46,7 +46,8 @@ Every workspace exposes the same task names, so `turbo run` covers both language
 | `dev:mock` | `vite --mode mock`: the job endpoints answered by an in-memory mock | — |
 | `lint` | — (Biome runs at the root) | `ruff check` + `ruff format --check` |
 | `check-types` | `tsc` | `mypy` (strict) |
-| `test` | `vitest run` | `pytest` |
+| `test` | `bun test src` | `pytest` |
+| `test:e2e` | `playwright test`, after `build` ([testing](TESTING.md#3-e2e-page-object-model-with-fixtures)) | — |
 | `build` | `vite build` | — |
 | `worker` | — | `python -m reelforge.worker`: runs queued jobs from `jobs/reelforge.db`, one at a time |
 

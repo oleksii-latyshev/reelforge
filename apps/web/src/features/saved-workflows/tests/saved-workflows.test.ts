@@ -1,6 +1,6 @@
+import { describe, expect, it } from 'bun:test';
 import { Cause, Effect, Exit, Layer } from 'effect';
 import { type AsyncResult, type Atom, AtomRegistry, Reactivity } from 'effect/reactivity';
-import { describe, expect, it } from 'vitest';
 import type { Api, ApiFailure } from '@/core/api';
 import {
   addSavedAtom,

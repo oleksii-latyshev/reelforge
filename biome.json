@@ -104,7 +104,7 @@
       }
     },
     {
-      "includes": ["**/vite.config.ts", "**/astro.config.ts"],
+      "includes": ["**/vite.config.ts", "**/astro.config.ts", "**/playwright.config.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -137,7 +137,8 @@
         "apps/web/src/screens/**",
         "apps/web/src/features/**",
         "apps/web/src/core/**",
-        "apps/web/src/shared/**"
+        "apps/web/src/shared/**",
+        "apps/web/e2e/**"
       ],
       "plugins": ["./biome/plugins/function-declarations.grit"],
       "linter": {

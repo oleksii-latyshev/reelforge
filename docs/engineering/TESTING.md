@@ -93,51 +93,83 @@ strategies built from the Pydantic model on the Python side.
 ## 3. E2E: Page Object Model with fixtures
 
 E2E tests follow Playwright's [Page Object Model](https://playwright.dev/docs/pom), with fixtures so
-pages stay small and specs read like the product.
+pages stay small and specs read like the product. They run in Chromium against the built app.
 
 ```text
-apps/web/e2e/
-  fixtures/
-    index.ts              test = base.extend<{ app, video, workflow, api }>
-    api/                  FakeApi (`api`): one controller per area (jobs, events, saved, checks)
-  pages/
-    app.ts                open, reload, tab switch, shared dialogs
-    video-page.ts         one class per screen: locators + screen-level actions
-    workflow-page.ts
-  components/
-    step-panel.ts         one class per reusable widget, composed into pages
-    saved-list.ts
-  data/
-    builders.ts           test data builders typed against the generated bindings
-  specs/
-    new-video.e2e.ts      tests only: user intent + expectations
+apps/web/
+  playwright.config.ts
+  e2e/
+    fixtures/
+      index.ts            test = base.extend<{ api, app, videoPage, workflowPage }>
+      api/                FakeApi (`api`): one controller per area (jobs, saved, workflows), server
+    pages/
+      app.ts              open, reload, tab switch, address
+      video-page.ts       one class per screen: locators + screen-level actions
+      workflow-page.ts
+    components/
+      canvas.ts           one class per reusable widget, composed into pages
+      step-panel.ts
+    data/
+      builders.ts         test data builders typed against the generated bindings
+    specs/
+      new-video.e2e.ts    tests only: user intent + expectations
 ```
 
 ```ts
-test('a failed step can be retried from the job view', async ({ app, video, api }) => {
-  api.jobs.withFailedStep('keyframes');
-  await app.open();
+test('a failed step shows its message and Retry resumes the job', async ({ app, videoPage, api }) => {
+  api.jobs.add(aJob());
+  await app.open('/?job=job-1');
+  api.jobs.fail('job-1', 'voice', 'Kokoro could not load. Press Retry.');
 
-  await video.retry();
+  await videoPage.actions.retry();
 
-  await expect(video.step('Keyframes')).toHaveText(/Running/);
+  await expect(videoPage.status).toHaveText('Waiting for the worker to start');
 });
 ```
 
-Rules:
+### The fake API
+
+Each test gets its own small HTTP server on a free port. It serves `apps/web/dist` and answers
+`/api/*` from an in-process `FakeApi`, so requests and server-sent events are real and same-origin.
+Playwright's `route.fulfill` cannot stream events, and a timer-driven mock makes flaky tests.
+
+- The test drives the job: `api.jobs.step(...)`, `scene(...)`, `finish(...)`, `fail(...)`,
+  `loseStream(...)`. Nothing moves on a timer. A client that connects late receives the current
+  state first, as with the real API.
+- A request the fake does not handle fails the test, and so does a page error or a console error.
+- The browser logs every failed request as a console error. A test that expects one says so with
+  `api.expectFailedRequest(path)`; `api.refuseOnce(path, status, code, message)` does it for you.
+- The node types and templates come from `apps/web/dev/mock-workflow.json`.
+
+### Running and debugging
+
+| Command | Does |
+| --- | --- |
+| `bun run test:e2e` | Builds the web app, then runs every spec |
+| `bun run test:e2e -- --repeat-each=5` | Runs each spec five times, to find a flaky one |
+| `bun run --cwd apps/web test:e2e -- specs/sharing` | Runs one file against the last build |
+| `bunx playwright install chromium` (in `apps/web`) | Downloads the browser once |
+| `bunx playwright show-trace test-results/<test>/trace.zip` (in `apps/web`) | Replays a failed test step by step |
+
+CI keeps `playwright-report/` and `test-results/` of a failed run as the `playwright-report`
+artifact.
+
+### Rules
 
 - **Specs hold intent and assertions**; page objects hold locators and multi-step actions. A spec
-  never contains a raw selector.
-- **Fixtures, not constructors.** Specs receive page objects and the fake API controller through
-  `test.extend` fixtures; a spec never writes `new VideoPage(page)` or installs fakes by hand.
+  never contains a selector.
+- **Fixtures, not constructors.** Specs receive page objects and the fake API through `test.extend`
+  fixtures; a spec never writes `new VideoPage(page)` or installs fakes by hand. The fixtures are
+  `videoPage` and `workflowPage` because Playwright already has a `video` option.
 - **Keep page classes small.** A page owns only its own screen; anything reusable is a component
   object composed into pages. When a page class passes ~150 lines or mixes two areas, split it.
-- Locate by role and visible English text (`getByRole`, `getByLabel`); never by CSS class.
+- Locate by role, label and visible English text; never by CSS class. A connector handle of a canvas
+  step has no accessible name, so `components/canvas.ts` finds it by React Flow's `data-handlepos`.
 - Page objects return locators or perform actions; they do not assert, except waiting helpers
   whose name says so (`waitUntilDone`).
 - No `waitForTimeout`; wait for a visible state.
-- Each spec is independent: fresh page, fresh fake API. Unhandled requests fail the test in the
-  `api` fixture teardown.
+- No retries, locally or in CI: a flaky test is a bug.
+- Each spec is independent: fresh page, fresh fake API.
 
 ## 4. Python
 
