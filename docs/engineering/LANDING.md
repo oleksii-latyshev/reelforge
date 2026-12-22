@@ -1,6 +1,6 @@
 # Landing page architecture
 
-How `landing/src/` is organised. What the page shows, where its data comes from and how it is
+How `apps/landing/src/` is organised. What the page shows, where its data comes from and how it is
 deployed is in [`repository.md`](repository.md#landing-page); the normative short form is in
 [`CODE_REQUIREMENTS.md`](../../CODE_REQUIREMENTS.md). The landing page is a static Astro site with
 one 3D scroll story; it has no server and no remote state, so it does not use Effect. It follows
@@ -9,7 +9,7 @@ the same layers, naming and style rules as the web app.
 ## 1. Layers
 
 ```text
-landing/src/
+apps/landing/src/
   pages/
     index.astro            the route: <Layout> + the sections in page order, nothing else
   app/
@@ -106,6 +106,6 @@ expected and handled by the media module.
 
 ## 5. Budget
 
-The page must keep all four Lighthouse scores at 100 on mobile (`landing/lighthouserc.json`, run in
-CI on every pull request that touches `landing/`). Any change to the layers, the styles or the boot
+The page must keep all four Lighthouse scores at 100 on mobile (`apps/landing/lighthouserc.json`, run
+in CI on every pull request that touches `apps/landing/`). Any change to the layers, the styles or the boot
 order is checked against it before merging.

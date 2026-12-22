@@ -64,7 +64,7 @@ apps/api/reelforge/
   modules/      one package per module: domain · ports · service · infra · routes · errors ·
                 contracts (BACKEND.md §1)
   shared/       product-agnostic pure helpers
-landing/src/
+apps/landing/src/
   pages/        Astro routes; compose sections only
   app/          page boot, the global stylesheet
   sections/     one folder per band of the page; never import each other
@@ -209,7 +209,7 @@ Patterns and examples: [`TESTING.md`](docs/engineering/TESTING.md).
 | Python domain and services | `apps/api/tests/modules/<module>/`, fakes for ports | `pytest` |
 | Steps and whole jobs | `apps/api/tests/modules/steps/`, `apps/api/tests/modules/workflows/`, fake providers | `pytest` |
 | Web user flows | `apps/web/e2e/specs/*.e2e.ts` | `bun run test:e2e` |
-| Landing | Lighthouse budget in CI | `bun run --cwd landing lighthouse` |
+| Landing | Lighthouse budget in CI | `bun run --cwd apps/landing lighthouse` |
 
 - The name states the behaviour; Arrange · Act · Assert with one act; inputs from test data builders
   with valid defaults (`a_job(status="failed")`, `aJob({ status: 'failed' })`); tables of cases for

@@ -6,6 +6,9 @@
 reelforge/
 ├── apps/
 │   ├── web/                  # React + Vite client
+│   ├── landing/              # public site: 3D scroll story (Astro, three.js) and the demo
+│   │   ├── public/demo/      # clickable prototype on recorded runs, plain files, not linted
+│   │   └── src/              # pages, app, sections, core, shared (LANDING.md)
 │   └── api/                  # Python package `reelforge`: FastAPI server, worker, pipeline
 │       ├── scripts/          # standalone uv scripts, e.g. the model benchmark
 │       ├── reelforge/
@@ -21,10 +24,6 @@ reelforge/
 │       │           └── cloud/  # elevenlabs, fal, replicate
 │       └── tests/
 │           └── fixtures/     # recorded cloud API responses
-├── landing/                  # public site: 3D scroll story (Astro, three.js) and the demo
-│   ├── public/demo/          # clickable prototype on recorded runs, plain files, not linted
-│   ├── src/components/       # one Astro component per section of the page
-│   └── src/story/            # the 3D scene, one file per part; timeline.ts holds the playhead
 ├── docs/                     # this documentation; index in docs/README.md
 ├── jobs/                     # job artifacts, git-ignored
 ├── pyproject.toml            # uv workspace root and Python tool config
@@ -33,8 +32,7 @@ reelforge/
 ```
 
 Folders marked with a stage are created by that stage ([roadmap](../product/roadmap.md)).
-The layout above is the code as it is today; [`CODE_REQUIREMENTS.md`](../../CODE_REQUIREMENTS.md#1-where-code-lives)
-§1 is the layout the web app and the landing page are still moving to, one slice at a time.
+[`CODE_REQUIREMENTS.md`](../../CODE_REQUIREMENTS.md#1-where-code-lives) §1 has the layers inside each app.
 
 ### Workspace tasks
 
@@ -55,8 +53,9 @@ The Python workspace's `package.json` scripts call `uv run --frozen` against the
 
 ### Landing page
 
-`landing/` is a static Astro site. `bun run --cwd landing site` serves it on port 4321; it is not part of
-`bun run dev`. `build`, `check-types` and `test` run through Turborepo like the other workspaces.
+`apps/landing/` is a static Astro site. `bun run --cwd apps/landing site` serves it on port 4321; it
+is not part of `bun run dev`. `build`, `check-types` and `test` run through Turborepo like the other
+workspaces.
 
 - The scroll position is the playhead of one 3D scene. Pictures, depth maps, narration, step times
   and memory come from the recorded gallery runs (`src/core/recorded-run/`, `public/story/`).
@@ -74,12 +73,11 @@ The Python workspace's `package.json` scripts call `uv run --frozen` against the
   included; it generates nothing and says so. The real editor is in `apps/web`.
 
 `.github/workflows/landing.yml` runs on every pull request and push to `main` that changes
-`landing/`. It builds the site and measures it with Lighthouse (mobile, the median of three runs), with WebGL
-drawn in software because the runner has no GPU.
-All four scores must be 100 (`landing/lighthouserc.json`); the scores go to a comment on the pull
-request. A push to `main` that passes is deployed to GitHub Pages, at
-`https://oleksii-latyshev.github.io/reelforge/`. `bun run --cwd landing lighthouse` measures the last
-build locally.
+`apps/landing/`. It builds the site and measures it with Lighthouse (mobile, the median of three
+runs), with WebGL drawn in software because the runner has no GPU. All four scores must be 100
+(`apps/landing/lighthouserc.json`); the scores go to a comment on the pull request. A push to `main`
+that passes is deployed to GitHub Pages, at `https://oleksii-latyshev.github.io/reelforge/`.
+`bun run --cwd apps/landing lighthouse` measures the last build locally.
 
 The workflow is skipped while the repository is private. After making it public, turn Pages on once and start
 the first deployment:

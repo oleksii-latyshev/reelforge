@@ -5,7 +5,7 @@ description: Find or create a basic UI control (button, input, switch, tabs, dia
 
 # UI kit component
 
-1. **Look first:** `ls apps/web/src/shared/ui/` (web) or `ls landing/src/shared/ui/` (landing). If
+1. **Look first:** `ls apps/web/src/shared/ui/` (web) or `ls apps/landing/src/shared/ui/` (landing). If
    the control exists, use it through its public props; extend it with a new variant there if the
    design needs one. Never restyle it from a feature or section.
 2. **Create when missing:** `shared/ui/<kebab-name>/`
