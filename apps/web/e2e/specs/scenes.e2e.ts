@@ -43,3 +43,16 @@ test('a refused regeneration says why and keeps the video', async ({ app, videoP
   await expect(videoPage.result).toBeVisible();
   await expect(videoPage.scenes.prompt(1)).toBeVisible();
 });
+
+for (const width of [1280, 375]) {
+  test(`keyframes keep their 9:16 shape at ${width} px`, async ({ app, videoPage, page, api }) => {
+    await page.setViewportSize({ width, height: 812 });
+    api.jobs.add(aDoneJob());
+
+    await app.open('/?job=job-1');
+
+    await expect(videoPage.scenes.thumbnail(1)).toBeVisible();
+    const box = await videoPage.scenes.thumbnail(1).boundingBox();
+    expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(9 / 16, 2);
+  });
+}
