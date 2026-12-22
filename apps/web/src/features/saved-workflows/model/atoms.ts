@@ -1,12 +1,18 @@
 import { Effect } from 'effect';
 import { Atom } from 'effect/reactivity';
-import type { Draft } from '@/core/api';
-import { SavedWorkflowsService } from '../services/saved-workflows-service';
-import { runtime } from './runtime';
+import {
+  draftRuntime,
+  followRemoval,
+  followRename,
+  inPlace,
+  resetActionAtom,
+  SAVED_WORKFLOWS,
+  SavedWorkflowsService,
+  type Template,
+  WorkflowService,
+} from '@/core/workflow-draft';
 
-const SAVED_WORKFLOWS = ['saved-workflows'];
-
-export const savedListAtom = runtime
+export const savedListAtom = draftRuntime
   .atom(
     Effect.gen(function* () {
       const service = yield* SavedWorkflowsService;
@@ -15,69 +21,73 @@ export const savedListAtom = runtime
   )
   .pipe(Atom.runtime.withReactivity(SAVED_WORKFLOWS));
 
-export const getSavedAtom = Atom.keepAlive(
-  runtime.fn(
-    Effect.fn('getSaved')(function* (savedId: string) {
-      const service = yield* SavedWorkflowsService;
-      return yield* service.get(savedId);
+export const templatesAtom = Atom.keepAlive(Atom.make<readonly Template[]>([]));
+
+const refreshTemplatesAtom = Atom.keepAlive(
+  draftRuntime.fn(
+    Effect.fn('refreshTemplates')(function* (_: null) {
+      const workflows = yield* WorkflowService;
+      const refresh = workflows.templates.pipe(
+        Effect.flatMap((templates) => Atom.set(templatesAtom, templates.slice(1))),
+      );
+      yield* inPlace('dialog', {}, refresh);
     }),
+    { concurrent: true },
   ),
 );
 
-export const addSavedAtom = Atom.keepAlive(
-  runtime.fn(
-    Effect.fn('addSaved')(function* (draft: Draft) {
-      const service = yield* SavedWorkflowsService;
-      return yield* service.add(draft);
-    }),
-    { reactivityKeys: SAVED_WORKFLOWS },
-  ),
-);
-
-export const replaceSavedAtom = Atom.keepAlive(
-  runtime.fn(
-    Effect.fn('replaceSaved')(function* (change: {
-      readonly savedId: string;
-      readonly draft: Draft;
-    }) {
-      const service = yield* SavedWorkflowsService;
-      return yield* service.replace(change.savedId, change.draft);
-    }),
-    { reactivityKeys: SAVED_WORKFLOWS },
-  ),
-);
-
-export const removeSavedAtom = Atom.keepAlive(
-  runtime.fn(
-    Effect.fn('removeSaved')(function* (savedId: string) {
-      const service = yield* SavedWorkflowsService;
-      yield* service.remove(savedId);
-    }),
-    { reactivityKeys: SAVED_WORKFLOWS },
-  ),
+export const openDialogAtom = Atom.writable(
+  () => null,
+  (context, _: null) => {
+    context.set(resetActionAtom, 'dialog');
+    context.set(refreshTemplatesAtom, null);
+  },
 );
 
 export const renameSavedAtom = Atom.keepAlive(
-  runtime.fn(
+  draftRuntime.fn(
     Effect.fn('renameSaved')(function* (change: {
       readonly savedId: string;
       readonly name: string;
+      readonly onDone?: () => void;
     }) {
       const service = yield* SavedWorkflowsService;
-      const stored = yield* service.get(change.savedId);
-      return yield* service.replace(change.savedId, { ...stored.workflow, name: change.name });
+      const rename = Effect.gen(function* () {
+        const stored = yield* service.get(change.savedId);
+        const draft = { ...stored.workflow, name: change.name };
+        yield* followRename(yield* service.replace(change.savedId, draft));
+      });
+      yield* inPlace('dialog', { done: 'Renamed.', onDone: change.onDone }, rename);
     }),
-    { reactivityKeys: SAVED_WORKFLOWS },
+    { concurrent: true },
   ),
 );
 
 export const duplicateSavedAtom = Atom.keepAlive(
-  runtime.fn(
+  draftRuntime.fn(
     Effect.fn('duplicateSaved')(function* (savedId: string) {
       const service = yield* SavedWorkflowsService;
-      const stored = yield* service.get(savedId);
-      return yield* service.add(stored.workflow);
+      const duplicate = service
+        .get(savedId)
+        .pipe(Effect.flatMap((stored) => service.add(stored.workflow)));
+      yield* inPlace('dialog', { done: 'Duplicated.' }, duplicate);
     }),
-    { reactivityKeys: SAVED_WORKFLOWS },
+    { concurrent: true },
+  ),
+);
+
+export const removeSavedAtom = Atom.keepAlive(
+  draftRuntime.fn(
+    Effect.fn('removeSaved')(function* (removed: {
+      readonly savedId: string;
+      readonly name: string;
+    }) {
+      const service = yield* SavedWorkflowsService;
+      const remove = service
+        .remove(removed.savedId)
+        .pipe(Effect.andThen(followRemoval(removed.savedId)));
+      yield* inPlace('dialog', { done: `“${removed.name}” deleted.` }, remove);
+    }),
+    { concurrent: true },
   ),
 );

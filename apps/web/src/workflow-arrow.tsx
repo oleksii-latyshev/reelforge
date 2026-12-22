@@ -6,7 +6,7 @@ import {
   getBezierPath,
 } from '@xyflow/react';
 import './workflow-arrow.css';
-import { STEP_WIDTH } from './workflow-graph.js';
+import { STEP_WIDTH } from '@/core/workflow-draft';
 
 export type ArrowEdge = Edge<
   {

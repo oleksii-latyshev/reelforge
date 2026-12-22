@@ -1,25 +1,31 @@
+import { useAtomValue } from '@effect/atom-react';
 import { isFinal, type Job } from '@/core/api';
 import { describeJob } from '@/core/current-job';
+import {
+  checkNotes,
+  draftErrorMessage,
+  keptAsBuiltInAtom,
+  makesVideo,
+  sourceErrorAtom,
+} from '@/core/workflow-draft';
 import { JobProblem } from '@/features/job-progress';
-import { checkNotes } from './check-notes.js';
-import type { WorkflowState } from './use-edits.js';
-import type { Library } from './use-library.js';
+import { WorkflowNameLine } from '@/features/saved-workflows';
+import { SharingSection } from '@/features/workflow-sharing';
+import { useDraft } from './use-draft.js';
 import { WorkflowEditor } from './workflow-editor.js';
-import { makesVideo } from './workflow-graph.js';
-import { WorkflowName } from './workflow-name.js';
 
 export type ViewProps = {
   /** The job to follow, or null to show the workflow a new video runs. */
   job: Job | null;
-  edits: WorkflowState;
-  library: Library;
-  error: string | null;
-  onRun: () => Promise<void>;
   onNewVideo: () => void;
 };
 
 export function WorkflowView(props: ViewProps) {
-  const { job, edits, library, error } = props;
+  const { job } = props;
+  const edits = useDraft(job);
+  const builtIn = useAtomValue(keptAsBuiltInAtom);
+  const failure = useAtomValue(sourceErrorAtom);
+  const error = failure && draftErrorMessage(failure);
   const { loaded, changed, note, problem, check } = edits;
   const video = !loaded || makesVideo(loaded.workflow, loaded.types);
   const running = job !== null && !isFinal(job.status);
@@ -30,11 +36,12 @@ export function WorkflowView(props: ViewProps) {
   return (
     <section className="workflow" aria-labelledby="workflow-title">
       <div className="workflow-header">
-        <WorkflowName workflow={loaded?.workflow ?? null} library={library} locked={running} />
+        <WorkflowNameLine
+          locked={running}
+          sharing={(close) => <SharingSection locked={running} onImported={close} />}
+        />
         <p className="callout" role="status">
-          {problem
-            ? `It cannot run yet: ${problem}`
-            : describeView(job, changed, video, library.builtIn)}
+          {problem ? `It cannot run yet: ${problem}` : describeView(job, changed, video, builtIn)}
         </p>
         {note && <p className="footnote">{note}</p>}
         {notes?.memory && (
@@ -50,7 +57,7 @@ export function WorkflowView(props: ViewProps) {
           {error}
         </p>
       )}
-      {loaded && <WorkflowEditor key={job?.id ?? 'new'} {...props} loaded={loaded} />}
+      {loaded && <WorkflowEditor key={job?.id ?? 'new'} job={job} edits={edits} loaded={loaded} />}
       {!loaded && !error && <div className="canvas" />}
     </section>
   );

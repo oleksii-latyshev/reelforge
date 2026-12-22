@@ -1,11 +1,13 @@
 import { RegistryContext } from '@effect/atom-react';
 import { openJobAtom } from '@/core/current-job';
 import { appRegistry } from '@/core/runtime';
-import { App } from '../app.js';
+import { addressedAtom } from '@/core/workflow-draft';
 import { readAddress } from './address';
+import { Shell } from './shell';
 import './styles.css';
 
-const { job: addressedJob } = readAddress(window.location.search);
+const { job: addressedJob, workflow: addressedWorkflow } = readAddress(window.location.search);
+appRegistry.set(addressedAtom, addressedWorkflow);
 if (addressedJob) {
   appRegistry.mount(openJobAtom);
   appRegistry.set(openJobAtom, addressedJob);
@@ -14,7 +16,7 @@ if (addressedJob) {
 export function Root() {
   return (
     <RegistryContext.Provider value={appRegistry}>
-      <App />
+      <Shell />
     </RegistryContext.Provider>
   );
 }

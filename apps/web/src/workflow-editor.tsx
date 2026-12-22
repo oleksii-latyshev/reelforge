@@ -1,37 +1,36 @@
 import { type KeyboardEvent, useRef, useState } from 'react';
 import { isFinal, type Job } from '@/core/api';
-import type { NodeType } from './api.js';
 import {
   type Arrow,
+  addNote,
   addStep,
+  canvasId,
   connect,
+  connections,
   deleteArrow,
+  deleteNote,
   deleteStep,
   disconnect,
+  findNote,
   join,
+  type LoadedWorkflow,
   library,
+  moveOnCanvas,
+  type NodeType,
+  placeOf,
   setLoop,
   setParam,
-} from './graph-edits.js';
-import {
-  addNote,
-  canvasId,
-  deleteNote,
-  findNote,
-  moveOnCanvas,
-  placeOf,
+  stepName,
+  tidyUp,
   writeNote,
-} from './note-edits.js';
+} from '@/core/workflow-draft';
 import { NotePanel } from './note-panel.js';
 import { StepLibrary } from './step-library.js';
 import { StepPanel } from './step-panel.js';
-import { tidyUp } from './tidy-up.js';
 import { useJobSteps } from './use-critiques.js';
+import type { WorkflowState } from './use-draft.js';
 import { useUndoKeys } from './use-undo-keys.js';
-import type { LoadedWorkflow } from './use-workflow.js';
 import { type CanvasEdits, WorkflowCanvas } from './workflow-canvas.js';
-import { connections, stepName } from './workflow-graph.js';
-import type { ViewProps } from './workflow-view.js';
 
 const ARROW_KEYS: Record<string, { x: number; y: number }> = {
   ArrowLeft: { x: -20, y: 0 },
@@ -40,7 +39,9 @@ const ARROW_KEYS: Record<string, { x: number; y: number }> = {
   ArrowDown: { x: 0, y: 20 },
 };
 
-export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
+type Props = { job: Job | null; edits: WorkflowState; loaded: LoadedWorkflow };
+
+export function WorkflowEditor(props: Props) {
   const { job, loaded } = props;
   const {
     topic,
@@ -80,7 +81,7 @@ export function WorkflowEditor(props: ViewProps & { loaded: LoadedWorkflow }) {
     }
     setStarting(true);
     try {
-      await props.onRun();
+      await props.edits.run();
     } finally {
       setStarting(false);
     }

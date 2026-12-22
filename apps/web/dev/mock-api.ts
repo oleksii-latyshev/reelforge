@@ -5,9 +5,9 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ViteDevServer } from 'vite';
-import type { Workflow } from '../src/api.js';
 import type { JobModel as Job, StepModel as Step } from '../src/core/api/bindings/openapi';
 import { isFinal } from '../src/core/api/job-status.js';
+import type { Workflow } from '../src/core/workflow-draft/types';
 import { critiqueFile, firstRound, nextRound, RESUMES, startStatus } from './mock-critic.js';
 import { readBody, send, sendError, sendNoJob, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';

@@ -24,18 +24,6 @@
   gap: 4px;
 }
 
-.workflow-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-
-  & .title {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-}
-
 .workflow-header .callout {
   margin-block-end: 4px;
 }

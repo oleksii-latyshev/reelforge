@@ -13,19 +13,20 @@ import { useMemo, useState } from 'react';
 import '@xyflow/react/dist/base.css';
 import './workflow.css';
 import type { Step } from '@/core/api';
-import type { NodeType, Workflow } from './api.js';
-import { EditBar, type EditBarProps, ZoomBar } from './canvas-bars.js';
-import type { Critique } from './critique.js';
-import { type Arrow, join, missing } from './graph-edits.js';
-import { type ArrowEdge, WorkflowArrow } from './workflow-arrow.js';
 import {
-  canvasSteps,
+  type Arrow,
   connections,
-  isPhone,
+  join,
+  missing,
+  type NodeType,
   STEP_HEIGHT,
   STEP_WIDTH,
-  stepLabel,
-} from './workflow-graph.js';
+  type Workflow,
+} from '@/core/workflow-draft';
+import { EditBar, type EditBarProps, ZoomBar } from './canvas-bars.js';
+import type { Critique } from './critique.js';
+import { type ArrowEdge, WorkflowArrow } from './workflow-arrow.js';
+import { canvasSteps, isPhone, stepLabel } from './workflow-graph.js';
 import { type CanvasNode, noteNode, WorkflowNote } from './workflow-note.js';
 import { type StepNode, UNUSED, WorkflowStep } from './workflow-step.js';
 
@@ -40,13 +41,13 @@ export type CanvasEdits = Omit<EditBarProps, 'onAdd'> & {
 
 type Props = {
   workflow: Workflow;
-  types: NodeType[];
+  types: readonly NodeType[];
   /** The steps of the job that runs the workflow; empty before a job. */
   steps: readonly Step[];
   /** What the job's finished critics scored, by step id. */
   critiques: Record<string, Critique>;
   /** The steps whose result nothing uses. */
-  unused: string[];
+  unused: readonly string[];
   selected: string | null;
   fitted: number;
   onSelect: (id: string | null) => void;

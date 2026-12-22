@@ -1,7 +1,6 @@
 // A critic's answer and its loop, read from the job's files (docs/architecture/pipeline.md › Agents).
 
 import { fileUrl } from '@/core/api';
-import { request } from './api.js';
 
 /** `answer.json` of a critic: its score, of 10, and what to change. */
 export type Critique = {
@@ -21,6 +20,12 @@ export type LoopResult = {
   ended: 'passed' | 'limit' | null;
   kept: number | null;
 };
+
+async function request<T>(path: string): Promise<T> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`The API answered with error ${response.status}.`);
+  return (await response.json()) as T;
+}
 
 /** A critic's answer and, if it is in a loop, how the loop went. */
 export async function getCritique(

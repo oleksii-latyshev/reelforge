@@ -2,10 +2,10 @@
 // `GET /api/nodes` and `GET /api/workflows/templates` with no cloud key set; save it again when
 // the registry or the template changes.
 
-import type { NodeType, Workflow, WorkflowCheck, WorkflowNode } from '../src/api.js';
-import type { JobModel as Job } from '../src/core/api/bindings/openapi';
-import { inputsOf } from '../src/graph-edits.js';
-import { tidyUp } from '../src/tidy-up.js';
+import type { JobModel as Job, WorkflowCheck } from '../src/core/api/bindings/openapi';
+import { tidyUp } from '../src/core/workflow-draft/helpers/tidy-up';
+import { inputsOf } from '../src/core/workflow-draft/helpers/wiring';
+import type { NodeType, Workflow, WorkflowNode } from '../src/core/workflow-draft/types';
 import recorded from './mock-workflow.json' with { type: 'json' };
 
 /** As recorded, but with an ElevenLabs key, so choosing a cloud model can be clicked through. */

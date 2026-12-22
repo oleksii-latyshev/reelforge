@@ -2,18 +2,19 @@ import { useAtomValue } from '@effect/atom-react';
 import { Cause } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { type ApiFailure, apiErrorMessage, isApiFailure } from '@/core/api';
+import { savedIdAtom } from '@/core/workflow-draft';
 import { savedListAtom } from '../../model/atoms';
-import type { RowActions } from '../../types';
 import { SavedRow } from '../saved-row';
 
-type Props = RowActions & { openId: string | null };
+type Props = { locked: boolean; onOpen: (savedId: string) => void };
 
 function failureText(cause: Cause.Cause<ApiFailure>): string {
   const error = Cause.squash(cause);
   return isApiFailure(error) ? apiErrorMessage(error) : 'The saved workflows could not be read.';
 }
 
-export function SavedRows({ openId, ...actions }: Props) {
+export function SavedRows(actions: Props) {
+  const openId = useAtomValue(savedIdAtom);
   const list = useAtomValue(savedListAtom);
   return AsyncResult.match(list, {
     onInitial: () => null,

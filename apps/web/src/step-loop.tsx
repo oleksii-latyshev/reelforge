@@ -1,14 +1,18 @@
-import type { NodeType, Workflow, WorkflowNode } from './api.js';
+import {
+  type NodeType,
+  stepName,
+  type Workflow,
+  type WorkflowNode,
+  writerOf,
+} from '@/core/workflow-draft';
 import type { LoopResult } from './critique.js';
-import { writerOf } from './graph-edits.js';
-import { stepName } from './workflow-graph.js';
 
 const MOST_ROUNDS = 10;
 const DEFAULT_ROUNDS = 3;
 
 type Props = {
   workflow: Workflow;
-  types: NodeType[];
+  types: readonly NodeType[];
   node: WorkflowNode;
   locked: boolean;
   /** Sends the notes back for up to this many rounds, or stops it with null. */

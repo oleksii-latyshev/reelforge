@@ -1,18 +1,23 @@
 import { useEffect, useRef } from 'react';
 import './step-panel.css';
 import type { Step } from '@/core/api';
+import {
+  type NodeType,
+  type Provider,
+  stepName,
+  type Workflow,
+  type WorkflowNode,
+} from '@/core/workflow-draft';
 import { TOPIC_MAX_LENGTH } from '@/features/new-video';
 import { formatMemory, formatSeconds } from '@/shared/helpers/format';
-import type { NodeType, Provider, Workflow, WorkflowNode } from './api.js';
 import type { Critique } from './critique.js';
 import { StepConnections } from './step-connections.js';
 import { LoopSetting, loopOutcome } from './step-loop.js';
 import { StepSettings } from './step-settings.js';
-import { stepName } from './workflow-graph.js';
 
 type Props = {
   workflow: Workflow;
-  types: NodeType[];
+  types: readonly NodeType[];
   node: WorkflowNode;
   /** How the step went in the job on screen; undefined before a run. */
   step: Step | undefined;
@@ -159,7 +164,7 @@ function TopicField({ topic, topicMissing, locked, takeFocus, onTopic }: Props) 
 
 type ChoicesProps = {
   title: string;
-  providers: Provider[];
+  providers: readonly Provider[];
   name: string;
   chosen: unknown;
   locked: string | null;
