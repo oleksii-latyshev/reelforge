@@ -2,12 +2,12 @@ import { useEffect, useRef } from 'react';
 import './step-panel.css';
 import type { Step } from '@/core/api';
 import { TOPIC_MAX_LENGTH } from '@/features/new-video';
+import { StepSettings } from '@/features/workflow-editor';
 import { formatMemory, formatSeconds } from '@/shared/helpers/format';
 import type { NodeType, Provider, Workflow, WorkflowNode } from './api.js';
 import type { Critique } from './critique.js';
 import { StepConnections } from './step-connections.js';
 import { LoopSetting, loopOutcome } from './step-loop.js';
-import { StepSettings } from './step-settings.js';
 import { stepName } from './workflow-graph.js';
 
 type Props = {

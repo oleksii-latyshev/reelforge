@@ -3,6 +3,7 @@
 
 @custom-variant narrow (@media (width < 420px));
 @custom-variant compact (@media (width < 780px));
+@custom-variant canvas-narrow (@container canvas (width < 640px));
 @custom-variant progress-track (&::-webkit-progress-bar);
 @custom-variant progress-fill (&::-webkit-progress-value);
 @custom-variant progress-fill-moz (&::-moz-progress-bar);
@@ -20,6 +21,17 @@
   --color-done: #34c759;
   --color-warning: #ff9f0a;
   --color-destructive: #c4271b;
+  --color-note: #fff3bf;
+  --color-tint-start: #f0f0f3;
+  --color-tint-story: #eeeefc;
+  --color-tint-picture: #fff0e0;
+  --color-tint-sound: #fce9f0;
+  --color-tint-video: #e2f3f5;
+  --color-ink-start: #3a3a3c;
+  --color-ink-story: #4b49c8;
+  --color-ink-picture: #c25e00;
+  --color-ink-sound: #c0306a;
+  --color-ink-video: #0e7c86;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
@@ -41,6 +53,8 @@
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.12);
+  --shadow-hairline: 0 0 0 1px rgba(0, 0, 0, 0.06);
+  --shadow-sheet: 0 0 24px rgba(0, 0, 0, 0.16);
 
   --animate-progress-indeterminate: progress-indeterminate 1.5s infinite linear;
   --animate-progress-indeterminate-slow: progress-indeterminate 10s infinite linear;
