@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, mock } from 'bun:test';
 import {
   API_UNREACHABLE,
   ApiError,
@@ -61,18 +61,21 @@ class FakeEventSource extends EventTarget {
   }
 }
 
+const realFetch = globalThis.fetch;
+const realEventSource = globalThis.EventSource;
+
 function stubFetch(response: Response | Error) {
-  const fetch = vi.fn(() =>
+  const fetch = mock((_path: string, _init?: RequestInit) =>
     response instanceof Error ? Promise.reject(response) : Promise.resolve(response),
   );
-  vi.stubGlobal('fetch', fetch);
+  globalThis.fetch = fetch as unknown as typeof globalThis.fetch;
   return fetch;
 }
 
 function follow() {
-  vi.stubGlobal('EventSource', FakeEventSource);
+  globalThis.EventSource = FakeEventSource as unknown as typeof EventSource;
   const events: JobEvent[] = [];
-  const onLost = vi.fn();
+  const onLost = mock();
   const stop = followJob('abc', (event) => events.push(event), onLost);
   const source = FakeEventSource.last;
   if (!source) throw new Error('followJob opened no EventSource');
@@ -80,7 +83,8 @@ function follow() {
 }
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  globalThis.fetch = realFetch;
+  globalThis.EventSource = realEventSource;
 });
 
 describe('keyframeUrl', () => {
@@ -120,9 +124,9 @@ describe('requests', () => {
     const fetch = stubFetch(Response.json(job));
     await getJob('a b');
     expect(fetch).toHaveBeenLastCalledWith('/api/jobs/a%20b', undefined);
-    stubFetch(Response.json(job, { status: 202 }));
+    const retried = stubFetch(Response.json(job, { status: 202 }));
     await retryJob('abc');
-    expect(vi.mocked(globalThis.fetch)).toHaveBeenLastCalledWith('/api/jobs/abc/retry', {
+    expect(retried).toHaveBeenLastCalledWith('/api/jobs/abc/retry', {
       method: 'POST',
     });
   });
@@ -135,10 +139,9 @@ describe('requests', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image_prompt: 'a lit reef' }),
     });
-    stubFetch(Response.json(job, { status: 202 }));
+    const redrawn = stubFetch(Response.json(job, { status: 202 }));
     await regenerateScene('abc', 3);
-    const fetch2 = vi.mocked(globalThis.fetch);
-    expect(fetch2).toHaveBeenLastCalledWith('/api/jobs/abc/scenes/3/regenerate', {
+    expect(redrawn).toHaveBeenLastCalledWith('/api/jobs/abc/scenes/3/regenerate', {
       method: 'POST',
     });
   });

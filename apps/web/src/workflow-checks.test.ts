@@ -1,7 +1,7 @@
 // The canvas checks missing inputs and new arrows by itself, at once. The API's answers are in
 // workflow-checks.json, written and tested by apps/api/tests/modules/workflows/test_check.py.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import shared from '../../api/tests/fixtures/workflow-checks.json' with { type: 'json' };
 import { check as mockCheck, nodeTypes as types } from '../dev/mock-workflow.js';
 import type { Workflow, WorkflowCheck } from './api.js';

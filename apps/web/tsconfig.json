@@ -5,10 +5,10 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "types": ["node", "vite/client"],
+    "types": ["node", "vite/client", "bun"],
     "paths": { "@/*": ["./src/*"] },
     "plugins": [{ "name": "@effect/language-service" }],
     "noEmit": true
   },
-  "include": ["src", "dev", "vite.config.ts"]
+  "include": ["src", "dev", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

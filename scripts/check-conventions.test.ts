@@ -127,6 +127,12 @@ it('reports comments in web and landing layer files but not in legacy files', ()
   );
 });
 
+it('reports comments in the web browser tests', () => {
+  withProject({ 'apps/web/e2e/specs/a.e2e.ts': '// note\nexport const a = 1;' }, (root) => {
+    expect(locationsOf(root)).toEqual([`${join('apps', 'web', 'e2e', 'specs', 'a.e2e.ts')}:1`]);
+  });
+});
+
 it('reports stray .css files in layer folders and comments in the global stylesheet', () => {
   withProject(
     {

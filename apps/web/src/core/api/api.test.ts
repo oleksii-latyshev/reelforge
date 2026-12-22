@@ -1,14 +1,17 @@
+import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { Effect, Exit, Schema } from 'effect';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Api } from './api';
 import { requestJson } from './request';
 import { SavedWorkflowSummarySchema } from './schemas/saved-workflow';
 
+const realFetch = globalThis.fetch;
+
+function stubFetch(answer: () => Promise<Response>) {
+  globalThis.fetch = mock(answer) as unknown as typeof fetch;
+}
+
 function run(status: number, body: string) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => Promise.resolve(new Response(body, { status }))),
-  );
+  stubFetch(() => Promise.resolve(new Response(body, { status })));
   return Effect.runPromiseExit(
     Effect.gen(function* () {
       const api = yield* Api;
@@ -26,7 +29,9 @@ function failureTag(exit: Exit.Exit<unknown, { readonly _tag: string }>): string
   return exit.cause.reasons.find((reason) => reason._tag === 'Fail')?.error._tag ?? null;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
 
 describe('Api', () => {
   it('decodes a good answer', async () => {
@@ -40,10 +45,7 @@ describe('Api', () => {
   });
 
   it('maps a network failure to ApiUnreachable', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.reject(new TypeError('failed'))),
-    );
+    stubFetch(() => Promise.reject(new TypeError('failed')));
     const exit = await Effect.runPromiseExit(
       Effect.gen(function* () {
         const api = yield* Api;

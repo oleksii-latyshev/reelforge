@@ -12,6 +12,7 @@
     "check-types": "turbo run check-types",
     "lint": "turbo run lint",
     "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
     "verify": "sh ./scripts/verify.sh",
     "prepare": "lefthook install",
     "repo:taxonomy": "bun scripts/repo-taxonomy.ts",

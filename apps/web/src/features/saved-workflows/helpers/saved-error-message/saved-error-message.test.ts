@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { ApiDecodeError, ApiError, ApiUnreachable } from '@/core/api';
 import { API_NOT_RUNNING, savedErrorMessage } from './index';
 

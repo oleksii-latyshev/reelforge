@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { type Job, type Scene, STEP_NAMES, type Step } from './api.js';
 import {
   applyEvent,

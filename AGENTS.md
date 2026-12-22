@@ -86,6 +86,7 @@ corrected twice, add a tool check for it and a row here.
 | Python lint, format, complexity and strict types | Ruff and mypy (`bun run lint`, `bun run check-types`) |
 | All of the above and the tests before commit | Lefthook `pre-commit` |
 | Everything above, the build and the landing Lighthouse budget on every PR | CI |
+| Web user flows keep working | Playwright (`bun run test:e2e`, in `verify` and CI) |
 | Errors typed end to end, `ApiError` only over HTTP, no swallowed exception, no `throw` | *review* (`dod`) |
 | Invariants above, docs in sync, `flow.md` matches the flow, no secrets | *review* (`dod`) |
 

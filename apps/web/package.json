@@ -8,7 +8,8 @@
     "check-types": "node node_modules/typescript-native/bin/tsc",
     "dev": "vite",
     "dev:mock": "vite --mode mock",
-    "test": "vitest run",
+    "test": "bun test src",
+    "test:e2e": "playwright test",
     "check:effect": "node --require ./scripts/typescript-6.cjs node_modules/@effect/language-service/cli.js diagnostics --project tsconfig.json --strict"
   },
   "dependencies": {
@@ -21,16 +22,17 @@
     "tailwind-variants": "4.1.0"
   },
   "devDependencies": {
+    "@effect/language-service": "0.87.5",
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "1.5.0",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
-    "vite": "8.4.1",
-    "vitest": "5.1.2",
-    "@effect/language-service": "0.87.5",
-    "@tailwindcss/vite": "^4.3.5",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
-    "typescript-native": "npm:typescript@7.0.2"
+    "typescript-native": "npm:typescript@7.0.2",
+    "vite": "8.4.1"
   }
 }

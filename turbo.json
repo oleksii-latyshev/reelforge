@@ -17,6 +17,9 @@
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/api/tests/fixtures/workflow-checks.json"]
     },
+    "test:e2e": {
+      "dependsOn": ["build"]
+    },
     "lint": {},
     "dev": {
       "cache": false,

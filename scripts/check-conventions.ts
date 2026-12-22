@@ -15,6 +15,7 @@ export type { CommentHit, Violation };
 
 const TOOL_DIRECTIVE = /^(biome-ignore\b.*:\s*\S|@ts-expect-error\s+\S)/;
 const WEB_SRC = join('apps', 'web', 'src');
+const WEB_E2E = join('apps', 'web', 'e2e');
 const LANDING_SRC = join('landing', 'src');
 const WEB_LAYERS = ['app', 'screens', 'features', 'core', 'shared'];
 const LANDING_LAYERS = ['app', 'sections', 'core', 'shared'];
@@ -223,6 +224,7 @@ export function collectViolations(root: string): Violation[] {
   const typeScriptFiles = [
     ...layerFiles(root, WEB_SRC, WEB_LAYERS, ['.ts', '.tsx']),
     ...layerFiles(root, LANDING_SRC, LANDING_LAYERS, ['.ts', '.tsx']),
+    ...filesUnder(join(root, WEB_E2E), ['.ts']),
   ];
   return [
     ...commentViolations(root, typeScriptFiles, (file) =>

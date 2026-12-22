@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { nodeTypes } from '../dev/mock-workflow.js';
 import { previewPrompt, STYLE_PRESETS } from './style-presets.js';
 
