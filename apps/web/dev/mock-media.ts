@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import type { Scene } from '../src/api.js';
+import type { SceneModel as Scene } from '../src/core/api/bindings/openapi';
 
 export /** A 576×1024 placeholder; its hue follows the version, so a redrawn keyframe visibly changes. */
 function keyframeSvg(scene: Scene): string {

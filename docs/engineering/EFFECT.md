@@ -208,8 +208,8 @@ Anything that must be closed is acquired with `Effect.acquireRelease` inside a s
 guaranteed on success, failure and interruption (an atom unmounting interrupts its fiber):
 
 ```ts
-function jobEvents(jobId: string): Stream.Stream<JobEvent, JobEventsLost> {
-  return Stream.callback<JobEvent, JobEventsLost>((queue) =>
+function jobEvents(jobId: string): Stream.Stream<JobEvent, JobStreamFailure> {
+  return Stream.callback<JobEvent, JobStreamFailure>((queue) =>
     Effect.acquireRelease(
       Effect.sync(() => openJobEventSource(jobId, queue)),
       (source) => Effect.sync(() => source.close()),

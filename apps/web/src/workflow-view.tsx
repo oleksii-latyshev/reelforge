@@ -1,7 +1,7 @@
-import { isFinal, type Job } from './api.js';
+import { isFinal, type Job } from '@/core/api';
+import { describeJob } from '@/core/current-job';
+import { JobProblem } from '@/features/job-progress';
 import { checkNotes } from './check-notes.js';
-import { JobProblem } from './job-problem.js';
-import { describeJob } from './job-state.js';
 import type { WorkflowState } from './use-edits.js';
 import type { Library } from './use-library.js';
 import { WorkflowEditor } from './workflow-editor.js';
@@ -14,15 +14,12 @@ export type ViewProps = {
   edits: WorkflowState;
   library: Library;
   error: string | null;
-  notice: string | null;
   onRun: () => Promise<void>;
-  onRetry: () => void;
-  onApprove: () => void;
   onNewVideo: () => void;
 };
 
 export function WorkflowView(props: ViewProps) {
-  const { job, edits, library, error, notice } = props;
+  const { job, edits, library, error } = props;
   const { loaded, changed, note, problem, check } = edits;
   const video = !loaded || makesVideo(loaded.workflow, loaded.types);
   const running = job !== null && !isFinal(job.status);
@@ -46,14 +43,7 @@ export function WorkflowView(props: ViewProps) {
           </p>
         )}
         {notes?.unused && <p className="footnote">{notes.unused}</p>}
-        <JobProblem
-          job={problemJob}
-          notice={notice}
-          onRetry={props.onRetry}
-          onApprove={props.onApprove}
-          onNewVideo={props.onNewVideo}
-          scenesBelow={false}
-        />
+        <JobProblem job={problemJob} place="canvas" onNewVideo={props.onNewVideo} />
       </div>
       {error && (
         <p className="callout-error" role="alert">

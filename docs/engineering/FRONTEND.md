@@ -59,10 +59,10 @@ features/saved-workflows/
       index.tsx
     rename-row/
       index.tsx
-  helpers/
-    saved-error-message/
+  helpers/                         when the feature has pure functions; this one has none
+    <name>/
       index.ts                     one helper = one job
-      saved-error-message.test.ts  unit test beside it
+      <name>.test.ts               unit test beside it
   model/
     runtime.ts                     the feature's Effect runtime on top of CoreLive
     atoms.ts                       state: atoms built on that runtime (EFFECT.md §5)
@@ -120,10 +120,13 @@ by several features. Each module is a folder with an `index.ts` public API:
 ```text
 core/
   api/
-    index.ts                       Api service, request helpers, ApiError family
+    index.ts                       Api service, request helpers, ApiError family, job file URLs
     bindings/                      GENERATED from the API's OpenAPI document: never edit by hand
     schemas/                       Effect Schemas for binding types, checked against them
+    error-message/                 the text shown for an API failure
   job-events/                      the server-sent event stream of one job (Scope-managed)
+  current-job/                     the job on screen, for both screens: atoms that open, create,
+                                   retry, approve, regenerate and follow it, and the job's words
   workflow-draft/                  the workflow on the canvas, shared by editor, library and run
   runtime/                         CoreLive: every core live layer; the shared atom registry
 ```

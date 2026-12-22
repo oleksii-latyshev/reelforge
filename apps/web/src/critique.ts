@@ -1,6 +1,7 @@
 // A critic's answer and its loop, read from the job's files (docs/architecture/pipeline.md › Agents).
 
-import { fileUrl, request } from './api.js';
+import { fileUrl } from '@/core/api';
+import { request } from './api.js';
 
 /** `answer.json` of a critic: its score, of 10, and what to change. */
 export type Critique = {

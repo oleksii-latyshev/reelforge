@@ -1,6 +1,6 @@
 // Dev-only rules of the mock's regenerate endpoint, from docs/architecture/overview.md.
 
-import type { Job } from '../src/api.js';
+import type { JobModel as Job } from '../src/core/api/bindings/openapi';
 
 const MAX_IMAGE_PROMPT = 1000;
 

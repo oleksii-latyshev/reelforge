@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getNodeTypes, getWorkflow, type NodeType, type Workflow } from './api.js';
-import { messageOf } from './message-of.js';
+import { getNodeTypes, getWorkflow, messageOf, type NodeType, type Workflow } from './api.js';
 import { type SavedWorkflow, useSavedCommands } from './saved-workflow.js';
 
 export type LoadedWorkflow = { workflow: Workflow; types: NodeType[] };

@@ -1,12 +1,13 @@
 // Dev-only stand-in for the job endpoints (`bun run dev:mock`), following the contract in
 // docs/architecture/overview.md › HTTP and SSE API. A topic containing "fail" makes the voice step
-// fail once, so the error and Retry can be clicked through. The finished video is a 4-second test
-// pattern rendered with ffmpeg. Keyframes are generated SVG pictures that appear one by one while
-// the keyframes step runs; regenerating a scene redraws only that scene, in a new colour.
+// fail once, so Retry can be clicked through. The video is a 4-second ffmpeg test pattern. Keyframes
+// are SVG pictures drawn one by one by the keyframes step; regenerating a scene redraws only it.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Plugin } from 'vite';
-import { isFinal, type Job, type JobStatus, type Step, type Workflow } from '../src/api.js';
+import type { ViteDevServer } from 'vite';
+import type { Workflow } from '../src/api.js';
+import type { JobModel as Job, StepModel as Step } from '../src/core/api/bindings/openapi';
+import { isFinal } from '../src/core/api/job-status.js';
 import { critiqueFile, firstRound, nextRound, RESUMES, startStatus } from './mock-critic.js';
 import { readBody, send, sendError, sendNoJob, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
@@ -34,23 +35,17 @@ type MockJob = {
 
 const EMPTY_TOPIC = 'The topic is empty. Enter a topic and try again.';
 
-export function mockApi(): Plugin {
+export function serveMockApi(server: ViteDevServer): void {
   const jobs = new Map<string, MockJob>();
   const saved = savedWorkflows();
   let video: Promise<Buffer> | null = null;
 
-  return {
-    name: 'reelforge-mock-api',
-    apply: 'serve',
-    configureServer(server) {
-      server.middlewares.use('/api', (req, res, next) => {
-        handle(req, res).catch((error: unknown) => {
-          server.config.logger.error(String(error));
-          next(error);
-        });
-      });
-    },
-  };
+  server.middlewares.use('/api', (req, res, next) => {
+    handle(req, res).catch((error: unknown) => {
+      server.config.logger.error(String(error));
+      next(error);
+    });
+  });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const path = new URL(req.url ?? '/', 'http://mock').pathname;
@@ -259,7 +254,7 @@ export function mockApi(): Plugin {
     }
   }
 
-  function setJob(mock: MockJob, status: JobStatus): void {
+  function setJob(mock: MockJob, status: Job['status']): void {
     mock.job.status = status;
     push(mock, 'job', { status, video: mock.job.video });
     if (isFinal(status)) {

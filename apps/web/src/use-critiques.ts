@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { Job, Step, Workflow } from './api.js';
+import type { Job, Step } from '@/core/api';
+import type { Workflow } from './api.js';
 import { type Critique, getCritique } from './critique.js';
 
 /** The steps of the job on screen and what its critics answered; none for a changed workflow. */
 export function useJobSteps(
   job: Job | null,
   workflow: Workflow,
-): { steps: Step[]; critiques: Record<string, Critique> } {
+): { steps: readonly Step[]; critiques: Record<string, Critique> } {
   const steps = job?.steps ?? [];
   return { steps, critiques: useCritiques(job?.id ?? null, workflow, steps) };
 }
@@ -18,7 +19,7 @@ export function useJobSteps(
 function useCritiques(
   jobId: string | null,
   workflow: Workflow,
-  steps: Step[],
+  steps: readonly Step[],
 ): Record<string, Critique> {
   const [critiques, setCritiques] = useState<Record<string, Critique>>({});
   const done = workflow.nodes
