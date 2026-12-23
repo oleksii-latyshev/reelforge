@@ -32,7 +32,7 @@
           "id": "keyframes",
           "type": "keyframes",
           "params": {
-            "provider": "mflux",
+            "provider": "flux2-klein",
             "style": ""
           },
           "position": {
@@ -178,7 +178,7 @@
       "problems": [],
       "peak": {
         "node": "keyframes",
-        "gb": 10.8
+        "gb": 8.3
       },
       "limit_gb": 11.0,
       "unmeasured": [],
@@ -219,7 +219,7 @@
           "id": "keyframes",
           "type": "keyframes",
           "params": {
-            "provider": "mflux",
+            "provider": "flux2-klein",
             "style": ""
           },
           "position": {
@@ -296,7 +296,7 @@
           "id": "keyframes-2",
           "type": "keyframes",
           "params": {
-            "provider": "mflux",
+            "provider": "flux2-klein",
             "style": ""
           },
           "position": {
@@ -398,7 +398,7 @@
       "problems": [],
       "peak": {
         "node": "keyframes",
-        "gb": 10.8
+        "gb": 8.3
       },
       "limit_gb": 11.0,
       "unmeasured": [],
@@ -445,7 +445,7 @@
           "id": "keyframes",
           "type": "keyframes",
           "params": {
-            "provider": "mflux",
+            "provider": "flux2-klein",
             "style": ""
           },
           "position": {
@@ -576,7 +576,7 @@
       ],
       "peak": {
         "node": "keyframes",
-        "gb": 10.8
+        "gb": 8.3
       },
       "limit_gb": 11.0,
       "unmeasured": [],

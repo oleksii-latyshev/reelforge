@@ -112,15 +112,17 @@ check before a run uses the last column (`apps/api/reelforge/modules/workflows/d
 | script | Ollama, Qwen3 8B | 6328 | 6.2 |
 | agent (critic) | Ollama, Qwen3 8B | 6327 | 6.2, as the script: one model |
 | review | None | 36 | 0.1 |
-| keyframes | mflux, FLUX.1 schnell | 10963 | 10.8 |
-| depth | Depth Anything V2 Small | 1687 | 1.7 |
+| keyframes | mflux, FLUX.2 klein 4B | 8481 | 8.3 |
+| keyframes with `mflux` | mflux, FLUX.1 schnell | 10963 | 10.8 |
+| depth | Depth Anything V2 Small | 1817 | 1.8 |
 | voice | Kokoro | recorded as 4.2 GB | 4.3 |
 | subtitles | mlx-whisper | 3229 | 3.2 |
-| motion | None, depth parallax | 1458 | 1.5 |
+| motion | None, depth parallax | 2112 | 2.1 |
 | motion with `video` | LTX-Video in ComfyUI | recorded as 9.7 GB | 9.8 |
-| assemble | None | 679 | 0.7 |
+| assemble | None | 1656 | 1.7 |
 
-The runs: the full run above, the four README examples (2026-12-12), a full run from the app
+The runs: the full run above, the run with FLUX.2 klein below (the first since ffmpeg counts in a
+step's peak, hence the higher motion and assemble), the four README examples (2026-12-12), a full run from the app
 (2026-12-20, [pull request 61](https://github.com/oleksii-latyshev/reelforge/pull/61)), a run
 with two voices and no pictures (2026-12-20), two full runs after the fix below (2026-12-20) and, for
 LTX-Video, the run in the next section. The critic ran once after the script, sharing its load
@@ -143,6 +145,28 @@ reset before Flux was unloaded, so the step's peak started from Flux's weights. 
 switch, the process held 7700 MB at the reset and 1.0 GB after the unload, before Depth Anything
 loaded: the two models were never in memory together. The manager now unloads first, and `depth`
 right after Flux peaks at 1665–1687 MB.
+
+## Keyframes with FLUX.2 klein
+
+One `reelforge run "Why cats always land on their feet"` on the same machine, 2026-12-23: 6 scenes,
+43.4 s of video, 7.7 min in all. The keyframes step loads klein twice, draws the character once and
+six scenes from it.
+
+| Step | Wall (s) | Peak memory (GB) |
+| --- | --- | --- |
+| script | 22.5 | 6.1 |
+| keyframes | 363.5 | 8.3 |
+| depth | 4.9 | 1.8 |
+| voice | 4.8 | 3.8 |
+| subtitles | 11.5 | 3.0 |
+| motion | 41.5 | 2.1 |
+| assemble | 14.4 | 1.6 |
+
+The cat is recognisable in all six pictures, in five different shots. In separate runs a scene took
+58–60 s from the picture of the character and the picture itself 30 s.
+
+Qwen3 8B wrote nine scripts under the shot rules, counting the one of this run. Seven passed at the
+first attempt; two needed a second one, both for a shot repeated in neighbouring scenes.
 
 ## Critic scores
 

@@ -8,13 +8,14 @@ MEASURED_GB = {
     "topic": 0.1,
     "review": 0.1,
     "ollama": 6.2,
+    "flux2-klein": 8.3,
     "mflux": 10.8,
-    "depth-anything": 1.7,
+    "depth-anything": 1.8,
     "kokoro": 4.3,
     "whisper": 3.2,
-    "parallax": 1.5,
+    "parallax": 2.1,
     "ltx-video": 9.8,
-    "assemble": 0.7,
+    "assemble": 1.7,
 }
 
 

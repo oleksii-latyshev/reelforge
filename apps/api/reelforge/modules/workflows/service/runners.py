@@ -35,6 +35,7 @@ from reelforge.modules.steps import (
 )
 from reelforge.modules.workflows.domain.graph import Node
 from reelforge.modules.workflows.domain.node_types import NODE_TYPES
+from reelforge.modules.workflows.domain.providers import PROVIDERS
 from reelforge.modules.workflows.service.context import Attempt, Job
 from reelforge.modules.workflows.service.review import run_review
 
@@ -78,8 +79,14 @@ def review_node(context: NodeContext, _model: object) -> object:
 
 
 def keyframes_node(context: NodeContext, images: ImageProvider) -> object:
+    params = context.params
     request = KeyframesRequest(
-        context.inputs["script"], context.folder, images, context.on_scene, context.params.style
+        context.inputs["script"],
+        context.folder,
+        images,
+        context.on_scene,
+        params.style,
+        PROVIDERS[params.provider].draws_from_reference,
     )
     return run_keyframes(request)
 

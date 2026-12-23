@@ -105,7 +105,7 @@ def test_the_default_workflow_is_ready_and_under_the_limit(
 ) -> None:
     assert ask(client, default()) == {
         "problems": [],
-        "peak": {"node": "keyframes", "gb": 10.8},
+        "peak": {"node": "keyframes", "gb": 8.3},
         "limit_gb": 11.0,
         "unmeasured": [],
         "unused": [],
@@ -168,7 +168,7 @@ def test_video_scenes_count_the_video_model(client: TestClient) -> None:
 def test_the_peak_can_be_over_the_limit(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setitem(checks.MEASURED_GB, "mflux", 16.2)
+    monkeypatch.setitem(checks.MEASURED_GB, "flux2-klein", 16.2)
 
     answer = ask(client, default())
 

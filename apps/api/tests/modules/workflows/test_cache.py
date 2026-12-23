@@ -19,8 +19,8 @@ def test_nodes_of_one_type_write_their_own_folders_and_share_one_load(tmp_path: 
 
     for folder in ("first", "second"):
         assert len(list((tmp_path / folder).glob("scene-*.png"))) == SCENES
-    assert created == Counter(ollama=1, mflux=1)
-    assert models.calls["image"] == 2 * SCENES
+    assert created == Counter(ollama=1, **{"flux2-klein": 1})
+    assert models.calls["image"] == 2 * (SCENES + 1)
     assert models.loaded == set()
 
 
@@ -76,7 +76,7 @@ def test_a_style_redraws_the_keyframes_and_keeps_the_script(tmp_path: Path) -> N
 
     run_workflow(drawing("keyframes", params={"style": "ink"}), tmp_path, fakes(models), QUIET)
 
-    assert models.calls == Counter(images=1, image=SCENES)
+    assert models.calls == Counter(images=2, image=SCENES + 1)
 
 
 def test_instructions_rewrite_the_script(tmp_path: Path) -> None:

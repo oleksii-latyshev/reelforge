@@ -1,8 +1,15 @@
+from hashlib import sha256
 from pathlib import Path
+
+CHARACTER_FILES = "character-*.png"
 
 
 def keyframe_path(folder: Path, number: int) -> Path:
     return folder / f"scene-{number:02d}.png"
+
+
+def character_path(folder: Path, prompt: str) -> Path:
+    return folder / f"character-{sha256(prompt.encode()).hexdigest()[:8]}.png"
 
 
 def depth_path(folder: Path, number: int) -> Path:

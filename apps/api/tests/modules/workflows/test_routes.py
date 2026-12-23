@@ -34,10 +34,10 @@ def test_nodes_lists_every_node_type_with_its_ports_and_params(client: TestClien
         {"script": "Script"},
         {"images": "Images"},
     )
-    assert keyframes["params"]["properties"]["provider"]["default"] == "mflux"
+    assert keyframes["params"]["properties"]["provider"]["default"] == "flux2-klein"
     providers = {provider["id"]: provider for provider in keyframes["providers"]}
-    assert providers["mflux"] | {"title": ""} == {
-        "id": "mflux",
+    assert providers["flux2-klein"] | {"title": ""} == {
+        "id": "flux2-klein",
         "title": "",
         "local": True,
         "key": None,

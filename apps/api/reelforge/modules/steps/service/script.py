@@ -8,7 +8,6 @@ from reelforge.modules.steps.domain.requests import ScriptRequest
 from reelforge.modules.steps.domain.script import (
     MAX_ATTEMPTS,
     Feedback,
-    Scene,
     Script,
     ScriptDraft,
     request,
@@ -40,7 +39,7 @@ def generate_script(
             topic=topic,
             character=draft.character,
             style=draft.style,
-            scenes=[Scene(**scene.model_dump()) for scene in draft.scenes],
+            scenes=[scene.scene() for scene in draft.scenes],
         )
     raise ScriptRejectedError(MAX_ATTEMPTS, error)
 

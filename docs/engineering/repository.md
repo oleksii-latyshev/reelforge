@@ -109,7 +109,7 @@ specific to this repository's setup:
   `[[tool.mypy.overrides]]` in the root `pyproject.toml`, because CI type-checks without them. A standalone uv script in `apps/api/scripts/` (such as the
   [benchmark](benchmarks.md)) declares them inline instead. CI runs on Linux and must never import
   them.
-- `mflux` stays on 0.24, because the keyframes provider uses its internals (`PromptEncoder`,
+- `mflux` stays on 0.24, because the keyframes providers use its internals (`PromptEncoder`,
   `MemorySaver`). It needs `huggingface-hub` below 2, which keeps `transformers` below 5.27.
 - On Linux `mflux` pins `mlx[cuda13]==0.32.2`, which conflicts with `mlx-audio`'s `mlx>=0.32.4` when
   uv resolves that platform. The root `pyproject.toml` overrides `mlx` for macOS only.

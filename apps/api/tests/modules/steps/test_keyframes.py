@@ -111,3 +111,64 @@ def test_a_style_replaces_the_one_of_the_script(tmp_path: Path) -> None:
     assert paths[0].read_bytes() == (
         b"png:a small orange cartoon octopus. scene 1. ink {drawing}, vertical composition."
     )
+
+
+def draw_from_character(root: Path, images: FakeImages, style: str = "") -> list[Path]:
+    request = KeyframesRequest(
+        root / "script", root / "keyframes", images, style=style, draw_character_first=True
+    )
+    return run_keyframes(request)
+
+
+def character_files(root: Path) -> list[Path]:
+    return list((root / "keyframes").glob("character-*.png"))
+
+
+def test_the_character_is_drawn_first_and_every_scene_from_it(tmp_path: Path) -> None:
+    write_job(tmp_path)
+    images = FakeImages()
+
+    draw_from_character(tmp_path, images)
+
+    [character] = character_files(tmp_path)
+    [(first, _, _), (scenes, _, _)] = images.calls
+    assert [request.reference for request in first] == [None]
+    assert first[0].prompt.startswith("a small orange cartoon octopus. The whole body")
+    assert [request.reference for request in scenes] == [character] * 6
+
+
+def test_a_redrawn_scene_reuses_the_character(tmp_path: Path) -> None:
+    write_job(tmp_path)
+    paths = draw_from_character(tmp_path, FakeImages())
+    [character] = character_files(tmp_path)
+    paths[2].unlink()
+    images = FakeImages()
+
+    draw_from_character(tmp_path, images)
+
+    [(scenes, _, _)] = images.calls
+    assert [request.reference for request in scenes] == [character]
+
+
+def test_a_new_style_draws_the_character_again(tmp_path: Path) -> None:
+    write_job(tmp_path)
+    paths = draw_from_character(tmp_path, FakeImages())
+    before = character_files(tmp_path)
+    paths[0].unlink()
+
+    draw_from_character(tmp_path, FakeImages(), style="ink drawing")
+
+    after = character_files(tmp_path)
+    assert len(after) == 1
+    assert after != before
+
+
+def test_other_providers_draw_no_character(tmp_path: Path) -> None:
+    write_job(tmp_path)
+    images = FakeImages()
+
+    draw_keyframes(tmp_path, images)
+
+    assert character_files(tmp_path) == []
+    [(scenes, _, _)] = images.calls
+    assert [request.reference for request in scenes] == [None] * 6

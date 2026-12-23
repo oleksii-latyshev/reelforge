@@ -3,11 +3,26 @@ import io
 from collections.abc import Iterator, Sequence
 from typing import Any
 
+from PIL.Image import Image
+
 from reelforge.modules.providers.domain.media import ImageRequest
 from reelforge.modules.providers.errors import MfluxMissingError, ModelLoadError
 
 DEFAULT_MODEL = "mflux-community/flux-1-schnell-mflux-q4"
 STEPS = 4
+
+
+def png_bytes(image: Image) -> bytes:
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def clear_memory() -> None:
+    import mlx.core as mx  # noqa: PLC0415
+
+    gc.collect()
+    mx.clear_cache()
 
 
 class MfluxProvider:
@@ -28,18 +43,12 @@ class MfluxProvider:
                 width=width,
                 height=height,
             )
-            buffer = io.BytesIO()
-            image.image.save(buffer, format="PNG")
-            yield buffer.getvalue()
+            yield png_bytes(image.image)
 
     def unload(self) -> None:
-        if self._flux is None:
-            return
-        import mlx.core as mx  # noqa: PLC0415
-
-        self._flux = None
-        gc.collect()
-        mx.clear_cache()
+        if self._flux is not None:
+            self._flux = None
+            clear_memory()
 
     def _load(self) -> None:
         try:
