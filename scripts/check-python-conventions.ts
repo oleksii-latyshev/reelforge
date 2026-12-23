@@ -4,6 +4,7 @@ import { filesUnder, type Violation } from './conventions-shared';
 
 const API_SOURCE_DIR = join('apps', 'api', 'reelforge');
 const API_TESTS_DIR = join('apps', 'api', 'tests');
+const STANDALONE_SCRIPT_DIRS = [join('apps', 'api', 'scripts'), 'scripts'];
 const MAX_MODULE_LINES = 300;
 const FINDER_SCRIPT = join(import.meta.dir, 'find-python-comments.py');
 
@@ -21,15 +22,18 @@ function lineCount(file: string): number {
 }
 
 export function collectPythonViolations(root: string): Violation[] {
-  const files = [
+  const modules = [
     ...filesUnder(join(root, API_SOURCE_DIR), ['.py']),
     ...filesUnder(join(root, API_TESTS_DIR), ['.py']),
   ];
-  const textViolations = runFinder(files).map((hit) => ({
+  const standalone = STANDALONE_SCRIPT_DIRS.flatMap((directory) =>
+    filesUnder(join(root, directory), ['.py']),
+  );
+  const textViolations = runFinder([...modules, ...standalone]).map((hit) => ({
     location: `${relative(root, hit.path)}:${hit.line}`,
     message: hit.message,
   }));
-  const sizeViolations = files
+  const sizeViolations = modules
     .filter((file) => lineCount(file) > MAX_MODULE_LINES)
     .map((file) => ({
       location: relative(root, file),

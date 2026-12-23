@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { findFunctionAtomsWithoutLifetime } from './check-atom-lifetimes';
+import { collectConfigViolations, toolingTypeScriptFiles } from './check-config-conventions';
 import { collectPythonViolations } from './check-python-conventions';
 import {
   type CommentHit,
@@ -226,6 +227,7 @@ export function collectViolations(root: string): Violation[] {
     ...sourceFiles(root, WEB_SRC, ['.ts', '.tsx']),
     ...sourceFiles(root, LANDING_SRC, ['.ts', '.tsx']),
     ...filesUnder(join(root, WEB_E2E), ['.ts']),
+    ...toolingTypeScriptFiles(root),
   ];
   return [
     ...strayEntryViolations(root, WEB_SRC, WEB_SRC_ENTRIES),
@@ -238,6 +240,7 @@ export function collectViolations(root: string): Violation[] {
     ...flowViolations(root),
     ...lifetimeViolations(root),
     ...collectPythonViolations(root),
+    ...collectConfigViolations(root),
   ];
 }
 

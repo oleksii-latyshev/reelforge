@@ -7,7 +7,8 @@ quantisation and keyframe choices in [decisions](../decisions.md) rest on these 
 
 `apps/api/scripts/benchmark_models.py` runs each model once on one representative input, one model
 at a time. It is a standalone [uv script](https://docs.astral.sh/uv/guides/scripts/) with its own
-dependencies, so CI never installs or imports the Apple-Silicon-only libraries it uses.
+dependencies, so CI never installs or imports the Apple-Silicon-only libraries it uses. It runs
+from the repository root, on macOS with Apple Silicon only.
 
 | Model | Library | Input | Output |
 | --- | --- | --- | --- |
@@ -19,14 +20,20 @@ dependencies, so CI never installs or imports the Apple-Silicon-only libraries i
 
 Each model runs in its own child process, so it is fully released before the next one starts.
 
+- FLUX runs as mflux's `--low-ram` does, but keeps the transformer for the next image: the text
+  encoders are dropped after the prompt, MLX's buffer cache is capped at 1 GB and the VAE is tiled.
+- The first FLUX image also encodes the prompt and warms up Metal, which the pipeline pays once per
+  job, so it is timed apart from the keyframes. Keyframe sizes are 9:16, in multiples of 16.
+- Kokoro gets one call per sentence, as the pipeline makes one WAV per scene, because memory grows
+  with the length of a call.
 - **Load** is the time to load the weights into memory; **Run** is inference on the input;
   **Wall** is the whole child process, including Python imports.
 - **Peak memory** is the process's lifetime peak physical footprint (`proc_pid_rusage`,
   `ri_lifetime_max_phys_footprint`): what Activity Monitor shows as Memory, including Metal
   allocations in unified memory. For Ollama it is read from the process that serves the model
-  (`llama-server` in Ollama 0.40), as the larger of that footprint and the resident size, because
-  Ollama maps some models' weights from the file and those pages are not in the footprint. The
-  model is unloaded with `keep_alive: 0` afterwards.
+  (`llama-server` in Ollama 0.40, `ollama runner` before), as the larger of that footprint and the
+  resident size, because Ollama maps some models' weights from the file and those pages are not in
+  the footprint. The model is unloaded with `keep_alive: 0` afterwards.
 - Weights are already downloaded before a run, so no time is download time. Nothing else heavy
   runs during the benchmark; Ollama must have no model loaded when it starts.
 
@@ -36,7 +43,8 @@ uv run --script apps/api/scripts/benchmark_models.py
 ```
 
 `--only` runs a subset (`depth` needs `flux` output, `whisper` needs `kokoro` output in the same
-`--out` folder). Outputs and `results.json` go to `jobs/benchmarks/<timestamp>/`.
+`--out` folder). Outputs and `results.json` go to `jobs/benchmarks/<timestamp>/`, and the script
+prints a Markdown table for this document.
 
 ## Results
 
@@ -176,6 +184,11 @@ model). The notes were about the pictures; the writer changed the image prompts 
 the round before) and left the narration as it was.
 
 ## LTX-Video
+
+`apps/api/scripts/split_ltxv_checkpoint.py` splits the checkpoint into its diffusion model
+(`model.diffusion_model.`) and VAE (`vae.`) for ComfyUI's separate loaders, because loading it whole
+briefly holds both twice. Both files keep the checkpoint's `config` metadata, which ComfyUI reads to
+configure the VAE (`supported_models.py`, LTXV `vae_key_prefix`).
 
 The `motion` step alone with `--video` on the job above, with scenes 2 and 4 set to
 `"motion": "video"`, on the same machine, 2026-12-10. ComfyUI at commit `fdeffc2`, PyTorch 2.15.0;

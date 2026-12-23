@@ -1,14 +1,9 @@
-// Dev-only stand-in for the job endpoints (`bun run dev:mock`), following the contract in
-// docs/architecture/overview.md › HTTP and SSE API. A topic containing "fail" makes the voice step
-// fail once, so Retry can be clicked through. The video is a 4-second ffmpeg test pattern. Keyframes
-// are SVG pictures drawn one by one by the keyframes step; regenerating a scene redraws only it.
-
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ViteDevServer } from 'vite';
 import type { JobModel as Job, StepModel as Step } from '../src/core/api/bindings/openapi';
 import { isFinal } from '../src/core/api/job-status.js';
 import type { Workflow } from '../src/core/workflow-draft/types';
-import { critiqueFile, firstRound, nextRound, RESUMES, startStatus } from './mock-critic.js';
+import { critiqueFile, firstRound, nextRound, RESUMES_FROM, startStatus } from './mock-critic.js';
 import { readBody, send, sendError, sendNoJob, write } from './mock-http.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
 import { refusal } from './mock-regenerate.js';
@@ -24,7 +19,6 @@ const VOICE_ERROR =
 
 type MockJob = {
   job: Job;
-  /** As posted; undefined for the default one. */
   workflow: Workflow | undefined;
   failOnce: boolean;
   streams: Set<ServerResponse>;
@@ -70,7 +64,7 @@ export function serveMockApi(server: ViteDevServer): void {
     if (!action && req.method === 'GET') send(res, 200, mock.job);
     else if (action === 'events') openStream(mock, res);
     else if (req.method === 'POST' && (action === 'retry' || action === 'review')) {
-      resume(mock, res, RESUMES[action]);
+      resume(mock, res, RESUMES_FROM[action]);
     } else if (action === 'scenes' && file[1] === 'regenerate' && req.method === 'POST') {
       await regenerate(mock, Number(file[0]), req, res);
     } else if (action === 'files') await sendFile(mock, file.join('/'), res);
@@ -97,7 +91,6 @@ export function serveMockApi(server: ViteDevServer): void {
     send(res, 201, mock.job);
   }
 
-  /** Retries a failed job, or approves a waiting job's script: its review then finishes. */
   function resume(mock: MockJob, res: ServerResponse, from: 'failed' | 'waiting'): void {
     if (mock.job.status !== from) {
       const detail = from === 'failed' ? 'a failed job can be retried' : 'a waiting job approved';
@@ -174,7 +167,6 @@ export function serveMockApi(server: ViteDevServer): void {
     };
   }
 
-  /** Advances the job one scene per tick and pushes every change to open streams. */
   function run(mock: MockJob): void {
     mock.ticks = 0;
     mock.timer = setInterval(() => tick(mock), TICK_MS);
@@ -200,7 +192,7 @@ export function serveMockApi(server: ViteDevServer): void {
     push(mock, 'step', step);
     for (const again of nextRound(job, mock.workflow, step)) push(mock, 'step', again);
     if (step.name === 'script' && step.status === 'done') writeScript(mock);
-    if (step.name === 'keyframes') drawKeyframe(mock, step.scenes_done);
+    if (step.name === 'keyframes') drawMissingKeyframe(mock, step.scenes_done);
     if (step.status === 'failed' || step.status === 'waiting') setJob(mock, step.status);
   }
 
@@ -215,8 +207,7 @@ export function serveMockApi(server: ViteDevServer): void {
     for (const scene of mock.job.scenes) push(mock, 'scene', scene);
   }
 
-  /** Draws scene `number` if it has no keyframe, like the pipeline skipping the ones it has. */
-  function drawKeyframe(mock: MockJob, number: number): void {
+  function drawMissingKeyframe(mock: MockJob, number: number): void {
     const scene = mock.job.scenes[number - 1];
     if (!scene || scene.keyframe !== null) return;
     mock.versions += 1;

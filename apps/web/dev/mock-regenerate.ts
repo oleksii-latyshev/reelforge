@@ -1,10 +1,7 @@
-// Dev-only rules of the mock's regenerate endpoint, from docs/architecture/overview.md.
-
 import type { JobModel as Job } from '../src/core/api/bindings/openapi';
 
 const MAX_IMAGE_PROMPT = 1000;
 
-/** Why the request is refused, or null when the scene can be regenerated. */
 export function refusal(
   job: Job,
   number: number,

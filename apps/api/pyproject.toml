@@ -8,7 +8,6 @@ dependencies = [
     "httpx>=0.29.0",
     "mcp>=2.3.0",
     "ollama>=0.6.5",
-    # Draws the burned-in captions; Homebrew ffmpeg has neither libass nor drawtext.
     "pillow>=13.0.0",
     "pydantic>=2.14.4",
     "uvicorn[standard]>=0.56.0",
@@ -19,16 +18,13 @@ reelforge = "reelforge.cli:main"
 reelforge-mcp = "reelforge.mcp_server:main"
 
 [project.optional-dependencies]
-# Apple-Silicon-only models, imported only in reelforge/modules/providers/infra/local/ (AGENTS.md).
 local = [
     "torch>=2.15.0 ; sys_platform == 'darwin'",
-    "transformers>=5.24.1 ; sys_platform == 'darwin'",  # mflux 0.24 needs huggingface-hub <2, so transformers <5.27
+    "transformers>=5.24.1 ; sys_platform == 'darwin'",
     "mlx-audio>=0.6.10,<0.7 ; sys_platform == 'darwin'",
-    # Kokoro's English phonemizer; without the spaCy model installed it tries to pip-install it.
     "misaki[en]>=0.9.4 ; sys_platform == 'darwin'",
     "en-core-web-sm ; sys_platform == 'darwin'",
     "mlx-whisper>=0.4.3 ; sys_platform == 'darwin'",
-    # 0.24 pinned: the keyframes provider uses mflux internals (PromptEncoder, MemorySaver).
     "mflux>=0.24.0,<0.25 ; sys_platform == 'darwin'",
 ]
 

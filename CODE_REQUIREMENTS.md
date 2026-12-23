@@ -23,8 +23,9 @@ The bar: a reviewer signs off without a follow-up conversation.
   name says it (`unload_before_next_model()`, `KOKORO_SAMPLE_RATE_HZ`) or into a test whose name
   states the rule. Product constraints belong in `docs/`, not beside the code. Only tool directives
   remain, and they carry their reason as data: `biome-ignore lint/...: <reason>`,
-  `# noqa: <code>` with the reason in the rule's name, `# type: ignore[<code>]`. Generated files
-  are exempt. (`bun run check:conventions`.)
+  `# noqa: <code>` with the reason in the rule's name, `# type: ignore[<code>]`. A shebang, the
+  `# /// script` block of a standalone uv script and the version after a pinned GitHub action are
+  data, not comments. Generated files are exempt. (`bun run check:conventions`.)
 - **KISS.** The simplest code that meets the requirement and reads top to bottom. No speculative
   options, layers or generics (YAGNI); add them with the second real use.
 - **DRY of knowledge, not of lines.** Every rule, number and type has one source of truth (Python
