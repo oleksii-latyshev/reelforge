@@ -344,8 +344,9 @@ measure it, then update the table there and in the benchmarks.
 - Peak memory is the physical footprint macOS reports, as in the
   [benchmark](../engineering/benchmarks.md): it includes Metal (GPU) allocations. The process's
   peak is reset when a step starts; a loaded Ollama model's server process is added before the
-  model is unloaded. On Linux (CI) the number is the process's lifetime peak resident size.
-- Only light work runs in parallel (ffmpeg renders of separate scenes); two models never do.
+  model is unloaded. The resident size of the largest ffmpeg or ffprobe process the step ran is
+  added too. On Linux (CI) the number is the process's lifetime peak resident size plus that child's.
+- Steps and scenes run one after another, ffmpeg renders included; two models never run at once.
 - Steps that run one after another with the same `model_key` share one load: the model stays
   loaded until a step needs another model or none, or a step fails.
 

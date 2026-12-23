@@ -8,6 +8,7 @@ import pytest
 
 from reelforge.modules.providers.domain.media import ClipRequest
 from reelforge.modules.providers.errors import MotionError
+from reelforge.modules.providers.infra.local import ltx_video
 from reelforge.modules.providers.infra.local.comfyui import ComfyUI
 from reelforge.modules.providers.infra.local.ltx_video import (
     LtxVideoProvider,
@@ -128,12 +129,12 @@ def test_render_starts_the_server_and_writes_the_fitted_clip(
     server = FakeServer(recorded_outputs(recorded))
     commands: list[list[str]] = []
 
-    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+    def run(command: list[str]) -> subprocess.CompletedProcess[str]:
         commands.append(command)
         Path(command[-1]).write_bytes(Path(command[command.index("-i") + 1]).read_bytes())
         return subprocess.CompletedProcess(command, 0, "", "")
 
-    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(ltx_video, "run_command", run)
     provider = LtxVideoProvider(video_scenes(2, 4), job_dir, server)
     output = job_dir / "scene-02.tmp.mp4"
 

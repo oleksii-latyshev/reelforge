@@ -21,8 +21,8 @@ apps/api/reelforge/
     database.py          SQLite connection, migrations
     settings.py          one frozen `Settings`: paths, URLs, provider keys and notification
                          channels, read from the environment once by each entry point
-    clock.py             Clock port (real + fake) so time-dependent rules are testable
-    process.py           bounded child-process runner (timeouts, private temp folders)
+    health.py            the `/api/health` router
+    process.py           runs a child command, captures its output and records its peak memory
   shared/                product-agnostic helpers (the `JsonValue` type): no jobs, workflows or
                          providers in them
   modules/
