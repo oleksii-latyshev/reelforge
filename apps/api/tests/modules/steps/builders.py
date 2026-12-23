@@ -4,6 +4,7 @@ from pathlib import Path
 
 from reelforge.modules.steps import Script, write_script
 from reelforge.modules.steps.domain.script import Scene
+from reelforge.modules.steps.domain.shots import SHOTS
 
 
 def write_job(job_dir: Path, scenes: int = 6) -> None:
@@ -46,18 +47,29 @@ def write_voice(job_dir: Path) -> None:
         (job_dir / "voice" / f"scene-{n:02d}.wav").touch()
 
 
+def draft_scenes(narration: str, image_prompt: str, count: int) -> list[dict[str, str]]:
+    return [
+        {
+            "narration": narration,
+            "shot": SHOTS[number % len(SHOTS)],
+            "image_prompt": image_prompt,
+        }
+        for number in range(count)
+    ]
+
+
 def draft(scenes: int = 6, words_per_scene: int = 15, word: str = "octopus") -> str:
     narration = " ".join([word] * words_per_scene) + "."
     return json.dumps(
         {
             "character": "a small orange cartoon octopus",
             "style": "soft 3D illustration, warm light",
-            "scenes": [{"narration": narration, "image_prompt": "a reef"}] * scenes,
+            "scenes": draft_scenes(narration, "a reef", scenes),
         }
     )
 
 
 def draft_with_narration(narration: str) -> str:
     answer = json.loads(draft(scenes=7))
-    answer["scenes"][3] = {"narration": narration, "image_prompt": "a reef"}
+    answer["scenes"][3]["narration"] = narration
     return json.dumps(answer)

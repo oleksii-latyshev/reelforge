@@ -11,6 +11,7 @@ CameraMove = Literal["push_in", "pan_left", "pan_right"]
 class ImageRequest:
     prompt: str
     seed: int
+    reference: Path | None = None
 
 
 @dataclass(frozen=True)

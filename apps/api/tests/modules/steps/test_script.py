@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -107,6 +108,57 @@ def test_a_scene_without_a_whole_sentence_is_written_again(written: str, ending:
     assert "scenes.3.narration" in llm.prompts[1]
     assert "stops in mid-sentence" in llm.prompts[1]
     assert f'{ending}";' in llm.prompts[1]
+
+
+def with_shots(*shots: str) -> str:
+    answer = json.loads(draft(scenes=len(shots)))
+    for scene, shot in zip(answer["scenes"], shots, strict=True):
+        scene["shot"] = shot
+    return json.dumps(answer)
+
+
+def test_the_shot_opens_the_image_prompt() -> None:
+    script = generate_script("topic", FakeLLM(draft()))
+
+    assert [scene.image_prompt for scene in script.scenes] == [
+        "Extreme wide shot: a reef",
+        "Wide shot: a reef",
+        "Low angle shot: a reef",
+        "Overhead shot: a reef",
+        "Side view: a reef",
+        "Close-up: a reef",
+    ]
+
+
+def test_a_shot_repeated_in_the_image_prompt_is_not_doubled() -> None:
+    answer = json.loads(draft())
+    answer["scenes"][0]["image_prompt"] = "Wide shot: a reef"
+
+    script = generate_script("topic", FakeLLM(json.dumps(answer)))
+
+    assert script.scenes[0].image_prompt == "Extreme wide shot: a reef"
+
+
+@pytest.mark.parametrize(
+    ("shots", "reason"),
+    [
+        (
+            ("wide shot", "wide shot", "close-up", "side view", "overhead shot", "overhead shot"),
+            "same shot as the scene before them: 2, 6",
+        ),
+        (
+            ("wide shot", "close-up", "side view", "wide shot", "close-up", "side view"),
+            "3 different shots; use at least 4",
+        ),
+    ],
+)
+def test_shots_that_do_not_change_are_written_again(shots: tuple[str, ...], reason: str) -> None:
+    llm = FakeLLM(with_shots(*shots), draft())
+
+    generate_script("topic", llm)
+
+    assert len(llm.prompts) == 2
+    assert reason in llm.prompts[1]
 
 
 def test_provider_error_fails_at_once() -> None:

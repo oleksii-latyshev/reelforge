@@ -27,7 +27,7 @@ describe('canvasSteps', () => {
     expect(steps.map(({ title, subtitle }) => [title, subtitle])).toEqual([
       ['Topic', null],
       ['Script', 'Ollama, Qwen3 8B'],
-      ['Keyframes', 'mflux, FLUX.1 schnell'],
+      ['Keyframes', 'mflux, FLUX.2 klein 4B'],
       ['Depth', 'Depth Anything V2 Small'],
       ['Voice', 'Kokoro'],
       ['Subtitles', 'mlx-whisper'],
@@ -91,7 +91,7 @@ describe('runDetail and stepLabel', () => {
   it('says the status in words', () => {
     const [drawn] = canvasSteps(defaultWorkflow(), nodeTypes, [measured]).filter(({ run }) => run);
     expect(drawn && stepLabel(drawn)).toBe(
-      'Keyframes, mflux, FLUX.1 schnell, Done, 9 min 25 s · 10.6 GB',
+      'Keyframes, mflux, FLUX.2 klein 4B, Done, 9 min 25 s · 10.6 GB',
     );
   });
 });

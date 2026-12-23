@@ -10,6 +10,7 @@ class Provider:
     title: str
     key: str | None = None
     live: bool = False
+    draws_from_reference: bool = False
 
     @property
     def local(self) -> bool:
@@ -18,6 +19,7 @@ class Provider:
 
 PROVIDERS: dict[str, Provider] = {
     "ollama": Provider("Ollama, Qwen3 8B"),
+    "flux2-klein": Provider("mflux, FLUX.2 klein 4B", draws_from_reference=True),
     "mflux": Provider("mflux, FLUX.1 schnell"),
     "fal-flux": Provider("fal, FLUX.1 schnell", FAL_KEY),
     "replicate-flux": Provider("Replicate, FLUX.1 schnell", REPLICATE_KEY),

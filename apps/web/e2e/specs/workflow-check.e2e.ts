@@ -10,7 +10,7 @@ test('a late answer to an older check does not replace the newer one', async ({
   workflowPage,
   api,
 }) => {
-  await expect(workflowPage.text('Peak memory 10.8 of 11 GB, at Keyframes.')).toBeVisible();
+  await expect(workflowPage.text('Peak memory 8.3 of 11 GB, at Keyframes.')).toBeVisible();
   const older = api.workflows.holdNextCheck();
   const before = api.workflows.checked.length;
   await workflowPage.setInstructions('Script', 'First.');

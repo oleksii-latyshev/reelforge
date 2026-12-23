@@ -92,7 +92,7 @@ export function aDoneJob(overrides: Partial<JobModel> = {}): JobModel {
 export function aCheck(overrides: Partial<WorkflowCheck> = {}): WorkflowCheck {
   return {
     problems: [],
-    peak: { node: 'keyframes', gb: 10.8 },
+    peak: { node: 'keyframes', gb: 8.3 },
     limit_gb: 11,
     unmeasured: [],
     unused: [],

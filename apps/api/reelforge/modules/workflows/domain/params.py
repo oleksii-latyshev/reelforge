@@ -68,7 +68,7 @@ class AgentParams(ProviderParams):
 
 
 class KeyframesParams(ProviderParams):
-    provider: Literal["mflux", "fal-flux", "replicate-flux"] = "mflux"
+    provider: Literal["flux2-klein", "mflux", "fal-flux", "replicate-flux"] = "flux2-klein"
     style: Text = Field(
         "",
         max_length=MAX_STYLE,
