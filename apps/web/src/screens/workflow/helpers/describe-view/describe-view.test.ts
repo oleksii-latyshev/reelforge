@@ -31,4 +31,15 @@ describe('describeView', () => {
       'Changed. Press Run to make a new video with it.',
     );
   });
+
+  it('says how to get back to a job that waits for the user', () => {
+    const job = { id: 'job-1', topic: 'Tides', steps: [], scenes: [], video: null };
+    const changed = { ...builtIn, isChanged: true };
+    expect(describeView({ ...changed, job: { ...job, status: 'failed' } })).toBe(
+      'Changed. Press Run to make a new video with it, or Discard changes to retry this one.',
+    );
+    expect(describeView({ ...changed, job: { ...job, status: 'waiting' } })).toBe(
+      'Changed. Press Run to make a new video with it, or Discard changes to approve the script of this one.',
+    );
+  });
 });
