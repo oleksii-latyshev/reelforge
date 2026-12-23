@@ -200,8 +200,8 @@
         "additionalProperties": false,
         "properties": {
           "provider": {
-            "default": "mflux",
-            "enum": ["mflux", "fal-flux", "replicate-flux"],
+            "default": "flux2-klein",
+            "enum": ["flux2-klein", "mflux", "fal-flux", "replicate-flux"],
             "title": "Provider",
             "type": "string"
           },
@@ -218,6 +218,14 @@
         "type": "object"
       },
       "providers": [
+        {
+          "id": "flux2-klein",
+          "title": "mflux, FLUX.2 klein 4B",
+          "local": true,
+          "key": null,
+          "available": true,
+          "live": false
+        },
         {
           "id": "mflux",
           "title": "mflux, FLUX.1 schnell",
@@ -490,7 +498,7 @@
             "id": "keyframes",
             "type": "keyframes",
             "params": {
-              "provider": "mflux",
+              "provider": "flux2-klein",
               "style": ""
             },
             "position": {
@@ -689,7 +697,7 @@
             "id": "keyframes",
             "type": "keyframes",
             "params": {
-              "provider": "mflux",
+              "provider": "flux2-klein",
               "style": ""
             },
             "position": {

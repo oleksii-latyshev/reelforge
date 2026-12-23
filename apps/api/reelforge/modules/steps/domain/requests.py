@@ -40,6 +40,7 @@ class KeyframesRequest:
     images: ImageProvider
     on_scene: OnScene = no_progress
     style: str = ""
+    draw_character_first: bool = False
 
 
 @dataclass(frozen=True)

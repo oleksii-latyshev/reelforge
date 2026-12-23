@@ -6,6 +6,7 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from reelforge.modules.steps.domain.problems import NarrationLengthError, UnfinishedNarrationError
+from reelforge.modules.steps.domain.shots import MIN_SHOTS, Shot, check_shots, directed
 
 MIN_SCENES = 6
 MAX_SCENES = 8
@@ -47,12 +48,16 @@ def whole_sentences(narration: str) -> str:
 
 class DraftScene(BaseModel):
     narration: str = Field(min_length=NARRATION_MIN_CHARS, max_length=NARRATION_MAX_CHARS)
+    shot: Shot
     image_prompt: str = Field(min_length=1)
 
     @field_validator("narration")
     @classmethod
     def ends_with_a_whole_sentence(cls, narration: str) -> str:
         return whole_sentences(narration)
+
+    def scene(self) -> Scene:
+        return Scene(narration=self.narration, image_prompt=directed(self.shot, self.image_prompt))
 
 
 class ScriptDraft(BaseModel):
@@ -74,6 +79,11 @@ class ScriptDraft(BaseModel):
             )
         return self
 
+    @model_validator(mode="after")
+    def shots_change(self) -> Self:
+        check_shots([scene.shot for scene in self.scenes])
+        return self
+
 
 SYSTEM_PROMPT = f"""You write scripts for vertical explainer videos of \
 {MIN_SECONDS}\u2013{MAX_SECONDS} seconds.
@@ -81,14 +91,20 @@ Return JSON only, matching the given schema.
 - character: one recurring character in 15\u201330 words, only what can be seen, so an image model \
 draws it the same way in every scene: what it is, its colours, its clothing or markings and one \
 distinctive detail, such as "a small orange cartoon octopus with large round black eyes, a teal \
-bandana and a white spot on its forehead". No mood, personality or actions.
+bandana and a white spot on its forehead". Choose one that belongs to the topic; the octopus is \
+only an example. No mood, personality or actions.
 - style: one visual style for every image, such as "soft 3D illustration, warm light".
 - scenes: {MIN_SCENES} to {MAX_SCENES} scenes.
 - narration: two spoken sentences of 18\u201322 words together. All narrations together have \
 {MIN_WORDS}\u2013{MAX_WORDS} words.
-- image_prompt: what the image shows in that scene, with the character in it: start with what the \
-character does, calling it only by what it is ("the octopus"), then the setting. Do not describe \
-the character's looks again, and do not repeat the style.
+- shot: how the camera sees the scene. Never use the same shot in two scenes in a row, and use at \
+least {MIN_SHOTS} different shots. Use a close-up when the narration is about one detail.
+- image_prompt: one frozen moment that shows what the narration of that scene says, in two short \
+sentences. First what the character does with its body, as one clear pose, calling it only by \
+what it is ("the octopus"). Then the place around it, with two or three things that stand there. \
+Give every scene another pose, and another place or another side of the place, that fits the \
+story. Write only what a camera can see: no feelings, text, labels, arrows, diagrams or numbers. \
+Do not describe the character's looks again, and do not repeat the shot or the style.
 - Write in English. Make the first scene a hook and the last a payoff."""
 
 

@@ -9,7 +9,7 @@ over all scenes, then hands its outputs to the next nodes through files in its o
 | # | Step | Input | Output | Default model |
 | --- | --- | --- | --- | --- |
 | 1 | `script` | Topic | `script.json`: character, scenes (narration, image prompt, motion type) | Ollama, Qwen3 8B (Q4_K_M) |
-| 2 | `keyframes` | Image prompts + character | One 576×1024 PNG per scene | mflux, FLUX.1 schnell 4-bit, low-RAM settings |
+| 2 | `keyframes` | Image prompts + character | One picture of the character, one 576×1024 PNG per scene | mflux, FLUX.2 klein 4B, 4-bit |
 | 3 | `depth` | Keyframes | One depth map per scene | Depth Anything V2 Small |
 | 4 | `voice` | Narration per scene | One WAV per scene, one call per scene | Kokoro |
 | 5 | `subtitles` | Voice WAVs | Word timings per scene | mlx-whisper |
@@ -39,12 +39,21 @@ per step are in [providers](providers.md).
 ([Keyframes](#keyframes)); it is optional and defaults to 42, so a script without it still loads.
 The exact schema is the `Script` model in `apps/api/reelforge/modules/steps/domain/script.py`.
 
-The step asks the LLM for `character`, `style` and 6–8 scenes of `narration` and `image_prompt`,
+The step asks the LLM for `character`, `style` and 6–8 scenes of `narration`, `shot` and `image_prompt`,
 using Ollama structured output with the model's JSON schema; `topic`, `motion: parallax` and `seed:
 42` are filled in by the step, never written by the model. The prompt asks for a `character` of
 15–30 words that lists only what can be seen (kind, colours, clothing, one distinctive detail) and
 for each `image_prompt` to show the character, named only by its kind, so the keyframes repeat one
-exact description. Each narration is 90–130 characters, a limit in the schema that Ollama enforces
+exact description.
+
+The model also directs the camera: each scene has a `shot` from a fixed list (extreme wide, wide, low
+angle, overhead, side view, close-up), and its `image_prompt` is one frozen moment, a clear pose and
+the place around it. The step puts the shot at the start of the image prompt (`Close-up: the octopus
+…`), so the script format has no field for it and an edited prompt can change it. An answer is
+rejected when two scenes in a row have the same shot or fewer than four shots are used. The code is
+`apps/api/reelforge/modules/steps/domain/shots.py`.
+
+Each narration is 90–130 characters, a limit in the schema that Ollama enforces
 while the model writes; Qwen3 8B ignores word counts in the prompt. The limit can cut a narration in
 mid-sentence: the unfinished tail is dropped, and a narration without one whole sentence is
 rejected. Thinking is off (`think: false`). An answer is also rejected when it is not valid JSON,
@@ -66,8 +75,16 @@ character and style. The style is the script's unless the node's `style` param h
 parallax only moves the keyframe, so the clips keep that style; LTX-Video still names the script's
 style in its own prompt. Every scene uses its own `seed`, 42 unless it was regenerated without a new
 prompt ([Resume](#resume)); the same starting noise keeps the character's look closer across scenes
-and makes the same script draw the same pictures. A keyframe that already exists is kept, so a rerun
-after a crash draws only the missing ones, and when none is missing the model is not loaded. The
+and makes the same script draw the same pictures.
+
+With a provider that draws from a reference (`draws_from_reference` in `PROVIDERS`; today only the
+default, FLUX.2 klein), the step first draws the character alone on a plain background into
+`keyframes/character-<hash>.png`, then draws every scene from that picture. The hash is of the
+picture's prompt, so a new character or style draws it again, while a rerun and a regenerated scene
+reuse it. klein's two variants, from text and from a reference, are loaded one after the other, never
+together. The other providers get the text prompt alone.
+
+A keyframe that already exists is kept, so a rerun after a crash draws only the missing ones, and when none is missing the model is not loaded. The
 mflux provider loads FLUX.1 schnell once, encodes every prompt first, then lets mflux's low-RAM
 settings drop the text encoders before drawing; the model is unloaded when the step ends, also on
 failure. The code is `apps/api/reelforge/modules/steps/service/keyframes.py`.
@@ -226,7 +243,7 @@ the choices are in [providers](providers.md#interfaces-and-implementations).
 | `script` | `topic` Topic; loop input `notes` Notes | `script` Script | `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default |
 | `review` | `script` Script | `script` Script | — |
 | `agent` | `script` Script | `notes` Notes | `role`: `critic`; `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default; `pass_score`: 1–10, default 8 |
-| `keyframes` | `script` Script | `images` Images | `provider`: `mflux`, `fal-flux`, `replicate-flux`; `style`: up to 200 characters, empty uses the script's |
+| `keyframes` | `script` Script | `images` Images | `provider`: `flux2-klein`, `mflux`, `fal-flux`, `replicate-flux`; `style`: up to 200 characters, empty uses the script's |
 | `depth` | `script`, `images` | `depth` Depth | `provider`: `depth-anything` |
 | `voice` | `script` | `audio` Audio | `provider`: `kokoro`, `elevenlabs` |
 | `subtitles` | `script`, `audio` | `words` Words | `provider`: `whisper` |
@@ -323,7 +340,7 @@ The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by th
 and the GPU. Only one heavy model is loaded at a time; the peak of a run is the peak of its largest
 step, not the sum. The limit is 11 GB peak memory per step, leaving about 5 GB for the OS and a
 browser; the model manager prints a warning when a step goes over it. The largest step,
-`keyframes`, peaks at 10.8 GB ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)).
+`keyframes`, peaks at 8.3 GB, or 10.8 GB with FLUX.1 schnell ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)).
 
 GB means 1024³ bytes everywhere in Reelforge: in the limit, the app and the docs. A
 `peak_memory_mb` of 10914 is therefore 10.7 GB, under the limit of 11264.

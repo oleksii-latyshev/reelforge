@@ -147,7 +147,7 @@ class BrokenImages:
             "script",
             "Ollama is not running. Start it and press Retry.",
         ),
-        (lambda providers: {**providers, "mflux": BrokenImages}, "keyframes", UNEXPECTED),
+        (lambda providers: {**providers, "flux2-klein": BrokenImages}, "keyframes", UNEXPECTED),
     ],
 )
 def test_a_failed_step_keeps_its_error_and_fails_the_job(

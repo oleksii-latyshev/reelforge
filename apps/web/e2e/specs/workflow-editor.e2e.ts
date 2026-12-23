@@ -23,7 +23,7 @@ test('a changed setting shows as not saved and can be discarded', async ({ workf
 test('a cloud model without its key cannot be chosen', async ({ workflowPage }) => {
   await workflowPage.canvas.select('Keyframes');
 
-  await expect(workflowPage.panel.provider(/mflux/)).toBeChecked();
+  await expect(workflowPage.panel.provider(/klein/)).toBeChecked();
   await expect(workflowPage.panel.provider(/^fal/)).toBeDisabled();
   await expect(workflowPage.text(/Needs FAL_KEY\./)).toBeVisible();
 });

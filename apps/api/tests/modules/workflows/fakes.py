@@ -10,6 +10,7 @@ from PIL import Image
 
 from reelforge.modules.providers import ClipRequest, ImageRequest, Speech, Word
 from reelforge.modules.workflows import Providers
+from tests.modules.steps.builders import draft_scenes
 
 NARRATION = (
     "Octopuses have three hearts because two of them pump blood through the gills "
@@ -49,10 +50,8 @@ class FakeLLM:
         self.models.load("llm")
         if "score" in schema["properties"]:
             return json.dumps({"score": 7, "weakest_scene": 2, "notes": "Scene 2 needs a fact."})
-        scene = {"narration": NARRATION, "image_prompt": "a coral reef"}
-        return json.dumps(
-            {"character": "an orange octopus", "style": "flat", "scenes": [scene] * SCENES}
-        )
+        scenes = draft_scenes(NARRATION, "a coral reef", SCENES)
+        return json.dumps({"character": "an orange octopus", "style": "flat", "scenes": scenes})
 
     def unload(self) -> None:
         self.models.unload("llm")
@@ -147,6 +146,7 @@ def probe(path: Path) -> dict[str, Any]:
 def fakes(models: Models, kill_voice_at: int | None = None) -> Providers:
     return {
         "ollama": lambda: FakeLLM(models),
+        "flux2-klein": lambda: FakeImages(models),
         "mflux": lambda: FakeImages(models),
         "depth-anything": lambda: FakeDepth(models),
         "kokoro": lambda: FakeVoice(models, kill_voice_at),
@@ -179,9 +179,9 @@ class Writer:
         self.drafts += 1
         self.prompts.append(prompt)
         self.systems.append(system)
-        scene = {"narration": NARRATION, "image_prompt": "a coral reef"}
+        scenes = draft_scenes(NARRATION, "a coral reef", SCENES)
         character = f"an orange octopus, draft {self.drafts}"
-        return json.dumps({"character": character, "style": "flat", "scenes": [scene] * SCENES})
+        return json.dumps({"character": character, "style": "flat", "scenes": scenes})
 
     def unload(self) -> None:
         pass

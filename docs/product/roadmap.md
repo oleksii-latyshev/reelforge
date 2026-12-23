@@ -49,7 +49,8 @@ React + Vite: topic form, per-step progress, keyframe previews, regenerate one s
 ## Stage 6 — Character consistency
 
 The character description from the script goes into every keyframe prompt with a fixed seed; if
-that is not enough, a character LoRA or a reference image.
+that is not enough, a character LoRA or a reference image. Since issue 132 every scene is drawn from
+one picture of the character, because the text alone kept the look but also repeated the pose.
 
 - **Done when:** the character is recognisable across all keyframes of one video on three test
   topics.

@@ -39,12 +39,13 @@ const MEASURED_GB: Record<string, number> = {
   topic: 0.1,
   review: 0.1,
   ollama: 6.2,
+  'flux2-klein': 8.3,
   mflux: 10.8,
-  'depth-anything': 1.7,
+  'depth-anything': 1.8,
   kokoro: 4.3,
   whisper: 3.2,
-  parallax: 1.5,
-  assemble: 0.7,
+  parallax: 2.1,
+  assemble: 1.7,
 };
 
 export function check(workflow: Workflow): WorkflowCheck {

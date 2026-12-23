@@ -20,6 +20,22 @@ class UnfinishedNarrationError(ValueError):
         )
 
 
+class RepeatedShotError(ValueError):
+    def __init__(self, scenes: list[int]) -> None:
+        numbers = ", ".join(str(number) for number in scenes)
+        super().__init__(
+            f"these scenes have the same shot as the scene before them: {numbers}; "
+            "give each of them another shot"
+        )
+
+
+class TooFewShotsError(ValueError):
+    def __init__(self, different: int, minimum: int) -> None:
+        super().__init__(
+            f"the scenes have {different} different shots; use at least {minimum} different ones"
+        )
+
+
 class WeakestSceneError(ValueError):
     def __init__(self, weakest: int, scenes: int) -> None:
         super().__init__(f"weakest_scene is {weakest}, but the script has {scenes} scenes")
