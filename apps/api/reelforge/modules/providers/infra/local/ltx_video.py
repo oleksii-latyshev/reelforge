@@ -1,10 +1,10 @@
 import math
-import subprocess
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from reelforge.core.process import run_command
 from reelforge.modules.providers.domain.media import ClipRequest
 from reelforge.modules.providers.errors import (
     FfmpegFailedError,
@@ -258,7 +258,7 @@ class LtxVideoProvider:
             generated.write_bytes(self.server.download(files[0]))
             command = fit_command(generated, frames, clip)
             try:
-                result = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
+                result = run_command(command)
             except FileNotFoundError as error:
                 raise FfmpegMissingError from error
         if result.returncode != 0:

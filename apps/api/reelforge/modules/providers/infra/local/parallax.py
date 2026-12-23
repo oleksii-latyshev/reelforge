@@ -1,7 +1,7 @@
 import math
-import subprocess
 from dataclasses import dataclass
 
+from reelforge.core.process import run_command
 from reelforge.modules.providers.domain.media import CameraMove, ClipRequest
 from reelforge.modules.providers.errors import (
     FfmpegFailedError,
@@ -136,7 +136,7 @@ class ParallaxProvider:
     def render(self, clip: ClipRequest) -> None:
         command = build_command(clip, ffmpeg=self.ffmpeg, canvas=self.canvas)
         try:
-            result = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
+            result = run_command(command)
         except FileNotFoundError as error:
             raise FfmpegMissingError from error
         if result.returncode != 0:

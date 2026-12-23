@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from reelforge.core import process
 from reelforge.modules.steps import PEAK_LIMIT, NoModel, Step, run_step
 from reelforge.modules.steps.infra import memory
 from reelforge.modules.steps.service import manager
@@ -60,6 +61,19 @@ def test_a_server_stopped_during_the_step_still_counts(monkeypatch: pytest.Monke
     assert memory.peak() >= 9 * 1024**3
     memory.reset_peak()
     assert memory.stopped_servers == []
+
+
+def test_the_largest_child_process_is_added_to_the_peak(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(memory, "child_peak", lambda: 9 * 1024**3)
+
+    assert memory.peak() >= 9 * 1024**3
+
+
+def test_a_new_step_forgets_the_earlier_child_processes() -> None:
+    process.run_command([sys.executable, "-c", "pass"])
+    memory.reset_peak()
+
+    assert process.child_peak() == 0
 
 
 def test_the_previous_model_is_gone_before_the_next_peak_is_measured(

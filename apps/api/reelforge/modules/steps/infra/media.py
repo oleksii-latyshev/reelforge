@@ -1,9 +1,9 @@
 import math
-import subprocess
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from reelforge.core.process import run_command
 from reelforge.modules.steps.domain.video import (
     CAPTION_MAX_WIDTH,
     FONTS,
@@ -21,7 +21,7 @@ Font = ImageFont.FreeTypeFont | ImageFont.ImageFont
 
 def run_tool(command: list[str], name: str) -> str:
     try:
-        result = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
+        result = run_command(command)
     except FileNotFoundError as error:
         raise ToolMissingError(name) from error
     if result.returncode != 0:
