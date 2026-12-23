@@ -11,7 +11,6 @@ const mockApi: Plugin = {
   },
 };
 
-// `vite --mode mock` answers /api from an in-memory mock instead of proxying to the API.
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), mode === 'mock' ? mockApi : null],
   resolve: { alias: { '@': new URL('./src', import.meta.url).pathname } },

@@ -1,6 +1,3 @@
-// The workflow endpoints of the mock API, with the saved workflows in memory. The import checks only the shape; the real API
-// also checks every step, model and setting.
-
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Workflow } from '../src/core/workflow-draft/types';
 

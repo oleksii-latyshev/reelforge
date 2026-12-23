@@ -16,10 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  # A score below the budget in apps/landing/lighthouserc.json fails this job, so it is never deployed.
   lighthouse:
     name: Build and Lighthouse
-    # GitHub Pages needs a public repository on the Free plan; until then the workflow is skipped.
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
@@ -52,12 +50,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          # A pull request from a fork gets a read-only token and cannot be commented on.
-          CAN_COMMENT: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          HEAD_IS_IN_THIS_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           bun scripts/lighthouse-summary.ts > summary.md
           cat summary.md >> "$GITHUB_STEP_SUMMARY"
-          if [ "$CAN_COMMENT" = true ]; then
+          if [ "$HEAD_IS_IN_THIS_REPOSITORY" = true ]; then
             gh pr comment "$PR" --edit-last --create-if-none --body-file summary.md
           fi
 
@@ -73,7 +70,6 @@ jobs:
     needs: lighthouse
     if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
-    # One deployment at a time; a running one is allowed to finish.
     concurrency:
       group: pages
       cancel-in-progress: false

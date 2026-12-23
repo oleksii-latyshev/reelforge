@@ -11,19 +11,6 @@
 #     "pillow",
 # ]
 # ///
-"""Benchmark the local models on this Mac, one model at a time.
-
-Run from the repository root (macOS on Apple Silicon only; CI never runs or imports this file):
-
-    uv run --script apps/api/scripts/benchmark_models.py
-
-Each model runs in its own child process, so the model is fully released before the next one
-starts and the child's peak memory belongs to that model alone. Ollama models run inside the
-Ollama server; their peak is read from the process that serves the model and they are unloaded with
-`keep_alive: 0`. Results go to `jobs/benchmarks/<timestamp>/results.json` and a Markdown table is
-printed for `docs/engineering/benchmarks.md`.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -42,12 +29,13 @@ from pathlib import Path
 from typing import Any
 
 OLLAMA_URL = "http://127.0.0.1:11434"
-FLUX_DEFAULT = "mflux-community/flux-1-schnell-mflux-q4"  # pre-quantised 4-bit, not gated
+UNGATED_4BIT_FLUX = "mflux-community/flux-1-schnell-mflux-q4"
 DEPTH_REPO = "depth-anything/Depth-Anything-V2-Small-hf"
 KOKORO_REPO = "mlx-community/Kokoro-82M-bf16"
 WHISPER_REPO = "mlx-community/whisper-large-v3-turbo"
-KEYFRAME_SIZES = [(576, 1024), (720, 1280)]  # width × height, 9:16, multiples of 16
+KEYFRAME_SIZES = [(576, 1024), (720, 1280)]
 SEED = 42
+DESCRIPTION = "Benchmark the local models on this Mac, one model at a time."
 
 TOPIC = "Why octopuses have three hearts"
 CHARACTER = "a small orange cartoon octopus with large round eyes"
@@ -95,43 +83,34 @@ SCRIPT_SCHEMA: dict[str, Any] = {
 }
 
 GB = 1024**3
+RUSAGE_INFO_V4 = 4
+UUID_FIELDS = 2
+RI_RESIDENT_SIZE = 6
+RI_LIFETIME_MAX_PHYS_FOOTPRINT = 28
 
 
-# --- memory -------------------------------------------------------------------------------------
-
-
-def rusage(pid: int) -> list[int]:
-    """Return the `rusage_info_v4` fields of a process (`proc_pid_rusage`, <sys/resource.h>)."""
+def rusage_info_v4_fields(pid: int) -> list[int]:
     libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
-    buffer = (ctypes.c_uint64 * 64)()  # rusage_info_v4 is 16 bytes of uuid + 37 uint64 fields
-    if libproc.proc_pid_rusage(pid, 4, ctypes.byref(buffer)) != 0:
+    larger_than_the_struct = (ctypes.c_uint64 * 64)()
+    if libproc.proc_pid_rusage(pid, RUSAGE_INFO_V4, ctypes.byref(larger_than_the_struct)) != 0:
         raise OSError(f"proc_pid_rusage failed for pid {pid}")
-    return [int(field) for field in buffer[2:]]  # skip ri_uuid
+    return [int(field) for field in larger_than_the_struct[UUID_FIELDS:]]
 
 
 def lifetime_peak_footprint(pid: int) -> int:
-    """Return the lifetime peak physical footprint of a process in bytes.
-
-    The physical footprint is what Activity Monitor shows as "Memory"; on Apple Silicon it includes
-    the process's Metal (GPU) allocations in unified memory.
-    """
-    return rusage(pid)[28]  # ri_lifetime_max_phys_footprint
+    return rusage_info_v4_fields(pid)[RI_LIFETIME_MAX_PHYS_FOOTPRINT]
 
 
 def resident_size(pid: int) -> int:
-    """Return the resident size of a process in bytes, including file-mapped pages."""
-    return rusage(pid)[6]  # ri_resident_size
+    return rusage_info_v4_fields(pid)[RI_RESIDENT_SIZE]
 
 
 def ollama_runner_pids() -> list[int]:
-    # Ollama 0.40 serves each loaded model from a `llama-server` child; older versions from
-    # `ollama runner`.
-    pattern = "ollama runner|lib/ollama/llama-server"
-    result = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True)
+    runner_of_any_ollama_version = "ollama runner|lib/ollama/llama-server"
+    result = subprocess.run(
+        ["pgrep", "-f", runner_of_any_ollama_version], capture_output=True, text=True
+    )
     return [int(pid) for pid in result.stdout.split()]
-
-
-# --- Ollama -------------------------------------------------------------------------------------
 
 
 def ollama(path: str, body: dict[str, Any] | None = None, timeout: float = 900) -> dict[str, Any]:
@@ -144,12 +123,16 @@ def ollama(path: str, body: dict[str, Any] | None = None, timeout: float = 900) 
         return result
 
 
+def load_without_generating(model: str) -> None:
+    ollama("/api/generate", {"model": model, "keep_alive": "5m"})
+
+
 def bench_ollama(model: str, out: Path) -> dict[str, Any]:
     if ollama("/api/ps")["models"]:
         raise RuntimeError("Ollama already has a model loaded; unload it first (ollama stop).")
     try:
         start = time.perf_counter()
-        ollama("/api/generate", {"model": model, "keep_alive": "5m"})  # load only
+        load_without_generating(model)
         load_s = time.perf_counter() - start
         running = ollama("/api/ps")["models"][0]
         start = time.perf_counter()
@@ -166,8 +149,6 @@ def bench_ollama(model: str, out: Path) -> dict[str, Any]:
             },
         )
         run_s = time.perf_counter() - start
-        # Ollama maps some models' weights from the file; those pages count as resident but
-        # not in the footprint, so take the larger of the two while the model is still loaded.
         pids = ollama_runner_pids()
         peak = max(
             (max(lifetime_peak_footprint(pid), resident_size(pid)) for pid in pids), default=0
@@ -198,9 +179,6 @@ def bench_ollama(model: str, out: Path) -> dict[str, Any]:
     }
 
 
-# --- in-process models (run inside a child process) ---------------------------------------------
-
-
 def timed(load: Callable[[], Any]) -> tuple[Any, float]:
     start = time.perf_counter()
     value = load()
@@ -219,22 +197,21 @@ def bench_flux(out: Path, flux_model: str) -> dict[str, Any]:
     from mflux.models.common.config.model_config import ModelConfig
     from mflux.models.flux.variants.txt2img.flux import Flux1
 
+    def read_lazy_weights_now(model: Flux1) -> None:
+        mx.eval(model.parameters())
+
     def load() -> Flux1:
-        # A Hugging Face repo or folder saved by `mflux-save`; the quantisation is in the weights.
         model = Flux1(model_config=ModelConfig.schnell(), model_path=flux_model)
-        mx.eval(model.parameters())  # weights load lazily otherwise
+        read_lazy_weights_now(model)
         return model
 
     flux, load_s = timed(load)
-    # What mflux's own CLI does with --low-ram, keeping the transformer for the next image: drop
-    # the text encoders once the prompt is encoded, cap MLX's buffer cache at 1 GB, tile the VAE.
-    flux.callbacks.register(MemorySaver(model=flux, keep_transformer=True))
+    low_ram_as_in_mflux_cli = MemorySaver(model=flux, keep_transformer=True)
+    flux.callbacks.register(low_ram_as_in_mflux_cli)
     per_size: dict[str, float] = {}
     peak_per_size: dict[str, int] = {}
-    # The first image also encodes the prompt and warms up Metal; the pipeline pays that once per
-    # job, so it is timed apart from the per-keyframe times.
     first_width, first_height = KEYFRAME_SIZES[0]
-    _, first_s = timed(
+    _, warm_up_image_s = timed(
         lambda: flux.generate_image(
             seed=SEED + 1,
             prompt=IMAGE_PROMPT,
@@ -243,7 +220,7 @@ def bench_flux(out: Path, flux_model: str) -> dict[str, Any]:
             height=first_height,
         )
     )
-    run_s = first_s
+    run_s = warm_up_image_s
     for width, height in KEYFRAME_SIZES:
         mx.reset_peak_memory()
         image, seconds = timed(
@@ -261,7 +238,7 @@ def bench_flux(out: Path, flux_model: str) -> dict[str, Any]:
         "detail": {
             "model": flux_model,
             "steps": 4,
-            "first_image_s": first_s,
+            "first_image_s": warm_up_image_s,
             "seconds_per_keyframe": per_size,
             "mlx_peak_bytes_per_keyframe": peak_per_size,
         },
@@ -301,16 +278,14 @@ def bench_kokoro(out: Path) -> dict[str, Any]:
 
     model, load_s = timed(lambda: load(KOKORO_REPO))
 
-    def speak() -> list[Any]:
-        # One call per sentence, as the pipeline makes one WAV per scene; memory grows with the
-        # length of a single call.
+    def speak_one_sentence_per_call() -> list[Any]:
         return [
             r.audio
             for sentence in NARRATION_SENTENCES
             for r in model.generate(text=sentence, voice="af_heart", lang_code="a")
         ]
 
-    chunks, run_s = timed(speak)
+    chunks, run_s = timed(speak_one_sentence_per_call)
     audio = np.array(mx.concatenate(chunks, axis=0))
     sample_rate = model.sample_rate
     write(out / "voice.wav", audio, sample_rate)
@@ -352,8 +327,6 @@ def bench_whisper(out: Path) -> dict[str, Any]:
         },
     }
 
-
-# --- orchestration ------------------------------------------------------------------------------
 
 BENCHMARKS = ["qwen3:8b", "gemma3:12b", "flux", "depth", "kokoro", "whisper"]
 
@@ -423,12 +396,12 @@ def notes(r: dict[str, Any]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--only", nargs="+", choices=BENCHMARKS, default=BENCHMARKS)
     parser.add_argument("--out", type=Path)
     parser.add_argument(
         "--flux-model",
-        default=FLUX_DEFAULT,
+        default=UNGATED_4BIT_FLUX,
         help="Hugging Face repo or folder with FLUX.1 schnell weights saved by mflux-save",
     )
     parser.add_argument("--child", help=argparse.SUPPRESS)

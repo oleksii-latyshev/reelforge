@@ -13,10 +13,20 @@ TOOL_DIRECTIVE = re.compile(
     r")\s*$"
 )
 SHEBANG = re.compile(r"^#!")
+INLINE_SCRIPT_METADATA = re.compile(r"^# /// script\n(?:#(?: .*)?\n)+?# ///$", re.MULTILINE)
+
+
+def inline_metadata_lines(source):
+    lines = set()
+    for block in INLINE_SCRIPT_METADATA.finditer(source):
+        first = source.count("\n", 0, block.start()) + 1
+        lines.update(range(first, first + block.group().count("\n") + 1))
+    return lines
 
 
 def comment_hits(source):
     hits = []
+    metadata = inline_metadata_lines(source)
     tokens = tokenize.generate_tokens(io.StringIO(source).readline)
     for token in tokens:
         if token.type != tokenize.COMMENT:
@@ -24,7 +34,7 @@ def comment_hits(source):
         line = token.start[0]
         if line == 1 and SHEBANG.match(token.string):
             continue
-        if TOOL_DIRECTIVE.match(token.string):
+        if line in metadata or TOOL_DIRECTIVE.match(token.string):
             continue
         hits.append({"line": line, "message": "comment is not allowed: " + token.string})
     return hits

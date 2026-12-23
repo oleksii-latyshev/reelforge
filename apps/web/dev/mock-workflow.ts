@@ -1,14 +1,9 @@
-// The node registry and templates for the mock API. mock-workflow.json is the real API's answer to
-// `GET /api/nodes` and `GET /api/workflows/templates` with no cloud key set; save it again when
-// the registry or the template changes.
-
 import type { JobModel as Job, WorkflowCheck } from '../src/core/api/bindings/openapi';
 import { tidyUp } from '../src/core/workflow-draft/helpers/tidy-up';
 import { inputsOf } from '../src/core/workflow-draft/helpers/wiring';
 import type { NodeType, Workflow, WorkflowNode } from '../src/core/workflow-draft/types';
 import recorded from './mock-workflow.json' with { type: 'json' };
 
-/** As recorded, but with an ElevenLabs key, so choosing a cloud model can be clicked through. */
 export const nodeTypes: NodeType[] = recorded.nodes.map((node) => ({
   ...node,
   providers: node.providers.map((provider) =>
@@ -23,7 +18,6 @@ export function defaultWorkflow(): Workflow {
   return standard.workflow;
 }
 
-/** The workflow a job runs, with its topic: the one it was created with, or the default. */
 export function jobWorkflow(topic: string, workflow: Workflow = defaultWorkflow()): Workflow {
   const nodes = workflow.nodes.map((node) =>
     node.type === 'topic' ? { ...node, params: { text: topic } } : node,
@@ -31,20 +25,16 @@ export function jobWorkflow(topic: string, workflow: Workflow = defaultWorkflow(
   return { ...workflow, nodes };
 }
 
-/** The steps a job reports: every node but the topic, columns from the left as a stand-in for the scheduler. */
-export function stepsOf(workflow: Workflow = defaultWorkflow()): WorkflowNode[] {
-  return (
-    tidyUp(workflow)
-      .nodes.filter((node) => node.type !== 'topic')
-      // A critic runs right after its script, as the engine's loop does.
-      .sort(
-        (a, b) =>
-          a.position.x - b.position.x || Number(b.type === 'agent') - Number(a.type === 'agent'),
-      )
-  );
+function byColumnThenCriticFirst(a: WorkflowNode, b: WorkflowNode): number {
+  return a.position.x - b.position.x || Number(b.type === 'agent') - Number(a.type === 'agent');
 }
 
-/** The measured peaks of reelforge/workflow/check.py, by model or step type. */
+export function stepsOf(workflow: Workflow = defaultWorkflow()): WorkflowNode[] {
+  return tidyUp(workflow)
+    .nodes.filter((node) => node.type !== 'topic')
+    .sort(byColumnThenCriticFirst);
+}
+
 const MEASURED_GB: Record<string, number> = {
   topic: 0.1,
   review: 0.1,
@@ -57,7 +47,6 @@ const MEASURED_GB: Record<string, number> = {
   assemble: 0.7,
 };
 
-/** A stand-in for `POST /api/workflows/check`: missing inputs, peak memory and unused steps. */
 export function check(workflow: Workflow): WorkflowCheck {
   const problems: WorkflowCheck['problems'] = workflow.nodes.flatMap(({ id }) =>
     inputsOf(workflow, nodeTypes, id)
@@ -89,7 +78,6 @@ export function check(workflow: Workflow): WorkflowCheck {
   };
 }
 
-/** The answer to a GET about workflows, or null for any other path. */
 export function workflowRoute(
   path: string,
   job: Job | undefined,

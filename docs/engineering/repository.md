@@ -51,6 +51,20 @@ Every workspace exposes the same task names, so `turbo run` covers both language
 
 The Python workspace's `package.json` scripts call `uv run --frozen` against the root uv workspace.
 
+`bun run dev:mock` runs the web app without the API: `vite --mode mock` answers `/api` from the
+in-memory mock in `apps/web/dev/` instead of proxying to `127.0.0.1:8000`. The mock follows the
+[HTTP and SSE API](../architecture/overview.md#http-and-sse-api).
+
+- A topic containing "fail" makes the voice step fail once, so Retry can be clicked through.
+- Every critic scores 6, then 9, then 10. With the default pass score of 8 a loop passes in round 2;
+  a stricter one reaches its limit.
+- An ElevenLabs key counts as set, so a cloud model can be chosen.
+- Importing a workflow checks only its step types; the real API also checks models and settings.
+- The memory estimates copy the peaks in `modules/workflows/domain/check.py`.
+- `dev/mock-workflow.json` is the real API's answer to `GET /api/nodes` and
+  `GET /api/workflows/templates` with no cloud key set. Save it again when the registry or a
+  template changes.
+
 ### Landing page
 
 `apps/landing/` is a static Astro site. `bun run --cwd apps/landing site` serves it on port 4321; it
@@ -79,13 +93,8 @@ runs), with WebGL drawn in software because the runner has no GPU. All four scor
 that passes is deployed to GitHub Pages, at `https://oleksii-latyshev.github.io/reelforge/`.
 `bun run --cwd apps/landing lighthouse` measures the last build locally.
 
-The workflow is skipped while the repository is private. After making it public, turn Pages on once and start
-the first deployment:
-
-```bash
-gh api -X POST repos/oleksii-latyshev/reelforge/pages -f build_type=workflow
-gh workflow run landing.yml
-```
+It is skipped in a private copy of the repository, where the Free plan has no GitHub Pages.
+`gh workflow run landing.yml` deploys again without a change.
 
 ## Conventions
 
@@ -100,6 +109,12 @@ specific to this repository's setup:
   `[[tool.mypy.overrides]]` in the root `pyproject.toml`, because CI type-checks without them. A standalone uv script in `apps/api/scripts/` (such as the
   [benchmark](benchmarks.md)) declares them inline instead. CI runs on Linux and must never import
   them.
+- `mflux` stays on 0.24, because the keyframes provider uses its internals (`PromptEncoder`,
+  `MemorySaver`). It needs `huggingface-hub` below 2, which keeps `transformers` below 5.27.
+- On Linux `mflux` pins `mlx[cuda13]==0.32.2`, which conflicts with `mlx-audio`'s `mlx>=0.32.4` when
+  uv resolves that platform. The root `pyproject.toml` overrides `mlx` for macOS only.
+- `en-core-web-sm` is the spaCy model of Kokoro's English phonemizer (`misaki`). Without it, the
+  phonemizer tries to install it with pip.
 - Pipeline steps are tested with fake providers; real models are checked by hand on the Mac and the
   result is written in the PR's Verification section.
 - Conventional Commits: `feat(pipeline): …`, `fix(web): …`, `docs: …`.

@@ -1,6 +1,3 @@
-// The critics of the mock API, their loops and the review step. Every critic scores 6, then 9, then 10, so with the
-// default pass score of 8 a loop passes in round 2, and a stricter one reaches its limit.
-
 import type { JobModel as Job, StepModel as Step } from '../src/core/api/bindings/openapi';
 import type { Workflow } from '../src/core/workflow-draft/types';
 import type {
@@ -13,7 +10,6 @@ const NOTES =
   'Scene 2 says octopuses are fish; they are molluscs. The hook in scene 1 asks a question ' +
   'the video never answers. Scene 6 ends on a fact instead of a payoff.';
 
-/** The round limit of the loop a step is in, and the critic of that loop; null outside one. */
 function loopOf(
   workflow: Workflow | undefined,
   id: string,
@@ -31,7 +27,6 @@ function passScore(workflow: Workflow | undefined, critic: string): number {
   return typeof value === 'number' ? value : 8;
 }
 
-/** How a critic's loop goes: rounds until a score passes or the limit is reached. */
 function loopResult(workflow: Workflow | undefined, critic: string): LoopResult | null {
   const loop = loopOf(workflow, critic);
   if (!loop) return null;
@@ -46,12 +41,10 @@ function loopResult(workflow: Workflow | undefined, critic: string): LoopResult 
   return { max_rounds: loop.rounds, scores, ended: passed ? 'passed' : 'limit', kept: best };
 }
 
-/** A new job's round of a step: 1 in a loop, none outside one. */
 export function firstRound(workflow: Workflow | undefined, id: string): number | null {
   return loopOf(workflow, id) ? 1 : null;
 }
 
-/** After a critic's round: its loop's steps again for the next round, or none once it ends. */
 export function nextRound(job: Job, workflow: Workflow | undefined, step: Step): Step[] {
   const result = loopResult(workflow, step.name);
   if (step.status !== 'done' || !result || (step.round ?? 1) >= result.scores.length) return [];
@@ -62,7 +55,6 @@ export function nextRound(job: Job, workflow: Workflow | undefined, step: Step):
   return again;
 }
 
-/** `<critic>/answer.json` or `<critic>/loop.json` of a finished critic. */
 export function critiqueFile(job: Job, workflow: Workflow | undefined, file: string): unknown {
   const [critic, name] = file.split('/');
   const node = workflow?.nodes.find(({ id, type }) => type === 'agent' && id === critic);
@@ -83,10 +75,8 @@ export function critiqueFile(job: Job, workflow: Workflow | undefined, file: str
   return answer;
 }
 
-/** What a retry and an approval resume from. */
-export const RESUMES = { retry: 'failed', review: 'waiting' } as const;
+export const RESUMES_FROM = { retry: 'failed', review: 'waiting' } as const;
 
-/** A starting step runs, but a review stops the job until its script is approved. */
 export function startStatus(workflow: Workflow | undefined, id: string): 'running' | 'waiting' {
   const review = workflow?.nodes.some((node) => node.id === id && node.type === 'review');
   return review ? 'waiting' : 'running';

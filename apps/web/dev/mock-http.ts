@@ -1,5 +1,3 @@
-// Reading requests and writing JSON and server-sent events for the mock API.
-
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export function write(res: ServerResponse, event: string, data: unknown): void {

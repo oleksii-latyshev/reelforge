@@ -1,17 +1,3 @@
-"""Split the LTX-Video checkpoint into its diffusion model and VAE for ComfyUI's separate loaders.
-
-Loading the whole checkpoint briefly holds both parts twice, which peaked at 11.3 GB on the M1 Pro
-16 GB; loaded one at a time they stay under the limit (docs/engineering/benchmarks.md).
-
-Run once with ComfyUI's own Python, which has torch and safetensors (CI never runs this file):
-
-    ~/ComfyUI/.venv/bin/python apps/api/scripts/split_ltxv_checkpoint.py ~/ComfyUI
-
-The checkpoint keeps the diffusion model under `model.diffusion_model.` and the VAE under `vae.`
-(ComfyUI `supported_models.py`, LTXV `vae_key_prefix`); both files keep its `config` metadata,
-which ComfyUI reads to configure the VAE.
-"""
-
 import sys
 from pathlib import Path
 
