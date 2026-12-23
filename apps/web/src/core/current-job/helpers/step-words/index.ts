@@ -1,9 +1,14 @@
 import type { Job, Step } from '@/core/api';
 import { formatMemory, formatSeconds } from '@/shared/helpers/format';
 
-const STEP_LABELS: Record<string, { short: string; doing: string }> = {
+type StepWords = { readonly short: string; readonly doing: string };
+
+const CRITIC: StepWords = { short: 'Critic', doing: 'Critiquing the script' };
+
+const STEP_WORDS: Record<string, StepWords> = {
   script: { short: 'Script', doing: 'Writing the script' },
-  agent: { short: 'Critic', doing: 'Critiquing the script' },
+  agent: CRITIC,
+  critic: CRITIC,
   review: { short: 'Review', doing: 'Passing the approved script on' },
   keyframes: { short: 'Keyframes', doing: 'Drawing keyframes' },
   depth: { short: 'Depth', doing: 'Estimating depth' },
@@ -15,8 +20,8 @@ const STEP_LABELS: Record<string, { short: string; doing: string }> = {
 
 export function stepTitle(name: string): string {
   const [, type = name, number] = /^(.+)-(\d+)$/.exec(name) ?? [];
-  const short = STEP_LABELS[type]?.short;
-  if (!short) return name;
+  const short = STEP_WORDS[type]?.short;
+  if (!short) return name.charAt(0).toUpperCase() + name.slice(1);
   return number ? `${short} ${number}` : short;
 }
 
@@ -35,7 +40,7 @@ export function describeJob(job: Job): string {
     case 'running': {
       const running = job.steps.find((step) => step.status === 'running');
       if (!running) return 'Starting the next step';
-      const doing = STEP_LABELS[running.name]?.doing ?? `Running ${stepTitle(running.name)}`;
+      const doing = STEP_WORDS[running.name]?.doing ?? `Running ${stepTitle(running.name)}`;
       const scene = sceneText(running);
       return scene ? `${doing} · ${scene}` : doing;
     }

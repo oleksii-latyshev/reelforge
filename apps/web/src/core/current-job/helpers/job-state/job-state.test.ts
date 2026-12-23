@@ -97,11 +97,18 @@ describe('describeJob', () => {
 
   it('names a step of another workflow by its node id', () => {
     const steps = [step({ name: 'second-take', status: 'running' })];
-    expect(describeJob(job({ status: 'running', steps }))).toBe('Running second-take');
+    expect(describeJob(job({ status: 'running', steps }))).toBe('Running Second-take');
     const voice = [step({ name: 'voice-2', status: 'running' })];
     expect(describeJob(job({ status: 'running', steps: voice }))).toBe('Running Voice 2');
     const failed = [step({ name: 'second-take', status: 'failed' })];
-    expect(describeJob(job({ status: 'failed', steps: failed }))).toBe('second-take step failed');
+    expect(describeJob(job({ status: 'failed', steps: failed }))).toBe('Second-take step failed');
+  });
+
+  it.each(['agent', 'critic'])('calls the step %s the critic', (name) => {
+    const running = [step({ name, status: 'running' })];
+    expect(describeJob(job({ status: 'running', steps: running }))).toBe('Critiquing the script');
+    const failed = [step({ name, status: 'failed' })];
+    expect(describeJob(job({ status: 'failed', steps: failed }))).toBe('Critic step failed');
   });
 
   it('covers queued, finished and failed jobs', () => {
