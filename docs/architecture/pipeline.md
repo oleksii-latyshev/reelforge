@@ -144,8 +144,11 @@ and writes `subtitles/scene-NN.json`, which `assemble` reads:
 }
 ```
 
-`start` and `end` are seconds from the start of that scene's WAV, not of the video; `text` is
-Whisper's spelling, with punctuation attached to the word and no surrounding spaces. The step
+`start` and `end` are seconds from the start of that scene's WAV, not of the video. `text` is
+the narration's own word, with its punctuation; Whisper gives only the times. A word both have keeps
+Whisper's time. Where they differ (a misheard, split or joined word), the script's words share the
+time of what was heard there, by length, and a word Whisper missed shares its neighbour's
+(`modules/steps/domain/alignment.py`). The step
 checks that every scene's WAV exists before loading the model, and unloads it when the step ends,
 also on failure. The exact schema is the `Subtitles` model in
 `apps/api/reelforge/modules/steps/service/subtitles.py`.

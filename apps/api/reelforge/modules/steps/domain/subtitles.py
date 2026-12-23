@@ -7,7 +7,7 @@ from reelforge.modules.providers import Word
 
 CAPTION_WORDS = 3
 CAPTION_HOLD = 0.4
-SENTENCE_ENDINGS = ".,!?;:"
+SENTENCE_ENDINGS = ".,!?;:\u2014"
 
 
 class Subtitles(BaseModel):
