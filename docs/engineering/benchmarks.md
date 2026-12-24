@@ -243,6 +243,63 @@ octopuses have three hearts" (2026-12-21): scores 8, 8, 8, ended at the limit an
 model). The notes were about the pictures; the writer changed the image prompts (14% and 48% from
 the round before) and left the narration as it was.
 
+## Image prompts and the narration
+
+Does the picture show what the narration of its scene says? The rule was written down before the
+prompt changed: yes when a viewer without sound would see what the narration's main claim is about,
+no when the character only sits, stands or looks beside things that belong to the topic; doubt counts
+as no. Qwen3 8B, Ollama 0.40.8, 2026-12-24.
+
+The prompt was chosen on six topics (cats, octopuses, vaccines, the blue sky, bees, volcanoes) and
+then compared with the old one on eight others, three scripts per topic and prompt. The scenes of both
+were shuffled and labelled from their text, without the prompt's name.
+
+| Held-out topic | Old prompt | New prompt |
+| --- | --- | --- |
+| How chameleons change colour | 6 of 18 | 15 of 18 |
+| How salmon find their way home | 7 of 18 | 15 of 18 |
+| Why leaves turn red in autumn | 8 of 18 | 10 of 18 |
+| How a refrigerator keeps food cold | 11 of 19 | 17 of 18 |
+| Why we yawn | 8 of 18 | 10 of 18 |
+| How the pyramids were built | 9 of 12 | 17 of 18 |
+| Why the sea has tides | 2 of 18 | 9 of 19 |
+| How yeast makes bread rise | 16 of 18 | 18 of 18 |
+| All | 67 of 139 (48%) | 111 of 145 (77%) |
+
+- **The difference is 28 points**, with a 95% interval of 13 to 44 when whole scripts are resampled.
+- **Weak spots:** a claim with nothing to see, such as why we yawn, still gets the character in a
+  place. Prompts that cannot be drawn as asked (a number on a dial, two moments at once, gravity)
+  went from 2 of 139 to 7 of 145.
+- **Limits:** one labeller, Claude, judged text and not pictures. The new prompt more often starts a
+  sentence with a capital letter, so the labels were not perfectly blind.
+- **Tried and dropped:** a `visible_fact` field that the model fills before the image prompt. On one
+  script for each tuning topic, it wrote the same narration in all eight bee scenes, and together with
+  the new rules it copied abstract sentences into the image prompts ("The octopus balances oxygen,
+  movement, and rest with three hearts").
+- **Retries:** 27 answers for 24 scripts, against 26 before, when one topic failed after three.
+
+### A full reel with the new prompt
+
+`reelforge run "Why cats always land on their feet"`, default workflow, 2026-12-24: 7 scenes, 43.3 s of
+video, 11 min 22 s in all, no step above 8.6 GB. The cat was a tuning topic, so this shows the
+drawing, not the gain.
+
+| Step | Time | Peak |
+| --- | --- | --- |
+| script | 34.9 s | 5.7 GB |
+| keyframes: the character and 7 scenes | 525.4 s | 8.6 GB |
+| depth | 22.4 s | 1.8 GB |
+| voice | 11.8 s | 3.6 GB |
+| subtitles | 21.7 s | 3.1 GB |
+| motion | 48.8 s | 2.0 GB |
+| assemble | 16.7 s | 1.7 GB |
+
+Six of the seven image prompts show the narrated fact; the last has the cat on a windowsill. By eye,
+four keyframes show the cat in the air or falling. The two landings are weak: one looks like a cat
+lying on the grass, the other like a cat standing on a carpet. **Poses in action are harder to
+draw:** scene 3 has two tails, scenes 1, 2 and 4 have tangled or missing legs, and in scene 5 the head
+rests on a shelf in mid-fall. The [frame critic](#frame-critic) is the step that looks for this.
+
 ## Frame critic
 
 Can a small local vision model tell a weak keyframe from a good one? 54 keyframes from earlier runs
