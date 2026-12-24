@@ -5,11 +5,13 @@ from typing import Any
 
 from PIL.Image import Image
 
+from reelforge.core import GB
 from reelforge.modules.providers.domain.media import ImageRequest
 from reelforge.modules.providers.errors import MfluxMissingError, ModelLoadError
 
 DEFAULT_MODEL = "mflux-community/flux-1-schnell-mflux-q4"
 STEPS = 4
+PEAK_OF_A_WHOLE_DECODE = 13 * GB
 
 
 def png_bytes(image: Image) -> bytes:
@@ -25,9 +27,14 @@ def clear_memory() -> None:
     mx.clear_cache()
 
 
+def decodes_in_tiles(peak_limit: int) -> bool:
+    return peak_limit < PEAK_OF_A_WHOLE_DECODE
+
+
 class MfluxProvider:
-    def __init__(self, model: str = DEFAULT_MODEL) -> None:
+    def __init__(self, peak_limit: int, model: str = DEFAULT_MODEL) -> None:
         self.model = model
+        self._in_tiles = decodes_in_tiles(peak_limit)
         self._flux: Any = None
 
     def draw(self, requests: Sequence[ImageRequest], width: int, height: int) -> Iterator[bytes]:
@@ -64,6 +71,8 @@ class MfluxProvider:
             raise ModelLoadError(self.model, error) from error
         mx.eval(flux.parameters())
         flux.callbacks.register(MemorySaver(model=flux, keep_transformer=True))
+        if not self._in_tiles:
+            flux.tiling_config = None
         self._flux = flux
 
     def _encode(self, prompt: str) -> None:

@@ -168,6 +168,32 @@ The cat is recognisable in all six pictures, in five different shots. In separat
 Qwen3 8B wrote nine scripts under the shot rules, counting the one of this run. Seven passed at the
 first attempt; two needed a second one, both for a shot repeated in neighbouring scenes.
 
+## Low-memory settings
+
+What the low-memory settings of mflux 0.24.0 cost on the same machine (MLX 0.32.5, 2026-12-24). They
+decide what a Mac with more memory switches off ([memory budget](../architecture/pipeline.md#memory-budget)).
+
+**MLX buffer cache, klein, one picture from a reference.** The pictures are identical to the pixel.
+
+| Size, steps | Cache | Time of each draw (s) |
+| --- | --- | --- |
+| 576×1024, 4 | 1 GB | 65.7, 68.0 |
+| 576×1024, 4 | Unlimited | 71.2, 69.3; the Mac was swapping, 6.9 GB left in the cache |
+| 288×512, 2 | None | 22.6, 22.8, 22.8 |
+| 288×512, 2 | Unlimited | 24.1, 24.6, 23.0; 6.8–6.9 GB left in the cache |
+
+Even with no cache at all klein is not slower, so the cap costs nothing.
+
+**VAE tiling, FLUX.1 schnell, the same 576×1024 latents decoded three times.**
+
+| Decode | Time (s) | Peak MLX memory (GB) |
+| --- | --- | --- |
+| In 512-pixel tiles | 2.1, 2.1, 2.1 | 10.0 |
+| Whole | 1.7, 1.6, 1.5 | 12.8 |
+
+The whole picture took 68.1 s, so tiling costs under 1 % of it. It also moves the pixels by 3.7 of 255
+levels on average and 92 at most. The whole decode is over the 11 GB limit, so 16 GB keeps the tiles.
+
 ## Critic scores
 
 Does the critic's score follow the script? The loop script ⇄ critic ran on four topics with Qwen3 8B

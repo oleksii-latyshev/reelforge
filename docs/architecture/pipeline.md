@@ -348,6 +348,22 @@ memory, rounded down to a whole GB: 11 GB of 16. The check before a run, the war
 `metrics.json` and the app all use that one number. Where the memory cannot be read (Linux, CI),
 the values are those of a 16 GB Mac.
 
+The image models follow the same number, and only where a low-memory setting costs something
+([measured](../engineering/benchmarks.md#low-memory-settings)):
+
+| Setting | On which Macs | Why |
+| --- | --- | --- |
+| MLX buffer cache capped at 1 GB, emptied after each picture | All | It costs no time |
+| FLUX.1 decodes the picture in tiles | Limit under 13 GB, so 16 and 18 GB of memory | Decoding it whole peaks at 12.8 GB; tiles cost 0.5 s a picture and change its pixels slightly |
+| klein computes in float16 | All | Fastest on the M1 family; mflux reports little or no gain on M4 and M5 |
+
+klein never decodes in tiles: mflux leaves its decoder out of the low-memory tiling. On M3 and later,
+and on every Max and Ultra, mflux compiles klein's denoising step by itself.
+
+Only a 16 GB M1 Pro was available. The settings for every other Mac are untested: the limit there is
+a rule, not a measurement, and the peaks the check shows are those of the M1 Pro, so FLUX.1 shows
+10.8 GB although its whole decode needs more.
+
 GB means 1024³ bytes everywhere in Reelforge: in the limit, the app and the docs. A
 `peak_memory_mb` of 10914 is therefore 10.7 GB, under the limit of 11264.
 
