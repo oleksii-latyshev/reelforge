@@ -276,7 +276,7 @@ Read by eye:
   became a repeat of scene 4 and the score fell. A bees scene became a copy of the one before and
   the score fell. The vaccine narration that did not change kept its score.
 - **Wrong:** the vaccine and bees scripts got a better opening in round 2 and did not score higher:
-  one lost a point for repeats the first round had too, and "Where should bees build their next hive?"
+  one lost a point for repeats that the first round had too, and "Where should bees build their next hive?"
   did not count as a question. A false claim about volcanic vents was not found.
 
 The writer often makes a script worse, so keeping the round with the best score matters: the loop
@@ -288,6 +288,51 @@ The same loop ran once more through the engine with a pass score of 9, on "Why o
 hearts" (2026-12-24): it scored 9 and passed in round 1, in 51.5 s (script 31.0 s at 5705 MB, critic
 20.3 s at 5341 MB, one load of the model), with two problems still named in its answer. So a pass
 means few faults, not none.
+
+### After the new image prompt rule
+
+The script's prompt then changed ([image prompts](#image-prompts-and-the-narration)), so the loop ran
+again on the same topics, three rounds each, every round judged twice with the same score
+(2026-12-24):
+
+| Topic | Scores by round | Weakest scene | Changed, round 1→2, 2→3 | Kept |
+| --- | --- | --- | --- | --- |
+| Why octopuses have three hearts | 5, 3, 5 | 6, 6, 6 | 0.89, 0.16 | 3 |
+| How vaccines train the immune system | 8, 8, 8 | 1, 1, 6 | 0.00, 0.97 | 3 |
+| Why the sky is blue | 5, 5, 6 | 6, 6, 6 | 0.08, 0.98 | 3 |
+| How bees decide where to build a new hive | 8, 6, 7 | 1, 7, 7 | 0.14, 0.49 | 1 |
+
+- **No round of the 12 reached 9**, as before the change; four reached 8. With a pass score of 9 the
+  loop nearly always runs all its rounds and keeps the best one.
+- **With 8, two of the four topics would stop at round 1.** The bees loop would keep the same script.
+  The vaccine loop would miss round 3, which opens with a question instead of a statement.
+- **What a round costs:** 30.9 s for the script (26.1 to 35.6 s) and 15.3 s for the critique (12.6 to
+  16.9 s), so rounds 2 and 3 add about a minute and a half.
+
+### A full reel with the critic
+
+The whole "Explainer with critic" template on "Why octopuses have three hearts", pass score 9
+(2026-12-24): 6 scenes, 42.6 s of video, 11 min 6 s for all steps, no step above 8.6 GB. The run was
+started again before the keyframes because the local libraries were not installed; the engine kept
+the finished steps. The review step was approved by a script.
+
+| Step | Time | Peak |
+| --- | --- | --- |
+| script, 3 rounds | 91.0 s | 5.7 GB |
+| critic, 3 rounds | 45.4 s | 5.9 GB |
+| review | 0.0 s | 0.1 GB |
+| keyframes: the character and 6 scenes | 410.5 s | 8.6 GB |
+| depth | 19.9 s | 1.8 GB |
+| voice | 13.9 s | 3.9 GB |
+| subtitles | 20.6 s | 3.1 GB |
+| motion | 45.2 s | 2.1 GB |
+| assemble | 19.4 s | 1.7 GB |
+
+The scores were 3, 4 and 2, and round 2 went on. **The critic was right about the repeats and missed
+the error:** five of the six scenes say the same thing again, and each round it said so. All three
+scripts also say that two hearts pump blood to the body and the third keeps the octopus alive out
+of water, which is wrong (two serve the gills, one the body), and no check caught it. The loop did not
+repair the script, and a script below the pass score still becomes a video unless the review stops it.
 
 ## Image prompts and the narration
 
