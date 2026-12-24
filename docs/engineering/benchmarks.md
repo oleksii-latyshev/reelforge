@@ -118,7 +118,7 @@ check before a run uses the last column (`apps/api/reelforge/modules/workflows/d
 | voice | Kokoro | recorded as 4.2 GB | 4.3 |
 | subtitles | mlx-whisper | 3229 | 3.2 |
 | motion | None, depth parallax | 2112 | 2.1 |
-| motion with `video` | LTX-Video in ComfyUI | recorded as 9.7 GB | 9.8 |
+| motion with `video` | LTX-2.3 | 9416 | 9.2 |
 | assemble | None | 1656 | 1.7 |
 
 The runs: the full run above, the run with FLUX.2 klein below (the first since ffmpeg counts in a
@@ -126,7 +126,7 @@ step's peak, hence the higher motion and assemble), the repeated keyframes steps
 of the [low-memory measurements](#low-memory-settings) (2026-12-24, klein's highest peak), the four README examples (2026-12-12), a full run from the app
 (2026-12-20, [pull request 61](https://github.com/oleksii-latyshev/reelforge/pull/61)), a run
 with two voices and no pictures (2026-12-20), two full runs after the fix below (2026-12-20) and, for
-LTX-Video, the run in the next section. The critic ran once after the script, sharing its load
+LTX-2.3, [its own run](#ltx-23). The critic ran once after the script, sharing its load
 (2026-12-21, Ollama 0.40.8): 7.2 s for one answer. A script–critic loop then ran through the API
 and the worker, pass score 9, up to 3 rounds (2026-12-21): every round scored 8, so it ended at the
 limit and kept round 3. The script took 24.6, 22.3 and 21.6 s a round and the critic 7.8, 6.4 and
@@ -242,40 +242,42 @@ octopuses have three hearts" (2026-12-21): scores 8, 8, 8, ended at the limit an
 model). The notes were about the pictures; the writer changed the image prompts (14% and 48% from
 the round before) and left the narration as it was.
 
-## LTX-Video
+## LTX-2.3
 
-`apps/api/scripts/split_ltxv_checkpoint.py` splits the checkpoint into its diffusion model
-(`model.diffusion_model.`) and VAE (`vae.`) for ComfyUI's separate loaders, because loading it whole
-briefly holds both twice. Both files keep the checkpoint's `config` metadata, which ComfyUI reads to
-configure the VAE (`supported_models.py`, LTXV `vae_key_prefix`).
+One `reelforge run "Why octopuses have three hearts" --video` on the same machine, 2026-12-24, with
+scenes 2 and 4 set to `"motion": "video"`: 6 scenes, 42.6 s of video, 31.5 min in all. LTX-2.3 22B
+distilled, 4-bit (`dgrauet/ltx-2.3-mlx-q4`), ltx-2-mlx 0.19.0, computed in float16, 512×896 at
+24 fps, 8 steps at half size and 3 at full size.
 
-The `motion` step alone with `--video` on the job above, with scenes 2 and 4 set to
-`"motion": "video"`, on the same machine, 2026-12-10. ComfyUI at commit `fdeffc2`, PyTorch 2.15.0;
-LTX-Video 2B 0.9.8 distilled, bf16, 480×832, 97 frames at 24 fps, 8 steps. The step's time and
-peak come from `metrics.json`, which includes the ComfyUI server; each clip was timed around its
-`render` call.
-
-| | Wall (s) | Peak memory (GB) |
+| Step | Wall (s) | Peak memory (GB) |
 | --- | --- | --- |
-| Scene 2 (6.1 s): encode both prompts, restart ComfyUI, render | 273.9 | |
-| Scene 4 (6.9 s): render | 198.3 | |
-| Whole step, 2 video and 4 parallax clips | 497.6 | 9.7 |
+| script | 30.5 | 5.7 |
+| keyframes | 417.7 | 8.4 |
+| depth | 14.3 | 1.8 |
+| voice | 13.0 | 3.9 |
+| subtitles | 20.3 | 3.1 |
+| motion, 2 video and 4 parallax clips | 1377.2 | 9.2 |
+| assemble | 17.0 | 1.7 |
 
-A video clip takes about 3.3 min against about 7 s for a parallax clip, and the text encoding
-adds about 1 min once per job. In ComfyUI, one render takes 195 s: 8 sampling steps of about
-14 s, then 46 s of tiled decoding. The peak is the one-off text encoding (T5 in fp16 on the CPU,
-9.7 GB); rendering stays under 9.3 GB.
+Time grows with the length of the scene. The 5.0 s scene spent 383 s and the 7.8 s scene 680 s in
+the sampling steps; loading and decoding come on top. A separate 7.7 s clip of a cat took 719 s in all and
+peaked at 7.5 GB, and encoding a prompt took 39 s once per job and peaked at 7.9 GB. The step's
+peak also counts its largest ffmpeg process.
 
-How the peak came down to that, one measured run each:
+Two ways to fill a 7.4 s scene were considered. A 97-frame clip lasts 4 s: slowed down 1.5× it
+would still hold a frozen picture for the last 1.3 s. A clip as long as the scene needs neither,
+and the cat, its collar and the small scar on its face held for all 185 frames, so the
+provider renders the whole length.
 
-| Graph | Peak (GB) | What set it |
-| --- | --- | --- |
-| One graph with the checkpoint and T5 | 16.4 | Both models loaded together; 3.4 GB swapped |
-| T5 in its own prompt, conditioning saved | 13.1 | Decoding all 97 frames at once, plus 4 GB T5 left in the process |
-| ComfyUI restarted after encoding, decode in tiles of 32 frames | 11.3 | Loading the checkpoint: the file and the model briefly held together |
-| Diffusion model and VAE split into two files, tiles of 16 frames | 9.7 | T5 encoding |
+The prompt of that run also asked the camera to move closer. In the 5.0 s scene it rushed in and
+ended on a blurred face. With a still camera, the same keyframe and seed kept the framing and the
+character to the last frame, and so did a new keyframe for scene 4. The prompt now asks for a
+still camera.
 
-Quality, judged from frames of the two clips: with a prompt naming only the camera move, the
-cartoon octopus became a person within two seconds. With the scene's image prompt, style and
-character in the prompt, it stays the same octopus, but details melt in the first half second
-(the heart it holds dissolves). LTX-Video therefore stays an opt-in experiment.
+Resume and redrawing one scene were checked on the same job. A run killed in the middle of scene 2
+was started again: only scene 2's clip and the final video were rendered (motion 515.4 s, 8.8 GB).
+`reelforge regenerate --scene 4 --video` redid only scene 4 and the final video (motion 855.0 s,
+9.0 GB; 15.8 min in all).
+
+LTX-2.3 replaced LTX-Video 2B in ComfyUI, which took about 3.3 min per 4 s clip and peaked at 9.7 GB,
+with blurry clips in which the character changed.

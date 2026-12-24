@@ -31,7 +31,7 @@ PROVIDERS: dict[str, Provider] = {
     "fal-kling": Provider("fal, Kling O3", FAL_KEY),
     "fal-veo": Provider("fal, Veo 3 Fast", FAL_KEY),
     "replicate-kling": Provider("Replicate, Kling 2.6", REPLICATE_KEY),
-    "ltx-video": Provider("LTX-Video in ComfyUI"),
+    "ltx-video": Provider("MLX, LTX-2.3"),
 }
 
 

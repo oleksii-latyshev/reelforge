@@ -5,10 +5,7 @@ import subprocess
 import sys
 
 from reelforge.core.process import child_peak, reset_child_peak
-from reelforge.modules.providers import COMFYUI_PORT
 from reelforge.modules.steps.errors import RusageFailedError
-
-stopped_servers: list[int] = []
 
 FOOTPRINT_FIELD = 33
 LIFETIME_FOOTPRINT_FIELD = 28
@@ -17,12 +14,7 @@ LIBPROC = "/usr/lib/libproc.dylib"
 RUSAGE_INFO_V4 = 4
 
 
-def server_stopped(pid: int) -> None:
-    stopped_servers.append(served_peak(pid))
-
-
 def reset_peak() -> None:
-    stopped_servers.clear()
     reset_child_peak()
     if sys.platform == "darwin":
         ctypes.CDLL(LIBPROC).proc_reset_footprint_interval(os.getpid())
@@ -32,8 +24,8 @@ def peak() -> int:
     if sys.platform != "darwin":
         return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024 + child_peak()
     own = rusage(os.getpid())[FOOTPRINT_FIELD]
-    served = sum(served_peak(pid) for pid in ollama_runner_pids() + comfyui_pids())
-    return int(own + max([served, *stopped_servers]) + child_peak())
+    served = sum(served_peak(pid) for pid in ollama_runner_pids())
+    return int(own + served + child_peak())
 
 
 def served_peak(pid: int) -> int:
@@ -64,7 +56,3 @@ def pids_matching(pattern: str) -> list[int]:
 
 def ollama_runner_pids() -> list[int]:
     return pids_matching("ollama runner|lib/ollama/llama-server")
-
-
-def comfyui_pids() -> list[int]:
-    return pids_matching(f"main.py --listen 127.0.0.1 --port {COMFYUI_PORT}")
