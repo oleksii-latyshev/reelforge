@@ -34,6 +34,22 @@ A node's `provider` param names one by id (`reelforge/modules/workflows/domain/p
 No provider moves to "Live" through paid usage or one-time trial credits
 ([vision](../product/vision.md#principles)).
 
+## Model licences
+
+Weights are not part of the repository; they are downloaded on first use and keep their own licences.
+Check a model's licence before using its output commercially.
+
+| Model | Licence |
+| --- | --- |
+| [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) | Apache-2.0 |
+| [FLUX.1 schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell) | Apache-2.0 |
+| [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf) | Apache-2.0 (the Base and Large models are non-commercial) |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | Apache-2.0 |
+| [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) | MIT |
+| [Qwen3 8B](https://huggingface.co/Qwen/Qwen3-8B) | Apache-2.0 |
+| [Gemma 3](https://ai.google.dev/gemma/terms) (LTX-2.3's text encoder) | Gemma Terms of Use, with a prohibited-use policy |
+| [LTX-2.3](https://huggingface.co/Lightricks/LTX-2.3) ([4-bit MLX weights](https://huggingface.co/dgrauet/ltx-2.3-mlx-q4)) | [LTX-2 Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2): free below $10M annual revenue; not for a product that competes with Lightricks; output shared with others must be disclosed as machine-generated |
+
 ## Cloud adapter shape
 
 Long-running cloud generations are asynchronous on every provider. An adapter:
