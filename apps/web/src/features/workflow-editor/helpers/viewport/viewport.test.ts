@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'bun:test';
 import { STEP_HEIGHT } from '@/core/workflow-draft';
 import { defaultWorkflow } from '../../../../../dev/mock-workflow';
-import { fitViewport, freeArea, MIN_READABLE_ZOOM, reveal } from '.';
+import { fitViewport, freeArea, MAX_ZOOM, MIN_READABLE_ZOOM, reveal } from '.';
 
 describe('fitViewport', () => {
   const { nodes } = defaultWorkflow();
 
   it('centres a graph that fits', () => {
-    const { x, y, zoom } = fitViewport(nodes, STEP_HEIGHT.run, { width: 2000, height: 800 });
+    const { x, y, zoom } = fitViewport(nodes, STEP_HEIGHT.run, { width: 1440, height: 800 });
     expect(zoom).toBe(1);
-    expect([x, y]).toEqual([312, 152]);
+    expect([x, y]).toEqual([32, 152]);
+  });
+
+  it('enlarges a graph on a large canvas, up to the largest zoom', () => {
+    const { zoom } = fitViewport(nodes, STEP_HEIGHT.run, { width: 4000, height: 2000 });
+    expect(zoom).toBe(MAX_ZOOM);
   });
 
   it('starts at the left when the whole graph would be too small to read', () => {

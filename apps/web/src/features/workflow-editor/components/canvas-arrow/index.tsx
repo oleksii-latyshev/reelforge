@@ -1,26 +1,30 @@
 import { BaseEdge, EdgeLabelRenderer, type EdgeProps, getBezierPath } from '@xyflow/react';
 import { ToolButton } from '@/shared/ui/tool-button';
 import type { ArrowEdge } from '../canvas/helpers';
-import { loopPath } from './helpers';
+import { arrowLabel } from '../canvas/styles';
+import { labelSpot, loopPath, stackedPath } from './helpers';
 
 function at(x: number, y: number) {
   return { transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` };
 }
 
 export function CanvasArrow({ data, markerEnd, style, ...ends }: EdgeProps<ArrowEdge>) {
-  const rounds = data?.rounds ?? null;
+  const halfHeight = (data?.height ?? 0) / 2;
+  const isLoop = typeof data?.rounds === 'number';
   const [path, x, y] =
-    rounds === null ? getBezierPath(ends) : loopPath(ends, (data?.height ?? 0) / 2);
+    stackedPath(ends, halfHeight, isLoop) ??
+    (isLoop ? loopPath(ends, halfHeight) : getBezierPath(ends));
+  const spot = labelSpot(ends, x, y);
   return (
     <>
       <BaseEdge path={path} {...(markerEnd ? { markerEnd } : {})} {...(style ? { style } : {})} />
-      {rounds !== null && (
+      {data?.label && (
         <EdgeLabelRenderer>
           <div
-            className="bg-surface text-micro text-secondary shadow-arrow-label pointer-events-none absolute rounded-full px-2 py-0.5 font-semibold whitespace-nowrap"
-            style={at(x, y)}
+            className={arrowLabel({ place: spot.place })}
+            style={{ ...at(spot.x, spot.y), color: data.color }}
           >
-            Up to {rounds} {rounds === 1 ? 'round' : 'rounds'}
+            {data.label}
           </div>
         </EdgeLabelRenderer>
       )}

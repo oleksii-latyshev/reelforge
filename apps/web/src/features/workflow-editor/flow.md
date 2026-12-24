@@ -39,6 +39,29 @@ sequenceDiagram
   end
 ```
 
+## Full screen
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Bar as ZoomBar
+  participant Atoms as toggleFullScreenAtom, fullScreenAtom
+  participant Service as FullScreen
+  participant Browser
+
+  User->>Bar: Full screen or Exit full screen
+  Bar->>Atoms: the canvas element
+  Atoms->>Service: toggle
+  Service->>Browser: requestFullscreen or exitFullscreen
+  alt allowed
+    Browser-->>Service: fullscreenchange, also after Escape
+    Service-->>Atoms: on or off
+    Atoms-->>Bar: the other button, and the graph fits the new size
+  else FullScreenRefused
+    Atoms-->>User: says that the browser did not allow it
+  end
+```
+
 ## Run
 
 ```mermaid

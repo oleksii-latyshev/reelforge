@@ -6,6 +6,7 @@ const EDIT_BAR_ROOM = 72;
 const ZOOM_BAR_ROOM = 56;
 const PANEL = { width: 320, sheetBelow: 640, sheetShare: 0.6 };
 export const MIN_READABLE_ZOOM = 0.7;
+export const MAX_ZOOM = 1.5;
 
 type Size = { width: number; height: number };
 type Viewport = { x: number; y: number; zoom: number };
@@ -60,7 +61,7 @@ export function fitViewport(
     (canvas.width - 2 * MARGIN) / width,
     (canvas.height - 2 * MARGIN) / height,
   );
-  const zoom = Math.min(1, Math.max(MIN_READABLE_ZOOM, whole));
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_READABLE_ZOOM, whole));
   return {
     x: Math.max(MARGIN, (canvas.width - width * zoom) / 2) - left * zoom,
     y: Math.max(MARGIN, (canvas.height - height * zoom) / 2) - top * zoom,

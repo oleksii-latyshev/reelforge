@@ -4,6 +4,7 @@
 
 @custom-variant narrow (@media (width < 420px));
 @custom-variant compact (@media (width < 780px));
+@custom-variant fullscreen (&:fullscreen);
 @custom-variant canvas-narrow (@container canvas (width < 640px));
 @custom-variant progress-track (&::-webkit-progress-bar);
 @custom-variant progress-fill (&::-webkit-progress-value);

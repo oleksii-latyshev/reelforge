@@ -12,6 +12,8 @@ import {
   type Workflow,
 } from '@/core/workflow-draft';
 import { type CanvasStep, canvasSteps, stepLabel } from '../../helpers/canvas-steps';
+import { carried } from '../../helpers/carried';
+import { lookOf } from '../../helpers/step-look';
 import type { Critique } from '../../services/critique-schemas';
 
 export const UNUSED = 'Nothing uses it';
@@ -34,6 +36,8 @@ export type ArrowEdge = Edge<
     between: string;
     pointed: boolean;
     rounds: number | null;
+    label: string | null;
+    color: string;
     height: number;
     edit: { onAdd: () => void; onDelete: () => void } | null;
   },
@@ -102,6 +106,10 @@ export function noteNodes(workflow: Workflow, selected: string | null): NoteNode
   });
 }
 
+function roundsLabel(rounds: number): string {
+  return `Up to ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`;
+}
+
 type ArrowsInput = {
   readonly workflow: Workflow;
   readonly types: readonly NodeType[];
@@ -117,9 +125,14 @@ type ArrowsInput = {
 export function arrowEdges(input: ArrowsInput): ArrowEdge[] {
   const { workflow, types, selected, pointed, height, edit } = input;
   const names = new Map(canvasSteps(workflow, types, []).map(({ id, title }) => [id, title]));
+  const makers = new Map(
+    workflow.nodes.map(({ id, type }) => [id, types.find((known) => known.type === type)]),
+  );
   return connections(workflow, selected).map(({ id, source, target, rounds }): ArrowEdge => {
     const active = source === selected || target === selected || id === pointed;
-    const color = active ? 'var(--color-action)' : 'var(--color-edge)';
+    const color = active
+      ? 'var(--color-action)'
+      : `var(--color-ink-${lookOf(makers.get(source)?.type ?? '').tone})`;
     const arrow = { source, target };
     return {
       id,
@@ -136,6 +149,8 @@ export function arrowEdges(input: ArrowsInput): ArrowEdge[] {
         between: `${names.get(source)} and ${names.get(target)}`,
         pointed: id === pointed,
         rounds,
+        label: rounds === null ? carried(makers.get(source)) : roundsLabel(rounds),
+        color,
         height,
         edit:
           edit && rounds === null

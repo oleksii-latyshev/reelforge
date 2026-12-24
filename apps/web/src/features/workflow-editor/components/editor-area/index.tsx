@@ -25,6 +25,7 @@ import {
 } from '../../model/commands';
 import { critiquesAtom } from '../../model/critiques';
 import { editorAtom } from '../../model/editor';
+import { fullScreenAtom, toggleFullScreenAtom } from '../../model/full-screen';
 import { AddStep } from '../add-step';
 import { Canvas, type CanvasEdits } from '../canvas';
 import { CanvasFrame } from '../canvas-frame';
@@ -78,6 +79,8 @@ export function EditorArea({ canvas, job, loaded }: Props) {
   const isRunning = job !== null && !isFinal(job.status);
   const history = useHistory(isRunning);
   const nudge = useAtomSet(nudgeAtom);
+  const fullScreen = useAtomValue(fullScreenAtom);
+  const toggleFullScreen = useAtomSet(toggleFullScreenAtom);
   const steps = job && !isChanged ? job.steps : NO_STEPS;
   const { selected, library: adding } = editor;
 
@@ -138,6 +141,10 @@ export function EditorArea({ canvas, job, loaded }: Props) {
         fitted={editor.fitted}
         onSelect={select}
         edits={isRunning ? null : edits}
+        fullScreen={fullScreen}
+        onFullScreen={() => {
+          if (frame.current) toggleFullScreen({ canvas, element: frame.current });
+        }}
       />
       <p className="sr-only" role="status">
         {editor.said}
