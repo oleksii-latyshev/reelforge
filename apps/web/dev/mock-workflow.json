@@ -838,7 +838,7 @@
               "provider": "ollama",
               "role": "critic",
               "instructions": "",
-              "pass_score": 9
+              "pass_score": 8
             },
             "position": {
               "x": 480.0,
@@ -1254,7 +1254,7 @@
               "provider": "ollama",
               "role": "critic",
               "instructions": "",
-              "pass_score": 9
+              "pass_score": 8
             },
             "position": {
               "x": 0.0,

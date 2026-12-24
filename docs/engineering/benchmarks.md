@@ -281,7 +281,7 @@ Read by eye:
 
 The writer often makes a script worse, so keeping the round with the best score matters: the loop
 would keep rounds 1, 1, 3 and 2. No round reached 9, the pass score of the "Explainer with critic"
-template, so expect all three rounds often. A critique took 15.4 s on average (10.5 to 19.9 s), an answer
+template at the time. A critique took 15.4 s on average (10.5 to 19.9 s), an answer
 of the first critic 6.0 s.
 
 The same loop ran once more through the engine with a pass score of 9, on "Why octopuses have three
@@ -308,6 +308,9 @@ again on the same topics, three rounds each, every round judged twice with the s
   The vaccine loop would miss round 3, which opens with a question instead of a statement.
 - **What a round costs:** 30.9 s for the script (26.1 to 35.6 s) and 15.3 s for the critique (12.6 to
   16.9 s), so rounds 2 and 3 add about a minute and a half.
+
+The templates with a script critic therefore pass at 8 since 2026-12-24: 9 was out of reach in all 24
+rounds of the two tables.
 
 ### A full reel with the critic
 

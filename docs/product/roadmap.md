@@ -137,7 +137,7 @@ comes in four pull requests:
    the MCP server say it waits, and the user approves from the job screen or over MCP.
 4. **Template:** "Explainer with critic" (topic → script ⇄ critic, up to 3 rounds → review → the
    usual steps), opened from the Workflows dialog beside the built-in Explainer reel. Its critic
-   has a pass score of 9, so the script goes back with the critic's notes until it scores 9 or
+   has a pass score of 8, so the script goes back with the critic's notes until it scores 8 or
    the rounds run out
    ([critic scores](../engineering/benchmarks.md#critic-scores)).
 
