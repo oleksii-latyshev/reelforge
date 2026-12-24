@@ -9,8 +9,10 @@ from typing import Any
 from PIL import Image
 
 from reelforge.modules.providers import ClipRequest, ImageRequest, Speech, Word
+from reelforge.modules.steps.domain.checks import BEST_SCORE
 from reelforge.modules.workflows import Providers
 from tests.modules.steps.builders import draft_scenes
+from tests.modules.steps.fakes import chance
 
 NARRATION = (
     "Octopuses have three hearts because two of them pump blood through the gills "
@@ -48,10 +50,14 @@ class FakeLLM:
 
     def generate_json(self, system: str, prompt: str, schema: dict[str, Any]) -> str:
         self.models.load("llm")
-        if "score" in schema["properties"]:
-            return json.dumps({"score": 7, "weakest_scene": 2, "notes": "Scene 2 needs a fact."})
+        if "notes" in schema["properties"]:
+            return json.dumps({"notes": "Scene 2 needs a fact."})
         scenes = draft_scenes(NARRATION, "a coral reef", SCENES)
         return json.dumps({"character": "an orange octopus", "style": "flat", "scenes": scenes})
+
+    def chance_of_yes(self, _system: str, question: str) -> float:
+        self.models.load("llm")
+        return chance(question, "scene 2 " in question)
 
     def unload(self) -> None:
         self.models.unload("llm")
@@ -161,6 +167,8 @@ class Writer:
         self.fail_at_critic = fail_at_critic
         self.drafts = 0
         self.critiques = 0
+        self.faults_left = 0
+        self.judging = False
         self.created = 0
         self.prompts: list[str] = []
         self.systems: list[str] = []
@@ -170,18 +178,26 @@ class Writer:
         return self
 
     def generate_json(self, system: str, prompt: str, schema: dict[str, Any]) -> str:
-        if "score" in schema["properties"]:
-            self.critiques += 1
-            if self.critiques == self.fail_at_critic:
-                raise KeyboardInterrupt
-            score = self.scores.pop(0)
-            return json.dumps({"score": score, "weakest_scene": 2, "notes": f"Notes {score}."})
+        if "notes" in schema["properties"]:
+            self.judging = False
+            return json.dumps({"notes": f"Notes {self.scores.pop(0)}."})
         self.drafts += 1
         self.prompts.append(prompt)
         self.systems.append(system)
         scenes = draft_scenes(NARRATION, "a coral reef", SCENES)
         character = f"an orange octopus, draft {self.drafts}"
         return json.dumps({"character": character, "style": "flat", "scenes": scenes})
+
+    def chance_of_yes(self, _system: str, question: str) -> float:
+        if not self.judging:
+            self.judging = True
+            self.critiques += 1
+            if self.critiques == self.fail_at_critic:
+                raise KeyboardInterrupt
+            self.faults_left = BEST_SCORE - self.scores[0]
+        faulty = self.faults_left > 0
+        self.faults_left -= 1
+        return chance(question, faulty)
 
     def unload(self) -> None:
         pass

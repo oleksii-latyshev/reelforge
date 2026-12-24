@@ -24,7 +24,7 @@
       "id": "critic",
       "type": "agent",
       "params": {
-        "pass_score": 9
+        "pass_score": 8
       },
       "position": {
         "x": 0,

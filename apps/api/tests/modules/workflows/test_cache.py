@@ -96,6 +96,11 @@ def test_the_critic_shares_the_writers_load_and_writes_its_answer(tmp_path: Path
     assert answer == {
         "score": 7,
         "weakest_scene": 2,
+        "problems": [
+            {"scene": 2, "text": "says something that is wrong"},
+            {"scene": 2, "text": "does not help to explain the topic"},
+            {"scene": 2, "text": "repeats an earlier scene"},
+        ],
         "notes": "Scene 2 needs a fact.",
         "pass_score": 8,
         "passed": False,

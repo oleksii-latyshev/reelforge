@@ -3,6 +3,9 @@ import { Schema } from 'effect';
 export const AnswerSchema = Schema.Struct({
   score: Schema.Number,
   weakest_scene: Schema.Number,
+  problems: Schema.optional(
+    Schema.Array(Schema.Struct({ scene: Schema.NullOr(Schema.Number), text: Schema.String })),
+  ),
   notes: Schema.String,
   pass_score: Schema.Number,
   passed: Schema.Boolean,
@@ -34,6 +37,8 @@ export type LoopResult = Schema.Schema.Type<typeof LoopResultSchema>;
 export type ScriptCritique = Schema.Schema.Type<typeof AnswerSchema> & {
   readonly loop?: LoopResult;
 };
+
+export type ScriptProblem = NonNullable<ScriptCritique['problems']>[number];
 
 export type FrameCritique = Schema.Schema.Type<typeof FrameAnswerSchema>;
 

@@ -128,9 +128,37 @@
         }
       ],
       "answer": {
+        "$defs": {
+          "Problem": {
+            "properties": {
+              "scene": {
+                "anyOf": [
+                  {
+                    "maximum": 8,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The number of the scene; null for the whole script.",
+                "title": "Scene"
+              },
+              "text": {
+                "description": "What the check found, to read after the scene's number.",
+                "title": "Text",
+                "type": "string"
+              }
+            },
+            "required": ["scene", "text"],
+            "title": "Problem",
+            "type": "object"
+          }
+        },
         "properties": {
           "score": {
-            "description": "How good the script is, from 1 to 10.",
+            "description": "10, less a point for every check that fails.",
             "maximum": 10,
             "minimum": 1,
             "title": "Score",
@@ -143,8 +171,17 @@
             "title": "Weakest Scene",
             "type": "integer"
           },
+          "problems": {
+            "default": [],
+            "description": "The checks that failed.",
+            "items": {
+              "$ref": "#/$defs/Problem"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
           "notes": {
-            "description": "What to change, most important first, so the writer can act on it.",
+            "description": "What to change.",
             "maxLength": 600,
             "minLength": 1,
             "title": "Notes",
@@ -801,7 +838,7 @@
               "provider": "ollama",
               "role": "critic",
               "instructions": "",
-              "pass_score": 9
+              "pass_score": 8
             },
             "position": {
               "x": 480.0,
@@ -1217,7 +1254,7 @@
               "provider": "ollama",
               "role": "critic",
               "instructions": "",
-              "pass_score": 9
+              "pass_score": 8
             },
             "position": {
               "x": 0.0,

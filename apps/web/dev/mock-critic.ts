@@ -6,10 +6,18 @@ import type {
   LoopResult,
 } from '../src/features/workflow-editor/services/critique-schemas';
 
+const BEST_SCORE = 10;
 const SCORES = [6, 9, 10];
 const NOTES =
   'Scene 2 says octopuses are fish; they are molluscs. The hook in scene 1 asks a question ' +
   'the video never answers. Scene 6 ends on a fact instead of a payoff.';
+
+const PROBLEMS = [
+  { scene: 6, text: 'ends with a general statement' },
+  { scene: 6, text: 'does not end with an answer to the topic' },
+  { scene: 2, text: 'says something that is wrong' },
+  { scene: 1, text: 'opens without a question or a surprise' },
+];
 
 const GOOD = { round: 1, broken_anatomy: 0.12, misses_prompt: 0.08, other_character: 0.02 };
 const FRAMES: FrameCritique = {
@@ -81,7 +89,8 @@ export function critiqueFile(job: Job, workflow: Workflow | undefined, file: str
   const score = loop ? (loop.scores[(loop.kept ?? 1) - 1] ?? 6) : 7;
   const answer: Critique = {
     score,
-    weakest_scene: 2,
+    weakest_scene: 6,
+    problems: PROBLEMS.slice(0, BEST_SCORE - score),
     notes: NOTES,
     pass_score: pass,
     passed: score >= pass,

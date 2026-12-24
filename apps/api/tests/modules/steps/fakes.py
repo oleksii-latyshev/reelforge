@@ -12,10 +12,19 @@ from reelforge.modules.providers import (
     Word,
 )
 
+FAULT_QUESTIONS = ("factually wrong", "only repeat")
+
+
+def chance(question: str, faulty: bool) -> float:
+    asks_for_a_fault = any(words in question for words in FAULT_QUESTIONS)
+    return 1.0 if faulty == asks_for_a_fault else 0.0
+
 
 class FakeLLM:
-    def __init__(self, *answers: str) -> None:
+    def __init__(self, *answers: str, faults: tuple[str, ...] = ()) -> None:
         self.answers = list(answers)
+        self.faults = faults
+        self.questions: list[str] = []
         self.prompts: list[str] = []
         self.systems: list[str] = []
 
@@ -23,6 +32,10 @@ class FakeLLM:
         self.prompts.append(prompt)
         self.systems.append(system)
         return self.answers.pop(0)
+
+    def chance_of_yes(self, system: str, question: str) -> float:
+        self.questions.append(question)
+        return chance(question, any(words in question for words in self.faults))
 
     def unload(self) -> None:
         pass

@@ -63,6 +63,7 @@ def test_nodes_lists_every_node_type_with_its_ports_and_params(client: TestClien
     assert list(critic["answer"]["properties"]) == [
         "score",
         "weakest_scene",
+        "problems",
         "notes",
         "pass_score",
         "passed",
@@ -111,7 +112,7 @@ def test_the_critic_template_loops_reviews_and_checks_clean(client: TestClient) 
 
     assert {"from": "critic.notes", "to": "script.notes", "max_rounds": 3} in critic["edges"]
     agent = next(node for node in critic["nodes"] if node["id"] == "critic")
-    assert agent["params"]["pass_score"] == 9
+    assert agent["params"]["pass_score"] == 8
     takers = {edge["to"] for edge in critic["edges"] if edge["from"] == "review.script"}
     assert {f"{step}.script" for step in ("keyframes", "voice", "assemble")} <= takers
     answer = client.post("/api/workflows/check", json=critic).json()
