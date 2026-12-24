@@ -6,12 +6,13 @@ from reelforge.modules.steps import (
     StepMetrics,
     annotate,
     best,
+    drawing_seed,
     keyframe_path,
     read_metrics,
     read_script,
-    redraw_seed,
     run_step,
     summary,
+    take_of,
     write_answer,
 )
 from reelforge.modules.workflows.domain.graph import Loop, Node
@@ -81,11 +82,12 @@ def skip_finished(job: Job, loop: Loop, run: Run) -> None:
 
 def open_turns(frames: FrameLoop) -> list[FrameTurn]:
     script = read_script(frames.job.inputs(frames.writer)["script"])
+    take = take_of(frames.job.folder, frames.writer.id)
     turns = []
     for number, scene in enumerate(frames.state.scenes, start=1):
         if not scene.settled(frames.loop.max_rounds):
             next_round = len(scene.verdicts) + 1
-            seed = redraw_seed(script.scenes[number - 1], next_round)
+            seed = drawing_seed(script.scenes[number - 1].seed, take, next_round)
             turns.append(FrameTurn(number, next_round, seed))
     return turns
 

@@ -1,5 +1,5 @@
 import { useAtomSet, useAtomValue } from '@effect/atom-react';
-import type { Step } from '@/core/api';
+import type { Job, Step } from '@/core/api';
 import {
   canvasId,
   changeWorkflowAtom,
@@ -10,16 +10,19 @@ import {
   setLoop,
   setParam,
   setTopicAtom,
+  stepOf,
   topicAtom,
   writeNote,
 } from '@/core/workflow-draft';
 import { editorAtom } from '../../model/editor';
 import type { Critique } from '../../services/critique-schemas';
 import { NotePanel } from '../note-panel';
+import { RerunStep } from '../rerun-step';
 import { StepPanel } from '../step-panel';
 
 type Props = {
   canvas: string;
+  job: Job | null;
   loaded: LoadedWorkflow;
   steps: readonly Step[];
   critiques: Readonly<Record<string, Critique>>;
@@ -29,7 +32,7 @@ type Props = {
 };
 
 export function SelectedPanel(props: Props) {
-  const { canvas, loaded, steps, critiques, isRunning, onDelete, onClose } = props;
+  const { canvas, job, loaded, steps, critiques, isRunning, onDelete, onClose } = props;
   const { workflow, types } = loaded;
   const { selected, takeFocus, isTopicMissing } = useAtomValue(editorAtom(canvas));
   const topic = useAtomValue(topicAtom);
@@ -54,12 +57,20 @@ export function SelectedPanel(props: Props) {
     );
   }
   if (!node) return null;
+  const step = steps.find((candidate) => candidate.name === node.id);
+  const isRedoable = job?.status === 'done' || job?.status === 'failed';
+  const isInLoop = workflow.edges.some(
+    (edge) => edge.max_rounds !== null && stepOf(edge.from) === node.id,
+  );
   return (
     <StepPanel
       workflow={workflow}
       types={types}
       node={node}
-      step={steps.find((step) => step.name === node.id)}
+      step={step}
+      rerun={
+        step && isRedoable ? <RerunStep jobId={job.id} step={step.name} isLoop={isInLoop} /> : null
+      }
       critique={critiques[node.id]}
       locked={locked}
       topic={topic}

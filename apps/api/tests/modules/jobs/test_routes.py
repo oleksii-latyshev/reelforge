@@ -193,3 +193,56 @@ def test_retrying_an_unknown_job_is_404(client: TestClient) -> None:
     response = client.post("/api/jobs/nope/retry")
 
     assert (response.status_code, response.json()["code"]) == (404, "job_not_found")
+
+
+def test_a_batch_queues_one_job_per_topic(client: TestClient) -> None:
+    response = client.post("/api/jobs/batch", json={"topics": [" Tides ", "Volcanoes"]})
+
+    assert response.status_code == 201
+    batch = response.json()
+    assert [(job["topic"], job["status"]) for job in batch] == [
+        ("Tides", "queued"),
+        ("Volcanoes", "queued"),
+    ]
+    assert client.get("/api/jobs").json() == list(reversed(batch))
+
+
+@pytest.mark.parametrize(
+    ("topics", "message"),
+    [
+        ([], "There are no topics. Enter at least one and try again."),
+        (["Tides", " "], "The topic is empty. Enter a topic and try again."),
+        (["Tides"] * 21, "A batch takes up to 20 topics. Remove some and try again."),
+    ],
+)
+def test_a_batch_with_a_bad_topic_queues_nothing(
+    client: TestClient, topics: list[str], message: str
+) -> None:
+    response = client.post("/api/jobs/batch", json={"topics": topics})
+
+    assert (response.status_code, response.json()["message"]) == (422, message)
+    assert client.get("/api/jobs").json() == []
+
+
+def test_a_rerun_queues_a_finished_job_from_the_step(
+    client: TestClient, store: SqliteJobStore
+) -> None:
+    job_id = create(client)
+    path = f"/api/jobs/{job_id}/steps/motion/rerun"
+    running = client.post(path)
+    assert (running.status_code, running.json()["code"]) == (409, "job_still_running")
+    for name in STEPS:
+        store.update_node(job_id, name, status="done")
+    store.finish(job_id, "done")
+    missing = client.post(f"/api/jobs/{job_id}/steps/nope/rerun")
+    assert (missing.status_code, missing.json()["code"]) == (404, "step_not_found")
+
+    response = client.post(path)
+
+    assert response.status_code == 202
+    job = response.json()
+    assert (job["status"], job["video"]) == ("queued", None)
+    assert [step["name"] for step in job["steps"] if step["status"] == "pending"] == [
+        "motion",
+        "assemble",
+    ]

@@ -22,7 +22,7 @@ UPDATE_NODE_FIELD = {
 }
 RESET_NODE = (
     "UPDATE node_runs SET status = 'pending', scenes_done = 0, seconds = NULL, "
-    "peak_memory_mb = NULL, error = NULL WHERE job_id = ? AND "
+    "peak_memory_mb = NULL, error = NULL, round = NULL WHERE job_id = ? AND "
 )
 
 
@@ -83,16 +83,24 @@ class SqliteJobStore:
         self._connect = connect
 
     def create(self, topic: str, providers: str, workflow: Workflow | None) -> str:
+        return self.create_batch([topic], providers, workflow)[0]
+
+    def create_batch(
+        self, topics: Iterable[str], providers: str, workflow: Workflow | None
+    ) -> list[str]:
         chosen = workflow or template()
-        job_id = uuid.uuid4().hex[:JOB_ID_LENGTH]
+        job_ids = []
         with closing(self._connect()) as db, db:
             workflow_id = insert_workflow(db, chosen)
-            db.execute(
-                "INSERT INTO jobs (id, topic, providers, workflow_id) VALUES (?, ?, ?, ?)",
-                (job_id, topic, providers, workflow_id),
-            )
-            insert_nodes(db, job_id, chosen)
-        return job_id
+            for topic in topics:
+                job_id = uuid.uuid4().hex[:JOB_ID_LENGTH]
+                db.execute(
+                    "INSERT INTO jobs (id, topic, providers, workflow_id) VALUES (?, ?, ?, ?)",
+                    (job_id, topic, providers, workflow_id),
+                )
+                insert_nodes(db, job_id, chosen)
+                job_ids.append(job_id)
+        return job_ids
 
     def find(self, job_id: str) -> StoredJob | None:
         with closing(self._connect()) as db:
@@ -140,13 +148,14 @@ class SqliteJobStore:
                 )
         return changed == 1
 
-    def regenerate(self, job_id: str, node_ids: Iterable[str]) -> bool:
+    def requeue(self, job_id: str, node_ids: Iterable[str]) -> bool:
         with closing(self._connect()) as db, db:
             changed = db.execute(
                 "UPDATE jobs SET status = 'queued' WHERE id = ? AND status IN ('done', 'failed')",
                 (job_id,),
             ).rowcount
             if changed:
+                db.execute(RESET_NODE + "status = 'failed'", (job_id,))
                 db.executemany(RESET_NODE + "node_id = ?", [(job_id, node) for node in node_ids])
         return changed == 1
 

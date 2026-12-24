@@ -26,7 +26,9 @@ no manual step. They were drawn by FLUX.1 schnell, the image model used before F
 - **Free and local** — the models run on your Mac; a cloud service is used only if you choose it and
   add your own key
 - **Fix one scene, not the whole video** — draw a scene again with your own description
-- **Nothing is lost** — a stopped video goes on from the step where it stopped
+- **Nothing is lost** — a stopped video goes on from the step where it stopped, and a finished one can
+  be made again from any step
+- **Several topics at once** — they wait in a queue, and the videos are made one after another
 - **AI critics** — one reviews the script, another looks for badly drawn frames; how often they are
   right is [measured](docs/engineering/benchmarks.md#frame-critic)
 - **Your own workflow** — add, remove and connect steps, then save or share the result

@@ -3,7 +3,6 @@ from reelforge.modules.steps.domain.frames import (
     FrameCritique,
     FrameVerdict,
     best,
-    redraw_seed,
     summary,
 )
 from reelforge.modules.steps.domain.layout import keyframe_path
@@ -22,6 +21,7 @@ from reelforge.modules.steps.domain.requests import (
     SubtitlesRequest,
 )
 from reelforge.modules.steps.domain.script import Feedback, Scene, Script, script_path
+from reelforge.modules.steps.domain.seeds import drawing_seed
 from reelforge.modules.steps.errors import (
     AgentError,
     AssembleError,
@@ -35,7 +35,12 @@ from reelforge.modules.steps.infra.documents import (
     write_script,
 )
 from reelforge.modules.steps.infra.files import write_atomic
-from reelforge.modules.steps.infra.metrics import annotate, read_metrics
+from reelforge.modules.steps.infra.metrics import (
+    annotate,
+    begin_new_take,
+    read_metrics,
+    take_of,
+)
 from reelforge.modules.steps.service.agent import run_agent
 from reelforge.modules.steps.service.assemble import run_assemble
 from reelforge.modules.steps.service.depth import run_depth
@@ -76,13 +81,14 @@ __all__ = [
     "SubtitlesError",
     "SubtitlesRequest",
     "annotate",
+    "begin_new_take",
     "best",
+    "drawing_seed",
     "keyframe_path",
     "no_progress",
     "read_answer",
     "read_metrics",
     "read_script",
-    "redraw_seed",
     "run_agent",
     "run_assemble",
     "run_depth",
@@ -95,6 +101,7 @@ __all__ = [
     "run_voice",
     "script_path",
     "summary",
+    "take_of",
     "write_answer",
     "write_atomic",
     "write_script",

@@ -53,6 +53,10 @@ export function noteFailure(state: CurrentJob, failure: JobFailure): CurrentJob 
   return state.kind === 'loading' ? state : { ...state, failure };
 }
 
+export function forgetFailure(state: CurrentJob): CurrentJob {
+  return state.kind === 'loading' ? state : { ...state, failure: null };
+}
+
 export function noteJobFailure(state: CurrentJob, jobId: string, failure: JobFailure): CurrentJob {
   return isOnScreen(state, jobId) ? noteFailure(state, failure) : state;
 }

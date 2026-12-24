@@ -1,15 +1,18 @@
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, field_validator
+from pydantic import AfterValidator, BaseModel, field_validator
 
 from reelforge.modules.jobs import domain
 from reelforge.modules.jobs.domain import JobProviders, JobStatus, StepStatus
 from reelforge.modules.workflows import Workflow
 
 MAX_TOPIC = 200
+MAX_TOPICS = 20
 MAX_IMAGE_PROMPT = 1000
 TOPIC_EMPTY = "The topic is empty. Enter a topic and try again."
 TOPIC_TOO_LONG = f"The topic is longer than {MAX_TOPIC} characters. Shorten it and try again."
+TOPICS_EMPTY = "There are no topics. Enter at least one and try again."
+TOO_MANY_TOPICS = f"A batch takes up to {MAX_TOPICS} topics. Remove some and try again."
 PROMPT_EMPTY = "The image prompt is empty. Enter a prompt, or leave it out to draw a new variant."
 PROMPT_TOO_LONG = (
     f"The image prompt is longer than {MAX_IMAGE_PROMPT} characters. Shorten it and try again."
@@ -127,19 +130,36 @@ class JobSummary(JobState):
         )
 
 
+def trimmed_topic(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError(TOPIC_EMPTY)
+    if len(value) > MAX_TOPIC:
+        raise ValueError(TOPIC_TOO_LONG)
+    return value
+
+
+Topic = Annotated[str, AfterValidator(trimmed_topic)]
+
+
 class JobRequest(BaseModel):
-    topic: str
+    topic: Topic
     providers: JobProviders = JobProviders()
     workflow: Workflow | None = None
 
-    @field_validator("topic")
+
+class BatchRequest(BaseModel):
+    topics: list[Topic]
+    providers: JobProviders = JobProviders()
+    workflow: Workflow | None = None
+
+    @field_validator("topics")
     @classmethod
-    def trimmed(cls, value: str) -> str:
-        value = value.strip()
+    def countable(cls, value: list[str]) -> list[str]:
         if not value:
-            raise ValueError(TOPIC_EMPTY)
-        if len(value) > MAX_TOPIC:
-            raise ValueError(TOPIC_TOO_LONG)
+            raise ValueError(TOPICS_EMPTY)
+        if len(value) > MAX_TOPICS:
+            raise ValueError(TOO_MANY_TOPICS)
         return value
 
 

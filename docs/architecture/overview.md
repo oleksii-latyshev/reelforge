@@ -40,7 +40,13 @@ there is nothing to gain from running jobs in parallel.
    that ends `done` or `failed`, or stops `waiting` at a [review](pipeline.md#review), sends a
    [notification](#notifications) if one is configured.
 6. Regenerating a scene resets that scene's outputs in the affected steps and re-queues the job;
-   resume skips everything else.
+   resume skips everything else. [Running again from a step](pipeline.md#run-again-from-a-step) does
+   the same with that step and every step after it.
+
+Several topics can be queued at once. They are ordinary jobs that share nothing: the worker takes
+them one after another in the order they were given. A job that fails, or waits for a review, ends
+its turn and the next one starts. macOS puts an idle Mac to sleep, and the worker with it; for a
+long queue start Reelforge with `caffeinate -i bun run start` and leave the lid open.
 
 ## Statuses
 
@@ -131,11 +137,13 @@ All endpoints are under `/api`. Vite proxies `/api` to `127.0.0.1:8000` in devel
 | `GET /api/health` | Liveness |
 | `GET /api/jobs?limit=` | The newest jobs first, as Job summaries |
 | `POST /api/jobs` | Create a job from `{ topic, providers?, workflow? }` |
+| `POST /api/jobs/batch` | Queue one job per topic from `{ topics, providers?, workflow? }` |
 | `GET /api/jobs/{id}` | Job, its steps and scenes |
 | `GET /api/jobs/{id}/workflow` | The [workflow](pipeline.md#format) the job runs |
 | `GET /api/jobs/{id}/events` | SSE stream: `step` (status, progress, timing), `node` (the same per node), `scene` (new artifact), `job` (final status) |
 | `POST /api/jobs/{id}/scenes/{n}/regenerate` | Regenerate one scene, optionally with an edited prompt |
 | `POST /api/jobs/{id}/retry` | Resume a failed job from the failed step |
+| `POST /api/jobs/{id}/steps/{name}/rerun` | Run a finished or failed job again from one step |
 | `POST /api/jobs/{id}/review` | Approve the script a waiting job's review holds; the job goes on |
 | `GET /api/jobs/{id}/files/{path}` | Artifacts: keyframes, audio, the final MP4 |
 | `GET /api/nodes` | The node registry: ports, params as JSON Schema, providers, and an agent's answer as JSON Schema |
@@ -170,6 +178,9 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
   retry uses the same voice. `workflow` is an optional `workflow.json`; its `topic` nodes get the
   job's topic. A workflow that does not [validate](pipeline.md#format), including a cloud provider
   whose key is not set, answers `422` with one line.
+- `POST /api/jobs/batch` takes 1–20 `topics`, each under the rules of a single topic, and one
+  `providers` and `workflow` for all of them. It answers `201` with their Job summaries in the given
+  order. If a topic or the workflow is refused, no job is created.
 - `POST /api/workflows/check` takes a `workflow.json`, finished or not, and answers `200` with a
   Workflow check. The rules are the ones `POST /api/jobs` applies. It stores nothing. A body that
   is not a workflow at all answers `422`.
@@ -186,6 +197,10 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
   voice are applied. `409` with one line if it names a cloud provider whose key is no longer set.
 - `POST /api/jobs/{id}/retry` answers `202` with the job, now `queued`, or `409` if the job is not
   `failed`.
+- `POST /api/jobs/{id}/steps/{name}/rerun` answers `202` with the job, now `queued`, with that step
+  and every step after it `pending` and their files deleted
+  ([what is redone](pipeline.md#run-again-from-a-step)). `409` if the job is not `done` or `failed`;
+  `404` if the workflow has no such step. The topic is not a step.
 - `POST /api/jobs/{id}/review` approves the script as it is now ([review](pipeline.md#review)) and
   answers `202` with the job, now `queued`, its review `pending`; `409` if the job is not `waiting`.
 - `GET /api/jobs/{id}/files/{path}` serves a file inside the job's folder; a missing file or a path

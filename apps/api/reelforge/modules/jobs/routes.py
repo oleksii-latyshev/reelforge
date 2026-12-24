@@ -9,6 +9,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from reelforge.core import error_responses
 from reelforge.modules.jobs import domain
 from reelforge.modules.jobs.contracts import (
+    BatchRequest,
     JobModel,
     JobRequest,
     JobState,
@@ -30,6 +31,7 @@ from reelforge.modules.jobs.errors import (
     JobWorkflowNotValidError,
     JobWorkflowUnavailableError,
     SceneNotFoundError,
+    StepNotFoundError,
 )
 from reelforge.modules.jobs.service import JobService
 from reelforge.modules.workflows import Workflow
@@ -51,38 +53,7 @@ def server_sent(event: domain.StreamEvent) -> ServerSentEvent:
             return ServerSentEvent(data=JobState.of(state), event="job")
 
 
-def job_routes(service: JobService) -> APIRouter:
-    router = APIRouter(prefix="/api/jobs", tags=["jobs"])
-
-    def existing_job(job_id: str) -> str:
-        service.require(job_id)
-        return job_id
-
-    @router.post(
-        "",
-        status_code=HTTPStatus.CREATED,
-        responses=error_responses(ElevenLabsKeyMissingError, JobWorkflowNotValidError),
-    )
-    def create_job(request: JobRequest) -> JobModel:
-        return JobModel.of_job(service.create(request.topic, request.providers, request.workflow))
-
-    @router.get("")
-    def list_jobs(
-        limit: Annotated[int, Query(ge=1, le=MAX_LIST)] = DEFAULT_LIST,
-    ) -> list[JobSummary]:
-        return [JobSummary.of_listing(listing) for listing in service.list_recent(limit)]
-
-    @router.get("/{job_id}", responses=error_responses(JobNotFoundError))
-    def get_job(job_id: str) -> JobModel:
-        return JobModel.of_job(service.get(job_id))
-
-    @router.get(
-        "/{job_id}/workflow",
-        responses=error_responses(JobNotFoundError, JobWorkflowUnavailableError),
-    )
-    def get_job_workflow(job_id: str) -> Workflow:
-        return service.workflow_of(job_id)
-
+def add_commands(router: APIRouter, service: JobService) -> None:
     @router.post(
         "/{job_id}/retry",
         status_code=HTTPStatus.ACCEPTED,
@@ -113,6 +84,58 @@ def job_routes(service: JobService) -> APIRouter:
     def regenerate(job_id: str, number: int, request: RegenerateRequest | None = None) -> JobModel:
         prompt = request.image_prompt if request else None
         return JobModel.of_job(service.regenerate_scene(job_id, number, prompt))
+
+    @router.post(
+        "/{job_id}/steps/{name}/rerun",
+        status_code=HTTPStatus.ACCEPTED,
+        responses=error_responses(JobNotFoundError, StepNotFoundError, JobStillRunningError),
+    )
+    def rerun(job_id: str, name: str) -> JobModel:
+        return JobModel.of_job(service.rerun_step(job_id, name))
+
+
+def job_routes(service: JobService) -> APIRouter:
+    router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+
+    def existing_job(job_id: str) -> str:
+        service.require(job_id)
+        return job_id
+
+    @router.post(
+        "",
+        status_code=HTTPStatus.CREATED,
+        responses=error_responses(ElevenLabsKeyMissingError, JobWorkflowNotValidError),
+    )
+    def create_job(request: JobRequest) -> JobModel:
+        return JobModel.of_job(service.create(request.topic, request.providers, request.workflow))
+
+    @router.post(
+        "/batch",
+        status_code=HTTPStatus.CREATED,
+        responses=error_responses(ElevenLabsKeyMissingError, JobWorkflowNotValidError),
+    )
+    def create_batch(request: BatchRequest) -> list[JobSummary]:
+        listings = service.create_batch(request.topics, request.providers, request.workflow)
+        return [JobSummary.of_listing(listing) for listing in listings]
+
+    @router.get("")
+    def list_jobs(
+        limit: Annotated[int, Query(ge=1, le=MAX_LIST)] = DEFAULT_LIST,
+    ) -> list[JobSummary]:
+        return [JobSummary.of_listing(listing) for listing in service.list_recent(limit)]
+
+    @router.get("/{job_id}", responses=error_responses(JobNotFoundError))
+    def get_job(job_id: str) -> JobModel:
+        return JobModel.of_job(service.get(job_id))
+
+    @router.get(
+        "/{job_id}/workflow",
+        responses=error_responses(JobNotFoundError, JobWorkflowUnavailableError),
+    )
+    def get_job_workflow(job_id: str) -> Workflow:
+        return service.workflow_of(job_id)
+
+    add_commands(router, service)
 
     @router.get(
         "/{job_id}/files/{path:path}",

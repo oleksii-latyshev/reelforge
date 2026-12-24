@@ -13,6 +13,7 @@ from reelforge.core import connect
 from reelforge.modules.jobs import UNEXPECTED, JobProviders, SqliteJobStore, run_next, steps_of
 from reelforge.modules.providers import ImageRequest, LLMError
 from reelforge.modules.workflows import Providers, parse
+from tests.modules.workflows.builders import reviewed
 from tests.modules.workflows.fakes import SCENES, Models, fakes, ignore_finished
 
 TOPIC = "Why octopuses have three hearts"
@@ -229,4 +230,24 @@ def test_a_job_folder_from_before_workflows_ends_with_every_step_done(
     assert models.calls == Counter()
     assert [(row["name"], row["status"]) for row in job_steps(store, job_id)] == [
         (name, "done") for name in STEPS
+    ]
+
+
+def test_neither_a_broken_job_nor_one_that_waits_holds_up_the_next(
+    store: SqliteJobStore, tmp_path: Path
+) -> None:
+    broken = store.create("Tides", "{}", None)
+    (tmp_path / broken).mkdir()
+    (tmp_path / broken / "metrics.json").write_text("not json")
+    waiting = store.create("Volcanoes", "{}", reviewed())
+    failing = store.create("Bees", "{}", None)
+    providers = {**fakes(Models()), "flux2-klein": BrokenImages}
+
+    while run_next(store, tmp_path, providers, ignore_finished):
+        pass
+
+    assert [job_status(store, job_id) for job_id in (broken, waiting, failing)] == [
+        "failed",
+        "waiting",
+        "failed",
     ]

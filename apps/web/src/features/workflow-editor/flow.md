@@ -100,6 +100,37 @@ sequenceDiagram
   end
 ```
 
+## Run again from a step
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Panel as RerunStep in the step panel
+  participant Atoms as rerunStepAtom
+  participant Service as JobsService
+  participant Api
+  participant Route as POST /api/jobs/{id}/steps/{name}/rerun
+  participant Python as job service
+
+  Note over Panel: shown for a done or failed job with its workflow unchanged
+  User->>Panel: Run again from here
+  alt a rerun is being sent
+    Panel-->>User: the click does nothing
+  else
+    Panel->>Atoms: jobId and step
+    Atoms->>Service: rerun
+    Service->>Api: request POST
+    Api->>Route: fetch
+    Route->>Python: reset the step and everything after it, a loop as a whole
+    alt accepted
+      Python-->>Atoms: the queued job
+      Atoms-->>Panel: the canvas follows the job again
+    else ApiError (step_not_found, job_still_running), ApiDecodeError or ApiUnreachable
+      Atoms-->>Panel: the reason above the canvas, the job stays
+    end
+  end
+```
+
 ## Critiques
 
 ```mermaid

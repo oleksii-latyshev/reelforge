@@ -87,6 +87,15 @@ class SceneNotFoundError(JobsError):
         super().__init__(f"This scene does not exist; the job has scenes 1 to {scenes}.")
 
 
+class StepNotFoundError(JobsError):
+    code: ClassVar[ErrorCode] = "step_not_found"
+    status: ClassVar[HTTPStatus] = HTTPStatus.NOT_FOUND
+
+    def __init__(self, name: str) -> None:
+        super().__init__("This step is not in the job's workflow. Reload the page and try again.")
+        self.name = name
+
+
 class JobFileNotFoundError(JobsError):
     code: ClassVar[ErrorCode] = "job_file_not_found"
     status: ClassVar[HTTPStatus] = HTTPStatus.NOT_FOUND

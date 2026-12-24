@@ -4,6 +4,7 @@ from reelforge.modules.workflows.domain.graph import (
     canonical,
     loops,
     reaches,
+    redone_from,
     script_critics,
 )
 from reelforge.modules.workflows.domain.node_types import NODE_TYPES
@@ -29,7 +30,12 @@ from reelforge.modules.workflows.service.layout import (
     video_file,
 )
 from reelforge.modules.workflows.service.plan import plan
-from reelforge.modules.workflows.service.resume import approve, regenerate_scene, topic
+from reelforge.modules.workflows.service.resume import (
+    approve,
+    regenerate_scene,
+    start_over,
+    topic,
+)
 from reelforge.modules.workflows.service.share import keepable
 from reelforge.modules.workflows.service.step_errors import STEP_ERRORS
 
@@ -60,9 +66,11 @@ __all__ = [
     "parse",
     "plan",
     "reaches",
+    "redone_from",
     "regenerate_scene",
     "run_workflow",
     "script_critics",
+    "start_over",
     "template",
     "topic",
     "use_keys",

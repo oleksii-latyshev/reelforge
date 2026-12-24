@@ -1,13 +1,13 @@
-import { useAtom, useAtomValue } from '@effect/atom-react';
+import { useAtom } from '@effect/atom-react';
 import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
 import type { Draft } from '@/core/api';
-import { createJobAtom, noticeAtom, TOPIC_MAX_LENGTH } from '@/core/current-job';
+import { createJobAtom, TOPIC_MAX_LENGTH } from '@/core/current-job';
 import { Button } from '@/shared/ui/button';
-import { Card } from '@/shared/ui/card';
 import { ErrorText } from '@/shared/ui/error-text';
 import { TextArea } from '@/shared/ui/text-area';
+import { StartError, WorkflowName } from '../workflow-lines';
 
-type Props = {
+export type TopicFormProps = {
   topic: string;
   onTopic: (topic: string) => void;
   workflowName: string | null;
@@ -23,15 +23,11 @@ function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>): void {
   event.currentTarget.form?.requestSubmit();
 }
 
-export function TopicForm(props: Props) {
+export function TopicForm(props: TopicFormProps) {
   const { topic, onTopic, workflowName, cloudNote, problem, workflow, onStarted } = props;
   const [creation, create] = useAtom(createJobAtom);
-  const notice = useAtomValue(noticeAtom);
   const [emptyShown, setEmptyShown] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const error = problem
-    ? `The workflow cannot run yet: ${problem} Open Workflow to fix it.`
-    : notice;
   const describedBy = ['topic-hint', emptyShown ? 'topic-empty' : null].filter(Boolean).join(' ');
 
   function submit(event: FormEvent<HTMLFormElement>): void {
@@ -47,7 +43,7 @@ export function TopicForm(props: Props) {
   }
 
   return (
-    <Card render={<form onSubmit={submit} noValidate />}>
+    <form className="grid gap-4" onSubmit={submit} noValidate>
       <label className="text-footnote font-semibold" htmlFor="topic">
         Topic
       </label>
@@ -75,14 +71,12 @@ export function TopicForm(props: Props) {
         One sentence is enough. Reelforge writes the script, draws the scenes and voices them
         {cloudNote ? '.' : ' on this Mac.'} {cloudNote}
       </p>
-      {workflowName && (
-        <p className="text-footnote text-secondary m-0">It runs your workflow “{workflowName}”.</p>
-      )}
+      <WorkflowName workflowName={workflowName} />
       {emptyShown && <ErrorText id="topic-empty">Enter a topic to make a video about.</ErrorText>}
-      {error && <ErrorText role="alert">{error}</ErrorText>}
+      <StartError problem={problem} />
       <Button type="submit" tone="primary" shape="pill" size="lg" aria-disabled={creation.waiting}>
         {creation.waiting ? 'Starting…' : 'Generate video'}
       </Button>
-    </Card>
+    </form>
   );
 }

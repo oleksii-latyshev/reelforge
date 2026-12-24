@@ -456,7 +456,8 @@ jobs/<job-id>/
 ```
 
 `metrics.json` has one entry per node id (`"steps"`), with the [cache](#cache) fields `key` and,
-for per-scene nodes, `scene_keys`. A node that is running is recorded `running` without a key.
+for per-scene nodes, `scene_keys`, and `take` after a [rerun](#run-again-from-a-step). A node that is
+running is recorded `running` without a key.
 `jobs/` is git-ignored. A step is `done` only when all its outputs are written. Every output is
 written to a temporary name next to it (`scene-01.tmp.png`) and renamed when complete
 (`modules/steps/infra/files.py`), so a crash never leaves a half-written file that looks finished; a kill
@@ -480,3 +481,22 @@ the worker call the same functions.
   a new variant. It then deletes scene *n*'s file in every per-scene node after the script, and the
   outputs of the other nodes after it (the final video), so the change shows at once. The next run
   redraws only scene *n*, then assembles; other scenes are untouched.
+
+### Run again from a step
+
+`POST /api/jobs/{id}/steps/{name}/rerun` and Run again from here in the editor. The chosen step and
+every step an arrow leads to from it start over: `start_over` deletes their folders and clears their
+entries in `metrics.json`, so the next run finds no cache hit for them. The other steps are not
+touched and are skipped, including a parallel branch: from `keyframes` on, the voice and the subtitles
+stay. The old video is gone as soon as the rerun is queued.
+
+| What | In a rerun |
+| --- | --- |
+| Seeds | The entry keeps a counter, `take`, one higher after every rerun of the step. A picture's seed is its scene's seed plus 100000 for every take, plus the frame critic's 1000 for every round, so a rerun draws new pictures. The picture of the character gets a new seed too, so the character can look different. Steps without a seed, such as the voice, make the same result again |
+| Script and critic loop | One unit, as in the cache: choosing the script or its critic starts both again from round 1 |
+| Keyframes and frame critic loop | The same: choosing either draws and judges every scene again |
+| Review | Asks again when it is among the redone steps, because its script may be new; below it the approval stays |
+| Edited scene | Kept, unless the script itself is redone: then the model writes a new script and the edits are gone |
+
+A rerun that is stopped or fails goes on like any other job: the take is on disk, so the scenes that
+were drawn are kept and the missing ones get the same seeds.

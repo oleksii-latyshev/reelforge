@@ -168,6 +168,11 @@ The run view is the same graph with live node status and a This Mac panel (memor
 log). Run again from a chosen node or one scene; templates; a batch of topics queued for the
 night.
 
+- **Built:** live status, one scene and the templates came with stages 11 and 12. Run again from a
+  step ([pipeline](../architecture/pipeline.md#run-again-from-a-step)), several topics at once and
+  the list of videos came with this stage.
+- **Next:** the This Mac panel, in a pull request of its own.
+
 - **Done when:** a run restarted from a node skips everything upstream through the cache, and a
   batch of three topics finishes unattended.
 

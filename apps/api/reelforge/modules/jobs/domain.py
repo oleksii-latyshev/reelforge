@@ -11,7 +11,7 @@ StreamEventName = Literal["step", "node", "scene", "job"]
 
 TOPIC_NODE_TYPE = "topic"
 SETTLED = frozenset[JobStatus](("done", "failed", "waiting"))
-REGENERABLE = frozenset[JobStatus](("done", "failed"))
+FINISHED = frozenset[JobStatus](("done", "failed"))
 
 
 class JobProviders(BaseModel):
@@ -113,8 +113,8 @@ def can_approve(status: JobStatus) -> bool:
     return status == "waiting"
 
 
-def can_regenerate(status: JobStatus) -> bool:
-    return status in REGENERABLE
+def can_redo(status: JobStatus) -> bool:
+    return status in FINISHED
 
 
 def is_settled(status: JobStatus) -> bool:

@@ -123,5 +123,17 @@ def reaches(workflow: Draft, start: str, goal: str) -> bool:
     return False
 
 
+def redone_from(workflow: Draft, start: str) -> list[str]:
+    redone, stack = set(), [start]
+    while stack:
+        current = stack.pop()
+        if current not in redone:
+            redone.add(current)
+            stack += [
+                node_of(edge.target) for edge in workflow.edges if node_of(edge.source) == current
+            ]
+    return [node.id for node in workflow.nodes if node.id in redone]
+
+
 def canonical(workflow: Draft) -> str:
     return json.dumps(workflow.model_dump(mode="json", by_alias=True), sort_keys=True)

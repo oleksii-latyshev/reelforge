@@ -23,9 +23,9 @@ changes the view.
 
 | Screen | Purpose | Main action |
 | --- | --- | --- |
-| New video | Topic, length (30/38/45 s), look, voice, motion; a plan card lists each step and its model | Generate video |
+| New video | Topic, length (30/38/45 s), look, voice, motion; a plan card lists each step and its model. Built: one topic, or Several topics with one per line, and below the form Videos, the newest jobs with their status, which open on click until the Jobs and Library screens exist | Generate video |
 | Workflow | The job's workflow on a canvas, or the default one before a job ([Workflow canvas](#workflow-canvas)) | Run, once it can be edited |
-| Job progress | Seven-step progress bar, keyframes as they finish, memory and loaded model, short log | — (Pause, Cancel) |
+| Job progress | Seven-step progress bar, keyframes as they finish, memory and loaded model, short log. New video leads back to the form while the job goes on | — (Pause, Cancel) |
 | Storyboard | 9:16 preview with subtitles; per scene: narration, prompt, Parallax / AI video, Redraw | Export MP4 |
 | Library | Grid of reels with status (Finished, in progress, Stopped · Resume), search and filter | New video |
 | Models | Grouped list per step with status badges, ElevenLabs key, memory limit | — |
@@ -146,6 +146,7 @@ unless the system asks for reduced motion.
 | --- | --- | --- |
 | Step panel | 320 px at the right, over the canvas on a phone: what the step does, its models under This Mac and Cloud with their [status badge](../architecture/providers.md#provider-status), the measured time and peak memory, the error. A cloud model without its key cannot be chosen and says which key it needs. The Topic step has the topic. Locked while the job runs | 2 |
 | Run | The one blue button; starts a new job with the workflow as it is on the canvas. Without a topic it opens the Topic step. A changed workflow shows no times of the old job, has Discard changes, which also brings back Retry or Approve script of a stopped job, and a line names the steps that run in the cloud | 2 |
+| Run again from here | In the panel of a step of a finished or failed job, while the workflow is unchanged: redoes the step and everything after it ([what is redone](../architecture/pipeline.md#run-again-from-a-step)). A line under the button says that the video is replaced and, on a critic in a loop, that the whole loop is redone | Stage 13 |
 | Add | A searchable list of the engine's steps, grouped by kind, and Note; Topic only when there is none. A new step gets its inputs from the steps that make them and feeds the inputs that wait for it. The + on an arrow, shown on hover and focus, offers only steps that join one of its ends; the new step takes the arrow's target over | 3 |
 | Connect | Drag from port to port; only ports of the same type accept the arrow, and none that closes a loop (a critic's loop is made in its panel). An input takes one arrow, so a new one replaces the old. The panel's Gets list does the same without dragging | 3 |
 | Move, delete | Drag a step in 20 px steps. Delete step is in the panel, × on an arrow deletes the connection. Moving a step keeps the job's times on the canvas; any other change hides them | 3 |
