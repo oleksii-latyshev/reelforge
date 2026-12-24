@@ -1,7 +1,7 @@
 import { BaseEdge, EdgeLabelRenderer, type EdgeProps, getBezierPath } from '@xyflow/react';
 import { ToolButton } from '@/shared/ui/tool-button';
 import type { ArrowEdge } from '../canvas/helpers';
-import { loopPath } from './helpers';
+import { loopPath, stackedPath } from './helpers';
 
 function at(x: number, y: number) {
   return { transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` };
@@ -9,8 +9,11 @@ function at(x: number, y: number) {
 
 export function CanvasArrow({ data, markerEnd, style, ...ends }: EdgeProps<ArrowEdge>) {
   const rounds = data?.rounds ?? null;
+  const halfHeight = (data?.height ?? 0) / 2;
+  const isLoop = rounds !== null;
   const [path, x, y] =
-    rounds === null ? getBezierPath(ends) : loopPath(ends, (data?.height ?? 0) / 2);
+    stackedPath(ends, halfHeight, isLoop) ??
+    (isLoop ? loopPath(ends, halfHeight) : getBezierPath(ends));
   return (
     <>
       <BaseEdge path={path} {...(markerEnd ? { markerEnd } : {})} {...(style ? { style } : {})} />

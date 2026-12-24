@@ -196,7 +196,8 @@ Code: `apps/api/reelforge/modules/workflows/` (`domain/`: the graph and the node
 `explainer-with-critic.json`, which adds a critic that sends the script back up to 3 times
 ([loops](#loops)) and a [review](#review) before the steps that read the script;
 `explainer-with-frame-critic.json` adds a critic that has weak keyframes drawn again
-([frame critic](#frame-critic)).
+([frame critic](#frame-critic)); `explainer-with-both-critics.json` has both critics and the review,
+with notes on the canvas that explain the steps.
 
 ### Format
 

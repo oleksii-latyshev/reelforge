@@ -2,6 +2,7 @@ import { Panel, useReactFlow, useViewportStore } from '@xyflow/react';
 import { useEffect } from 'react';
 import { ToolButton } from '@/shared/ui/tool-button';
 import { fitViewport, freeArea, reveal } from '../../helpers/viewport';
+import type { FullScreenState } from '../../services/full-screen';
 import type { CanvasNode } from '../canvas/helpers';
 
 type Props = {
@@ -9,9 +10,11 @@ type Props = {
   height: number;
   selected: string | null;
   fitted: number;
+  fullScreen: FullScreenState;
+  onFullScreen: () => void;
 };
 
-export function ZoomBar({ nodes, height, selected, fitted }: Props) {
+export function ZoomBar({ nodes, height, selected, fitted, fullScreen, onFullScreen }: Props) {
   const { zoomIn, zoomOut, getViewport, setViewport } = useReactFlow();
   const zoom = useViewportStore((state) => state.transform[2]);
   const canvasWidth = useViewportStore((state) => state.width);
@@ -51,6 +54,11 @@ export function ZoomBar({ nodes, height, selected, fitted }: Props) {
         +
       </ToolButton>
       <ToolButton onClick={showAll}>Fit</ToolButton>
+      {fullScreen !== 'unavailable' && (
+        <ToolButton onClick={onFullScreen}>
+          {fullScreen === 'on' ? 'Exit full screen' : 'Full screen'}
+        </ToolButton>
+      )}
     </Panel>
   );
 }

@@ -8,7 +8,7 @@ macOS · Apple Silicon · 16 GB of memory is enough · no account or API key
 **[See how it works](https://oleksii-latyshev.github.io/reelforge/)** ·
 **[Try the demo in your browser](https://oleksii-latyshev.github.io/reelforge/demo/)**
 
-![The workflow editor: a topic becomes a script, then pictures and a voice, then a finished video](docs/media/app/workflow-editor.webp)
+![A workflow on the full screen: a topic becomes a script, pictures, a voice and a finished video, two critics check the work, and yellow notes explain the steps](docs/media/app/workflow-editor.webp)
 
 ## Videos it made
 
@@ -35,9 +35,10 @@ no manual step. They were drawn by FLUX.1 schnell, the image model used before F
 
 ## How it works
 
-The picture above is the standard workflow. A language model writes the script and one character. The
-character is drawn in every scene, and each picture gets depth, so it can move like a filmed shot. A
-voice reads the script, subtitles follow it, and the last step joins everything into one video.
+The picture above is the built-in workflow with both critics; the standard one leaves the critics and
+the review out. A language model writes the script and one character. The character is drawn in every
+scene, and each picture gets depth, so it can move like a filmed shot. A voice reads the script,
+subtitles follow it, and the last step joins everything into one video.
 
 The models take turns in memory, so models that would never fit together run on a 16 GB laptop. What
 each step does and why: [pipeline](docs/architecture/pipeline.md#steps).
