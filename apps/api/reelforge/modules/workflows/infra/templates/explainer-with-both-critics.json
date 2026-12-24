@@ -8,7 +8,7 @@
       "params": {},
       "position": {
         "x": 0,
-        "y": 80
+        "y": 0
       }
     },
     {
@@ -17,7 +17,7 @@
       "params": {},
       "position": {
         "x": 0,
-        "y": 240
+        "y": 160
       }
     },
     {
@@ -28,7 +28,7 @@
       },
       "position": {
         "x": 0,
-        "y": 400
+        "y": 320
       }
     },
     {
@@ -37,7 +37,7 @@
       "params": {},
       "position": {
         "x": 240,
-        "y": 240
+        "y": 160
       }
     },
     {
@@ -81,8 +81,8 @@
       "type": "subtitles",
       "params": {},
       "position": {
-        "x": 480,
-        "y": 480
+        "x": 720,
+        "y": 320
       }
     },
     {
@@ -90,8 +90,8 @@
       "type": "motion",
       "params": {},
       "position": {
-        "x": 720,
-        "y": 160
+        "x": 960,
+        "y": 0
       }
     },
     {
@@ -99,7 +99,7 @@
       "type": "assemble",
       "params": {},
       "position": {
-        "x": 720,
+        "x": 960,
         "y": 320
       }
     }
@@ -198,7 +198,7 @@
       "text": "Two critics check the work and send the weak parts back.",
       "position": {
         "x": 240,
-        "y": 80
+        "y": -20
       }
     },
     {
@@ -206,7 +206,7 @@
       "text": "You approve the script before anything is drawn.",
       "position": {
         "x": 240,
-        "y": 360
+        "y": 300
       }
     }
   ]

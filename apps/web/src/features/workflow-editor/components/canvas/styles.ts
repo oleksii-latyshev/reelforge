@@ -3,9 +3,9 @@ import { tv } from '@/shared/ui/tv';
 export const canvasStep = tv({
   slots: {
     box: 'rounded-list bg-surface box-border grid h-full content-center gap-1 px-3 py-2.5',
-    name: 'text-footnote flex items-center gap-2 font-semibold',
-    line: 'text-micro text-secondary truncate',
-    run: 'text-micro flex items-center gap-1.5 truncate tabular-nums',
+    name: 'text-callout flex items-center gap-2 font-semibold',
+    line: 'text-caption text-secondary truncate',
+    run: 'text-caption flex items-center gap-1.5 truncate tabular-nums',
     dot: 'bg-separator size-2 rounded-full',
   },
   variants: {
@@ -42,5 +42,15 @@ export const port = tv({
   base: 'border-surface bg-edge hover:bg-action handle-joining:bg-action size-2.5 rounded-full border-2 border-solid after:absolute after:-inset-2.25 after:rounded-full',
   variants: {
     connectable: { true: 'visible', false: 'invisible' },
+  },
+});
+
+export const arrowLabel = tv({
+  base: 'text-caption pointer-events-none absolute font-medium whitespace-nowrap',
+  variants: {
+    place: {
+      above: 'bg-ground leading-none',
+      across: 'bg-surface shadow-arrow-label rounded-full px-1.5 py-0.5',
+    },
   },
 });

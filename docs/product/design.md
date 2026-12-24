@@ -101,6 +101,9 @@ numbers below are the pull requests of the [roadmap's list](roadmap.md#stage-11-
 - Steps run **left to right** with an arrow on every connection, on a dotted `ground` canvas. The
   positions come from the workflow. Columns are 240 px apart and a step is 176 px wide, so 64 px
   stay free for the arrow.
+- An arrow has the ink colour of the step it comes from: story, pictures, sound or video. It is
+  `action` while it or one of its steps is selected. Its label says what the step gives: Script,
+  Pictures, Depth map, Speech, Timed text or Clips; above a level arrow, on any other.
 - A connection that a longer path already implies is hidden: the script goes to six steps, and
   drawing all of it hides the order. Selecting a step draws every connection it has, in `action`.
 - The whole graph fits the canvas when it or another workflow opens, enlarged up to 150 % when there

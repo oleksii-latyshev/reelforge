@@ -1,8 +1,9 @@
 import { STEP_WIDTH } from '@/core/workflow-draft';
 
 const LOOP_DROP = 32;
-const STACKED_ARROW = 30;
-const STACKED_LOOP = 108;
+const LABEL_LIFT = 11;
+const STACKED_ARROW = 32;
+const STACKED_LOOP = 122;
 
 type Ends = { sourceX: number; sourceY: number; targetX: number; targetY: number };
 
@@ -25,4 +26,11 @@ export function stackedPath(ends: Ends, halfHeight: number, isLoop: boolean): Pa
   const side = Math.sign(distance) * halfHeight;
   const [from, to] = [ends.sourceY + side, ends.targetY - side];
   return [`M ${x} ${from} L ${x} ${to}`, x, (from + to) / 2];
+}
+
+export function labelSpot(ends: Ends, x: number, y: number) {
+  const isLevel = Math.abs(ends.sourceY - ends.targetY) < LABEL_LIFT;
+  return isLevel && ends.targetX > ends.sourceX
+    ? { place: 'above' as const, x, y: y - LABEL_LIFT }
+    : { place: 'across' as const, x, y };
 }

@@ -1195,7 +1195,7 @@
             },
             "position": {
               "x": 0.0,
-              "y": 80.0
+              "y": 0.0
             }
           },
           {
@@ -1207,7 +1207,7 @@
             },
             "position": {
               "x": 0.0,
-              "y": 240.0
+              "y": 160.0
             }
           },
           {
@@ -1221,7 +1221,7 @@
             },
             "position": {
               "x": 0.0,
-              "y": 400.0
+              "y": 320.0
             }
           },
           {
@@ -1230,7 +1230,7 @@
             "params": {},
             "position": {
               "x": 240.0,
-              "y": 240.0
+              "y": 160.0
             }
           },
           {
@@ -1285,8 +1285,8 @@
               "provider": "whisper"
             },
             "position": {
-              "x": 480.0,
-              "y": 480.0
+              "x": 720.0,
+              "y": 320.0
             }
           },
           {
@@ -1297,8 +1297,8 @@
               "video": false
             },
             "position": {
-              "x": 720.0,
-              "y": 160.0
+              "x": 960.0,
+              "y": 0.0
             }
           },
           {
@@ -1306,7 +1306,7 @@
             "type": "assemble",
             "params": {},
             "position": {
-              "x": 720.0,
+              "x": 960.0,
               "y": 320.0
             }
           }
@@ -1424,7 +1424,7 @@
             "text": "Two critics check the work and send the weak parts back.",
             "position": {
               "x": 240.0,
-              "y": 80.0
+              "y": -20.0
             }
           },
           {
@@ -1432,7 +1432,7 @@
             "text": "You approve the script before anything is drawn.",
             "position": {
               "x": 240.0,
-              "y": 360.0
+              "y": 300.0
             }
           }
         ]
