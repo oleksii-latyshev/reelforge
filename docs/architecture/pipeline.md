@@ -6,15 +6,15 @@ over all scenes, then hands its outputs to the next nodes through files in its o
 
 ## Steps
 
-| # | Step | Input | Output | Default model |
-| --- | --- | --- | --- | --- |
-| 1 | `script` | Topic | `script.json`: character, scenes (narration, image prompt, motion type) | Ollama, Qwen3 8B (Q4_K_M) |
-| 2 | `keyframes` | Image prompts + character | One picture of the character, one 576×1024 PNG per scene | mflux, FLUX.2 klein 4B, 4-bit |
-| 3 | `depth` | Keyframes | One depth map per scene | Depth Anything V2 Small |
-| 4 | `voice` | Narration per scene | One WAV per scene, one call per scene | Kokoro |
-| 5 | `subtitles` | Voice WAVs | Word timings per scene | mlx-whisper |
-| 6 | `motion` | Keyframe + depth map + voice WAV length | One 1080×1920 clip per scene, as long as its WAV | Depth parallax rendered with ffmpeg; LTX-2.3 for `motion: video` scenes |
-| 7 | `assemble` | Clips, WAVs, timings | `final.mp4`, 1080×1920 | ffmpeg; captions drawn with Pillow |
+| # | Step | Input | Output | Default model | Why it is needed |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `script` | Topic | `script.json`: character, scenes (narration, image prompt, motion type) | Ollama, Qwen3 8B (Q4_K_M) | Every later step works from this one file |
+| 2 | `keyframes` | Image prompts + character | One picture of the character, one 576×1024 PNG per scene | mflux, FLUX.2 klein 4B, 4-bit | Drawn from one picture, the character looks the same while its pose and place change |
+| 3 | `depth` | Keyframes | One depth map per scene | Depth Anything V2 Small | A flat picture can then move like a filmed shot |
+| 4 | `voice` | Narration per scene | One WAV per scene, one call per scene | Kokoro | Its length decides how long each clip lasts |
+| 5 | `subtitles` | Voice WAVs | Word timings per scene | mlx-whisper | The script knows the words but not when they are spoken |
+| 6 | `motion` | Keyframe + depth map + voice WAV length | One 1080×1920 clip per scene, as long as its WAV | Depth parallax rendered with ffmpeg; LTX-2.3 for `motion: video` scenes | Turns pictures into clips in seconds, where a video model takes minutes per clip |
+| 7 | `assemble` | Clips, WAVs, timings | `final.mp4`, 1080×1920 | ffmpeg; captions drawn with Pillow | Makes the finished video |
 
 Models, quantisation and keyframe resolution follow the stage 1
 [benchmarks](../engineering/benchmarks.md) ([decisions](../decisions.md)). Provider alternatives
