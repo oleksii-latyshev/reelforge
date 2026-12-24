@@ -47,6 +47,7 @@ python_version = "3.12"
 
 [[tool.mypy.overrides]]
 module = [
+    "huggingface_hub.*",
     "ltx_core_mlx.*",
     "ltx_pipelines_mlx.*",
     "mflux.*",
