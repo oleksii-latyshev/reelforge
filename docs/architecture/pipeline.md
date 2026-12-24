@@ -492,7 +492,7 @@ stay. The old video is gone as soon as the rerun is queued.
 
 | What | In a rerun |
 | --- | --- |
-| Seeds | The entry keeps a counter, `take`, one higher after every rerun of the step. A picture's seed is its scene's seed plus 100000 for every take, plus the frame critic's 1000 for every round, so a rerun draws new pictures. The picture of the character gets a new seed too, so the character can look different. Steps without a seed, such as the voice, make the same result again |
+| Seeds | The entry keeps a counter, `take`, one higher after every rerun of the step. A picture's seed is its scene's seed plus 100000 for every take, plus the frame critic's 1000 for every round, so a rerun draws new pictures. The picture of the character gets a new seed too, so the character can look different. Steps without a seed make nearly the same result: a repeated voice kept the length of every clip, but its files were not identical |
 | Script and critic loop | One unit, as in the cache: choosing the script or its critic starts both again from round 1 |
 | Keyframes and frame critic loop | The same: choosing either draws and judges every scene again |
 | Review | Asks again when it is among the redone steps, because its script may be new; below it the approval stays |
