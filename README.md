@@ -14,7 +14,7 @@ in the browser.
 | Why octopuses have three hearts | Why honey never spoils | How lightning forms inside a storm cloud | How tardigrades survive in space |
 | 39.6 s · 6 scenes · 10.3 min | 42.0 s · 6 scenes · 10.7 min | 37.9 s · 6 scenes · 10.2 min | 46.7 s · 7 scenes · 9.2 min |
 
-Made with the default local models and no manual step on a MacBook Pro, M1 Pro, 16 GB, peaking at
+Made with local models (FLUX.1 schnell drew the pictures) and no manual step on a MacBook Pro, M1 Pro, 16 GB, peaking at
 10.7 GB. Click a frame to watch.
 
 ## Features
@@ -37,6 +37,41 @@ What is built and what is next: [roadmap](docs/product/roadmap.md).
 
 ## How it works
 
+### From topic to video
+
+```mermaid
+flowchart TB
+  topic(["Topic<br/>one sentence"]) --> script["<b>1 · Script</b><br/>Qwen3 8B"]
+  script -- "character, shots,<br/>image prompts" --> keyframes["<b>2 · Keyframes</b><br/>FLUX.2 klein"]
+  script -- "narration" --> voice["<b>4 · Voice</b><br/>Kokoro"]
+  script -- "exact words" --> subtitles["<b>5 · Subtitles</b><br/>Whisper"]
+  keyframes -- "pictures" --> depth["<b>3 · Depth</b><br/>Depth Anything V2"]
+  keyframes -- "pictures" --> motion["<b>6 · Motion</b><br/>ffmpeg"]
+  depth -- "what is near,<br/>what is far" --> motion
+  voice -- "length of<br/>each scene" --> motion
+  voice -- "speech" --> subtitles
+  motion -- "clips" --> assemble["<b>7 · Assemble</b><br/>ffmpeg"]
+  voice -- "speech" --> assemble
+  subtitles -- "words with times" --> assemble
+  assemble --> video(["Vertical video<br/>1080×1920"])
+```
+
+| Step | What it does | Why it is needed |
+| --- | --- | --- |
+| 1 · Script | Writes the narration, one character and a camera shot for each of 6–8 scenes | Every later step works from this one file |
+| 2 · Keyframes | Draws the character once, then every scene from that picture | The character looks the same while its pose and place change |
+| 3 · Depth | Works out how far away everything in a picture is | A flat picture can then move like a filmed shot |
+| 4 · Voice | Reads the narration aloud, one file per scene | Its length decides how long each clip lasts |
+| 5 · Subtitles | Listens to the voice and finds when each word is spoken | The script knows the words but not their times; the captions take the words from the script and only the times from Whisper |
+| 6 · Motion | Moves near things further than far ones and adds a camera move | Turns pictures into clips in seconds, where a video model takes minutes per clip |
+| 7 · Assemble | Joins the clips and the voice and draws the captions | Makes the finished video |
+
+The models run one at a time, so the whole chain fits in 16 GB. Each step saves its files, so a
+failed job goes on from the step where it stopped. Formats and settings:
+[pipeline](docs/architecture/pipeline.md).
+
+### What runs it
+
 ```mermaid
 flowchart LR
   web["Web app<br/>React + Vite"] -- "HTTP: create job,<br/>regenerate scene" --> api["API<br/>FastAPI"]
@@ -49,9 +84,10 @@ flowchart LR
   steps --> files[("jobs/&lt;id&gt;/&lt;step&gt;/")]
 ```
 
-The API and the worker are separate processes, so a long step never blocks the web app; progress
-streams to it over server-sent events. Details: [architecture](docs/architecture/overview.md) ·
-[pipeline](docs/architecture/pipeline.md).
+You ask for a video in the web app; the API puts the job in a queue, and the worker takes it and runs
+the seven steps. The API and the worker are separate processes, so a long step never blocks the web
+app; progress streams to it over server-sent events. Details:
+[architecture](docs/architecture/overview.md).
 
 ## Run it locally
 
