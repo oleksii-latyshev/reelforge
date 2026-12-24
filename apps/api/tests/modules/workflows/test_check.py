@@ -105,7 +105,7 @@ def test_the_default_workflow_is_ready_and_under_the_limit(
 ) -> None:
     assert ask(client, default()) == {
         "problems": [],
-        "peak": {"node": "keyframes", "gb": 8.3},
+        "peak": {"node": "keyframes", "gb": 8.6},
         "limit_gb": 11.0,
         "unmeasured": [],
         "unused": [],

@@ -340,7 +340,7 @@ The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by th
 and the GPU. Only one heavy model is loaded at a time; the peak of a run is the peak of its largest
 step, not the sum. The limit is 11 GB peak memory per step, leaving about 5 GB for the OS and a
 browser; the engine prints a warning when a step goes over it. The largest step,
-`keyframes`, peaks at 8.3 GB, or 10.8 GB with FLUX.1 schnell ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)).
+`keyframes`, peaks at 8.6 GB, or 10.8 GB with FLUX.1 schnell ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)).
 
 On another Mac the limit follows its memory. `apps/api/reelforge/core/mac.py` reads the physical
 memory and the chip when the API, the worker or the CLI starts, and gives one step 70 % of the

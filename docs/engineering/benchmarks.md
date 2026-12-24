@@ -112,7 +112,7 @@ check before a run uses the last column (`apps/api/reelforge/modules/workflows/d
 | script | Ollama, Qwen3 8B | 6328 | 6.2 |
 | agent (critic) | Ollama, Qwen3 8B | 6327 | 6.2, as the script: one model |
 | review | None | 36 | 0.1 |
-| keyframes | mflux, FLUX.2 klein 4B | 8481 | 8.3 |
+| keyframes | mflux, FLUX.2 klein 4B | recorded as 8.57 GB | 8.6 |
 | keyframes with `mflux` | mflux, FLUX.1 schnell | 10963 | 10.8 |
 | depth | Depth Anything V2 Small | 1817 | 1.8 |
 | voice | Kokoro | recorded as 4.2 GB | 4.3 |
@@ -122,7 +122,8 @@ check before a run uses the last column (`apps/api/reelforge/modules/workflows/d
 | assemble | None | 1656 | 1.7 |
 
 The runs: the full run above, the run with FLUX.2 klein below (the first since ffmpeg counts in a
-step's peak, hence the higher motion and assemble), the four README examples (2026-12-12), a full run from the app
+step's peak, hence the higher motion and assemble), the repeated keyframes steps
+of the [low-memory measurements](#low-memory-settings) (2026-12-24, klein's highest peak), the four README examples (2026-12-12), a full run from the app
 (2026-12-20, [pull request 61](https://github.com/oleksii-latyshev/reelforge/pull/61)), a run
 with two voices and no pictures (2026-12-20), two full runs after the fix below (2026-12-20) and, for
 LTX-Video, the run in the next section. The critic ran once after the script, sharing its load
