@@ -102,4 +102,24 @@ describe('a critic loop', () => {
       loopsBack(connect(looped, { from: 'keyframes.images', to: 'depth.images' })),
     ).toHaveLength(1);
   });
+
+  it('sends weak frames back to the keyframes, not to the script it also reads', () => {
+    const type = 'frame-critic';
+    const reads = [
+      { from: 'script.script', to: 'eye.script', max_rounds: null },
+      { from: 'keyframes.images', to: 'eye.images', max_rounds: null },
+    ];
+    const watched: Workflow = {
+      ...defaultWorkflow(),
+      nodes: [...defaultWorkflow().nodes, { ...critic, id: 'eye', type }],
+      edges: [...defaultWorkflow().edges, ...reads],
+    };
+
+    const looped = setLoop(watched, nodeTypes, 'eye', 2);
+
+    expect(loopsBack(looped)).toEqual([
+      { from: 'eye.notes', to: 'keyframes.notes', max_rounds: 2 },
+    ]);
+    expect(loopsBack(disconnect(looped, 'eye.images'))).toEqual([]);
+  });
 });

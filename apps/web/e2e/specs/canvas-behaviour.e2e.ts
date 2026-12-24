@@ -188,3 +188,33 @@ test('a status update does not read a finished critic again', async ({
 
   expect(api.bodies('GET', '/api/jobs/job-1/files/critic/answer.json')).toHaveLength(1);
 });
+
+test('a frame critic says how many frames pass and what is wrong with the weak ones', async ({
+  app,
+  workflowPage,
+  api,
+}) => {
+  const workflow = aWorkflow({}, 'explainer-with-frame-critic');
+  const steps = stepsOf(workflow).map((step) => ({
+    ...step,
+    status: 'done' as const,
+    seconds: 65,
+  }));
+  const good = { round: 1, broken_anatomy: 0.1, misses_prompt: 0.1, other_character: 0 };
+  api.jobs.add(aDoneJob({ steps }), workflow);
+  api.jobs.putFile('job-1', 'frame-critic/answer.json', {
+    frames: [
+      { scene: 1, ...good, passed: true },
+      { scene: 2, ...good, round: 3, broken_anatomy: 0.6, passed: false },
+    ],
+    passed: false,
+  });
+  await app.open('/?job=job-1&view=workflow');
+  await expect(workflowPage.canvas.step('Frame critic')).toContainText('1 of 2 pass');
+
+  await workflowPage.canvas.select('Frame critic');
+
+  const critic = workflowPage.panel.region('Frame critic');
+  await expect(critic).toContainText('Scene 2: the body looks wrong. Kept drawing 3.');
+  await expect(critic).toContainText('Send weak frames back to Keyframes');
+});

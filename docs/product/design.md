@@ -117,7 +117,7 @@ numbers below are the pull requests of the [roadmap's list](roadmap.md#stage-11-
 | Missing input | "Needs Voice" in `destructive` in place of the model, and a 1 px `destructive` border |
 | Ports | One dot at each side while steps can be connected; an arrow joins the output to the input of the same type |
 | Model | The provider's title, or the topic on the Topic step; "Cloud ·" in `link` before a cloud provider |
-| Status | Only in a job. Waiting, Running ("Scene 3 of 7" on a per-scene step), Skipped or Failed; once done, the measured time and peak memory ("9 min 25 s · 10.6 GB"); a critic shows its score and time instead ("7 of 10 · 34 s"). In a loop, both steps show "Round 2 of 3" while it runs. A review waiting for the user shows "Needs your review" |
+| Status | Only in a job. Waiting, Running ("Scene 3 of 7" on a per-scene step), Skipped or Failed; once done, the measured time and peak memory ("9 min 25 s · 10.6 GB"); a critic shows its score and time instead ("7 of 10 · 34 s"), a frame critic how many frames pass ("5 of 6 pass · 2 min 10 s"). In a loop, both steps show "Round 2 of 3" while it runs. A review waiting for the user shows "Needs your review" |
 
 The icon's colour says what kind of work a step does. It never carries status.
 
@@ -125,7 +125,7 @@ The icon's colour says what kind of work a step does. It never carries status.
 | --- | --- | --- |
 | Start | Topic, any unknown type | `#3A3A3C` on `#F0F0F3` |
 | Story | Script, Critic | `#4B49C8` on `#EEEEFC` |
-| Pictures | Keyframes, Depth | `#C25E00` on `#FFF0E0` |
+| Pictures | Keyframes, Frame critic, Depth | `#C25E00` on `#FFF0E0` |
 | Sound | Voice, Subtitles | `#C0306A` on `#FCE9F0` |
 | Video | Motion, Assemble | `#0E7C86` on `#E2F3F5` |
 
@@ -148,6 +148,7 @@ unless the system asks for reduced motion.
 | Checks before a run | Lines above the canvas, gone while the job runs: the peak memory against the limit and its step ("Peak memory 8.3 of 11 GB, at Keyframes."), in `destructive` above the limit; the steps not measured; the steps whose result nothing uses. None of them stops a run. Without a step that makes a video, the main line says that the workflow makes none. An unused step has a dashed border and "Nothing uses it" in place of the model | 4 |
 | Your instructions | A text on the Script step, up to 1000 characters, added to Reelforge's own rules | 5 |
 | Critic | Your instructions, added to Reelforge's own rules for the critic, and Pass score, 1 to 10 of 10. Once it ran, Answer in the panel: the score, whether it passes and the weakest scene, then the notes | Stage 12, 1 |
+| Frame critic | A step with no settings of its own but the loop: Send weak frames back to Keyframes, and Most rounds. Once it ran, Answer in the panel: how many frames pass, then one line per scene that is still weak, with its faults, or was drawn again | Stage 12 |
 | Review | A step with no settings. When the run reaches it, the job stops with "The script waits for your review" and Approve script and New video under it, in both views; the Video view lists the scenes to read. Approving goes on with the run | Stage 12, 3 |
 | Loop | On the Critic: Send the notes back to Script, and Most rounds, 1 to 10 (3 when turned on). It is off while the critic reads no Script. The arrow back is dashed and runs under both steps, labelled "Up to 3 rounds"; it has no + or ×, the panel turns it off. Once it ran, the Answer says how it ended ("Passed in round 2 of 3." or "No round passed in 3 rounds. Kept round 2, the best score.") and the score of each round | Stage 12, 2 |
 | Style | A text on the Keyframes step, up to 200 characters; empty means the script's own style. Ready styles are pills below the field that fill it in: From the script, Soft 3D, Watercolor, Comic, Flat. A ready style is added only after FLUX.1 schnell drew it on the Mac and it looked like its name; pixel art and paper cut-outs did not. Below them the full prompt of a picture, with what the script will write in italics. Typing is one step of Undo | 5 |

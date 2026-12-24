@@ -12,12 +12,13 @@ changes the node's inputs or outputs.
 | `keyframes` | `ImageProvider` | mflux (FLUX.2 klein 4B; FLUX.1 schnell) | — | fal and Replicate (FLUX.1 schnell) |
 | `depth` | `DepthProvider` | Depth Anything V2 | — | — |
 | `motion` | `MotionProvider` | Depth parallax + ffmpeg; LTX-Video via ComfyUI | — | fal (Kling O3, Veo 3 Fast), Replicate (Kling 2.6) |
+| `frame-critic` | `VisionProvider` | Qwen3-VL 8B (Ollama) | — | — |
 | `voice` | `VoiceProvider` | Kokoro (mlx-audio) | ElevenLabs, free monthly tier | — |
 | `subtitles` | `TranscribeProvider` | mlx-whisper | — | — |
 
 `assemble` is plain ffmpeg and has no interface.
 
-A node's `provider` param names one by id (`reelforge/modules/workflows/domain/providers.py`, `PROVIDERS`): `ollama`;
+A node's `provider` param names one by id (`reelforge/modules/workflows/domain/providers.py`, `PROVIDERS`): `ollama`; `qwen3-vl`;
 `flux2-klein`, `mflux`, `fal-flux`, `replicate-flux`; `depth-anything`; `parallax`, `fal-kling`, `fal-veo`,
 `replicate-kling` (and `ltx-video`, loaded when the motion node's `video` param is on); `kokoro`,
 `elevenlabs`; `whisper`.

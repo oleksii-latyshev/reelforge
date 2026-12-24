@@ -119,6 +119,15 @@ describe('a critic', () => {
     expect(drawn && stepLabel(drawn)).toBe('Critic, Ollama, Qwen3 8B, Done, 7 of 10 · 34 s');
   });
 
+  it('shows how many frames pass', () => {
+    const verdict = { round: 1, broken_anatomy: 0, misses_prompt: 0, other_character: null };
+    const frames = [
+      { scene: 1, ...verdict, passed: true },
+      { scene: 2, ...verdict, passed: false },
+    ];
+    expect(runDetail(done, { frames, passed: false })).toBe('1 of 2 pass · 34 s');
+  });
+
   it('shows its time and memory while its answer is not read', () => {
     expect(runDetail(done)).toBe('34 s · 6.1 GB');
   });

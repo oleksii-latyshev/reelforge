@@ -66,6 +66,25 @@ def looped(max_rounds: int = 3, critic: dict[str, Any] | None = None) -> dict[st
     }
 
 
+def critic_loop(max_rounds: int = 3) -> dict[str, Any]:
+    return {
+        "name": "Keyframes with critic",
+        "nodes": [
+            {"id": "topic", "type": "topic", "params": {"text": TOPIC}},
+            {"id": "script", "type": "script"},
+            {"id": "keyframes", "type": "keyframes"},
+            {"id": "frame-critic", "type": "frame-critic"},
+        ],
+        "edges": [
+            {"from": "topic.topic", "to": "script.topic"},
+            {"from": "script.script", "to": "keyframes.script"},
+            {"from": "script.script", "to": "frame-critic.script"},
+            {"from": "keyframes.images", "to": "frame-critic.images"},
+            {"from": "frame-critic.notes", "to": "keyframes.notes", "max_rounds": max_rounds},
+        ],
+    }
+
+
 def reviewed() -> Workflow:
     return Workflow.model_validate(
         {

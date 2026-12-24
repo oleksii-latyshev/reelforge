@@ -114,3 +114,18 @@ class FakeModel:
 
     def unload(self) -> None:
         self.events.append("unload")
+
+
+class FakeVision:
+    def __init__(self, faults: set[tuple[bytes, str]] | None = None) -> None:
+        self.faults = faults or set()
+        self.questions: list[tuple[str, list[bytes]]] = []
+
+    def chance_of_yes(self, question: str, images: Sequence[bytes]) -> float:
+        self.questions.append((question, list(images)))
+        wrong = any(frame == images[0] and words in question for frame, words in self.faults)
+        asks_for_a_fault = "anatomy" in question
+        return 0.9 if wrong == asks_for_a_fault else 0.1
+
+    def unload(self) -> None:
+        pass

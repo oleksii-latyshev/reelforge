@@ -19,6 +19,7 @@ class Provider:
 
 PROVIDERS: dict[str, Provider] = {
     "ollama": Provider("Ollama, Qwen3 8B"),
+    "qwen3-vl": Provider("Ollama, Qwen3-VL 8B"),
     "flux2-klein": Provider("mflux, FLUX.2 klein 4B", draws_from_reference=True),
     "mflux": Provider("mflux, FLUX.1 schnell"),
     "fal-flux": Provider("fal, FLUX.1 schnell", FAL_KEY),

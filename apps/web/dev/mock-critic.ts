@@ -2,6 +2,7 @@ import type { JobModel as Job, StepModel as Step } from '../src/core/api/binding
 import type { Workflow } from '../src/core/workflow-draft/types';
 import type {
   Critique,
+  FrameCritique,
   LoopResult,
 } from '../src/features/workflow-editor/services/critique-schemas';
 
@@ -9,6 +10,16 @@ const SCORES = [6, 9, 10];
 const NOTES =
   'Scene 2 says octopuses are fish; they are molluscs. The hook in scene 1 asks a question ' +
   'the video never answers. Scene 6 ends on a fact instead of a payoff.';
+
+const GOOD = { round: 1, broken_anatomy: 0.12, misses_prompt: 0.08, other_character: 0.02 };
+const FRAMES: FrameCritique = {
+  frames: [1, 2, 3, 4, 5, 6].map((scene) => {
+    if (scene === 3) return { scene, ...GOOD, round: 2, passed: true };
+    if (scene === 5) return { scene, ...GOOD, misses_prompt: 0.81, passed: false };
+    return { scene, ...GOOD, passed: true };
+  }),
+  passed: false,
+};
 
 function loopOf(
   workflow: Workflow | undefined,
@@ -57,9 +68,12 @@ export function nextRound(job: Job, workflow: Workflow | undefined, step: Step):
 
 export function critiqueFile(job: Job, workflow: Workflow | undefined, file: string): unknown {
   const [critic, name] = file.split('/');
-  const node = workflow?.nodes.find(({ id, type }) => type === 'agent' && id === critic);
+  const node = workflow?.nodes.find(
+    ({ id, type }) => (type === 'agent' || type === 'frame-critic') && id === critic,
+  );
   const step = job.steps.find(({ name: id }) => id === critic);
   if (!node || step?.status !== 'done') return null;
+  if (node.type === 'frame-critic') return name === 'answer.json' ? FRAMES : null;
   const loop = loopResult(workflow, node.id);
   if (name === 'loop.json') return loop;
   if (name !== 'answer.json') return null;

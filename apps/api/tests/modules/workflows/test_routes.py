@@ -28,7 +28,15 @@ def test_health_reports_ok(client: TestClient) -> None:
 def test_nodes_lists_every_node_type_with_its_ports_and_params(client: TestClient) -> None:
     nodes = {node["type"]: node for node in client.get("/api/nodes").json()}
 
-    assert list(nodes) == ["topic", "script", "agent", "review", *STEPS[1:]]
+    assert list(nodes) == [
+        "topic",
+        "script",
+        "agent",
+        "review",
+        "keyframes",
+        "frame-critic",
+        *STEPS[2:],
+    ]
     keyframes = nodes["keyframes"]
     assert (keyframes["inputs"], keyframes["outputs"]) == (
         {"script": "Script"},
@@ -72,7 +80,11 @@ def test_turborepo_passes_every_cloud_key_to_the_api_and_the_worker() -> None:
 def test_templates_lists_the_explainer_reel_first(client: TestClient) -> None:
     templates = client.get("/api/workflows/templates").json()
 
-    assert [template["id"] for template in templates] == ["explainer-reel", "explainer-with-critic"]
+    assert [template["id"] for template in templates] == [
+        "explainer-reel",
+        "explainer-with-critic",
+        "explainer-with-frame-critic",
+    ]
     workflow = templates[0]["workflow"]
     assert [node["id"] for node in workflow["nodes"]] == ["topic", *STEPS]
     assert {"from": "script.script", "to": "keyframes.script", "max_rounds": None} in (

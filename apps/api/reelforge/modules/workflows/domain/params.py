@@ -76,6 +76,10 @@ class KeyframesParams(ProviderParams):
     )
 
 
+class FrameCriticParams(ProviderParams):
+    provider: Literal["qwen3-vl"] = "qwen3-vl"
+
+
 class DepthParams(ProviderParams):
     provider: Literal["depth-anything"] = "depth-anything"
 

@@ -1,14 +1,11 @@
-from collections.abc import Callable
 from pathlib import Path
 
 from reelforge.modules.steps import (
     GB,
     PEAK_LIMIT,
     Loaded,
-    OnScene,
     StepMetrics,
     annotate,
-    no_progress,
     read_metrics,
     run_step,
     write_atomic,
@@ -21,34 +18,13 @@ from reelforge.modules.workflows.infra.approvals import approved
 from reelforge.modules.workflows.infra.providers import Providers
 from reelforge.modules.workflows.service.cache import Check, check, scene_keys
 from reelforge.modules.workflows.service.context import Attempt, Job, Progress, Run
+from reelforge.modules.workflows.service.frame_loop import run_frame_loop
 from reelforge.modules.workflows.service.layout import WORKFLOW_FILE, loop_of, video_file
 from reelforge.modules.workflows.service.loops import run_loop
 from reelforge.modules.workflows.service.runners import node_step
+from reelforge.modules.workflows.service.scenes import prepare, scene_counter
 
-
-def prepare(job: Job, node: Node, scenes: int) -> None:
-    kind = NODE_TYPES[node.type]
-    folder = job.folder / node.id
-    keys = scene_keys(job, node, scenes) if kind.suffix else None
-    recorded = read_metrics(job.folder)["steps"].get(node.id, {}).get("scene_keys")
-    if keys is not None and folder.exists():
-        for path in folder.glob("scene-*"):
-            number = int(path.name[6:8]) if path.name[6:8].isdigit() else 0
-            changed = recorded is not None and (
-                number > len(recorded) or recorded[number - 1] != keys[number - 1]
-            )
-            if number > scenes or changed:
-                path.unlink()
-    annotate(job.folder, node.id, status="running", key=None, scene_keys=keys)
-
-
-def scene_counter(
-    node: Node, job_dir: Path, scenes: int, on_scenes: Callable[[str, int], None]
-) -> OnScene:
-    if NODE_TYPES[node.type].suffix is None:
-        return no_progress
-    files = [job_dir / node.id / name for name in NODE_TYPES[node.type].outputs_for(scenes)]
-    return lambda: on_scenes(node.id, sum(file.exists() for file in files))
+LOOPS = {"script": run_loop, "keyframes": run_frame_loop}
 
 
 def awaits_approval(job: Job, node: Node) -> bool:
@@ -106,7 +82,7 @@ def run_workflow(
             loop = in_loop.get(node.id)
             if loop is not None:
                 if node.id == loop.writer:
-                    run_loop(job, loop, run)
+                    LOOPS[node.type](job, loop, run)
                 continue
             state = check(job, node)
             if not state.hit and node.type == "review" and awaits_approval(job, node):

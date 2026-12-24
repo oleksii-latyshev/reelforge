@@ -189,7 +189,9 @@ Code: `apps/api/reelforge/modules/workflows/` (`domain/`: the graph and the node
 `service/`: the engine, cache and loops). The built-in templates are in
 `modules/workflows/infra/templates/`: `explainer-reel.json`, the default, and
 `explainer-with-critic.json`, which adds a critic that sends the script back up to 3 times
-([loops](#loops)) and a [review](#review) before the steps that read the script.
+([loops](#loops)) and a [review](#review) before the steps that read the script;
+`explainer-with-frame-critic.json` adds a critic that has weak keyframes drawn again
+([frame critic](#frame-critic)).
 
 ### Format
 
@@ -212,7 +214,8 @@ Code: `apps/api/reelforge/modules/workflows/` (`domain/`: the graph and the node
 - An edge joins an output port to an input port, each written `node.port`. Both ports must have
   the same type. Every input port has exactly one edge into it.
 - An edge may carry `max_rounds` (1–100) only if it closes a [loop](#loops): from a critic's
-  `notes` back to the loop input `notes` of the script that critic reads. A loop input takes only
+  `notes` back to the loop input `notes` of the step that critic judges: a script, or the keyframes
+  drawn from the script the critic also reads. A loop input takes only
   such an edge and may stay unconnected. Any other loop is rejected.
 - `notes` are texts on the canvas, up to 1000 characters each. A run, the cache and the checks never
   read them. A file without `notes` is valid.
@@ -224,10 +227,10 @@ this version does not know is refused, as is a file over 256 KB, 100 steps, 500 
 or with a higher `version`. Because a param nobody knows is refused, a file has no place for a key
 or a local path. The web app leaves the topic out when it saves or exports.
 
-Port types: `Topic`, `Script`, `Notes`, `Images`, `Depth`, `Audio`, `Words`, `Clips`, `Video`. A
+Port types: `Topic`, `Script`, `Notes`, `Verdicts`, `Images`, `Depth`, `Audio`, `Words`, `Clips`, `Video`. A
 port's value is the folder of the node that writes it: `Images`, `Depth`, `Audio`, `Words` and
 `Clips` hold one `scene-NN.*` file per scene; `Topic` is `topic.txt`, `Script` is `script.json`,
-`Notes` is `answer.json`, `Video` is `final.mp4`.
+`Notes` and `Verdicts` are `answer.json`, `Video` is `final.mp4`.
 
 ### Nodes
 
@@ -243,7 +246,8 @@ the choices are in [providers](providers.md#interfaces-and-implementations).
 | `script` | `topic` Topic; loop input `notes` Notes | `script` Script | `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default |
 | `review` | `script` Script | `script` Script | — |
 | `agent` | `script` Script | `notes` Notes | `role`: `critic`; `provider`: `ollama`; `instructions`: up to 1000 characters, empty by default; `pass_score`: 1–10, default 8 |
-| `keyframes` | `script` Script | `images` Images | `provider`: `flux2-klein`, `mflux`, `fal-flux`, `replicate-flux`; `style`: up to 200 characters, empty uses the script's |
+| `keyframes` | `script` Script; loop input `notes` Verdicts | `images` Images | `provider`: `flux2-klein`, `mflux`, `fal-flux`, `replicate-flux`; `style`: up to 200 characters, empty uses the script's |
+| `frame-critic` | `script`, `images` | `notes` Verdicts | `provider`: `qwen3-vl` |
 | `depth` | `script`, `images` | `depth` Depth | `provider`: `depth-anything` |
 | `voice` | `script` | `audio` Audio | `provider`: `kokoro`, `elevenlabs` |
 | `subtitles` | `script`, `audio` | `words` Words | `provider`: `whisper` |
@@ -296,6 +300,39 @@ loop goes on from the next round, so a job stopped in round 2 starts round 2 aga
 changed key deletes the rounds and starts over. In `metrics.json` and the job, each of the two steps
 has the sum of its rounds' times and the highest peak; the job's step also has `round`. Regenerating
 a scene edits the kept script and leaves the loop finished, so the critic does not rewrite it.
+
+### Frame critic
+
+A `frame-critic` node looks at every keyframe with Qwen3-VL 8B in Ollama
+(`ollama pull qwen3-vl:8b-instruct-q4_K_M`, 6.2 GB). Code: `modules/steps/service/frame_critic.py`,
+the questions in `modules/steps/domain/frames.py`. It asks up to three yes-or-no questions per frame
+and reads how likely the model finds each answer, not the text:
+
+| Field per frame in `answer.json` | Question |
+| --- | --- |
+| `broken_anatomy` | Is the character's anatomy wrong or broken anywhere? |
+| `misses_prompt` | Does the picture show what the image prompt asks for? (turned round) |
+| `other_character` | Is it the character of `keyframes/character-<hash>.png`? (turned round; `null` without that picture) |
+| `passed` | Set by the step: no fault is above 0.5 |
+| `scene`, `round`, `seed` | Which drawing the verdict is about |
+
+It does not judge the narration, and it can miss a wrong number of legs: how often it is right is
+measured in the [benchmarks](../engineering/benchmarks.md#frame-critic).
+
+Alone, the node only reports. An edge `frame-critic.notes → keyframes.notes` with `max_rounds` makes
+it a loop (`service/frame_loop.py`, `infra/frame_rounds.py`) that works on scenes, not on the whole
+node:
+
+1. The keyframes step draws what is missing and the critic judges it.
+2. A scene that passes is settled and is never drawn or judged again.
+3. A scene that fails is drawn again from the same prompt with a new seed: its own plus 1000 for
+   every round, so it never meets the seeds of [regenerated scenes](#resume).
+4. At `max_rounds` the drawing with the lowest worst fault goes on, the earlier one on a tie.
+
+klein and Qwen3-VL are loaded in turn, never together. The critic's folder keeps every judged
+drawing in `rounds/NN/scene-NN.png` and the verdicts in `loop.json`, written after each frame. A
+stopped job therefore goes on with the next frame, and a scene that is regenerated, or whose script
+entry changed, starts again alone.
 
 ### Review
 

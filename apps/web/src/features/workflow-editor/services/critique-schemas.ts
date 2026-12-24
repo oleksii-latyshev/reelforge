@@ -8,6 +8,20 @@ export const AnswerSchema = Schema.Struct({
   passed: Schema.Boolean,
 });
 
+export const FrameAnswerSchema = Schema.Struct({
+  frames: Schema.Array(
+    Schema.Struct({
+      scene: Schema.Number,
+      round: Schema.Number,
+      broken_anatomy: Schema.Number,
+      misses_prompt: Schema.Number,
+      other_character: Schema.NullOr(Schema.Number),
+      passed: Schema.Boolean,
+    }),
+  ),
+  passed: Schema.Boolean,
+});
+
 export const LoopResultSchema = Schema.Struct({
   max_rounds: Schema.Number,
   scores: Schema.Array(Schema.Number),
@@ -17,4 +31,12 @@ export const LoopResultSchema = Schema.Struct({
 
 export type LoopResult = Schema.Schema.Type<typeof LoopResultSchema>;
 
-export type Critique = Schema.Schema.Type<typeof AnswerSchema> & { readonly loop?: LoopResult };
+export type ScriptCritique = Schema.Schema.Type<typeof AnswerSchema> & {
+  readonly loop?: LoopResult;
+};
+
+export type FrameCritique = Schema.Schema.Type<typeof FrameAnswerSchema>;
+
+export type FrameVerdict = FrameCritique['frames'][number];
+
+export type Critique = ScriptCritique | FrameCritique;

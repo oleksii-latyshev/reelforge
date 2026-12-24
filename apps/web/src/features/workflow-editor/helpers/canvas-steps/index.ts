@@ -42,9 +42,15 @@ export function canvasSteps(
 
 function doneDetail(step: Step, critique: Critique | undefined): string {
   const time = step.seconds === null ? null : formatSeconds(step.seconds);
-  if (critique) return joined([`${critique.score} of 10`, time]);
+  if (critique) return joined([scoreOf(critique), time]);
   const memory = step.peak_memory_mb === null ? null : formatMemory(step.peak_memory_mb);
   return joined([time, memory]) || 'Done';
+}
+
+function scoreOf(critique: Critique): string {
+  if (!('frames' in critique)) return `${critique.score} of 10`;
+  const passed = critique.frames.filter((frame) => frame.passed).length;
+  return `${passed} of ${critique.frames.length} pass`;
 }
 
 function joined(parts: readonly (string | null)[]): string {

@@ -15,6 +15,7 @@ from reelforge.modules.providers.ports import (
     LLMProvider,
     MotionProvider,
     TranscribeProvider,
+    VisionProvider,
     VoiceProvider,
 )
 
@@ -36,6 +37,7 @@ __all__ = [
     "Retries",
     "Speech",
     "TranscribeProvider",
+    "VisionProvider",
     "VoiceProvider",
     "Word",
     "motion_prompt",

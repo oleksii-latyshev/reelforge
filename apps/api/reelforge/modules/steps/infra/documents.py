@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from reelforge.modules.steps.domain.critique import ANSWER_FILE, Critique
+from reelforge.modules.steps.domain.frames import FrameCritique
 from reelforge.modules.steps.domain.script import Script, script_path
 from reelforge.modules.steps.domain.subtitles import Subtitles
 from reelforge.modules.steps.infra.files import write_atomic
@@ -18,7 +19,7 @@ def read_answer(folder: Path) -> Critique:
     return Critique.model_validate_json((folder / ANSWER_FILE).read_text(encoding="utf-8"))
 
 
-def write_answer(answer: Critique, folder: Path) -> Path:
+def write_answer(answer: Critique | FrameCritique, folder: Path) -> Path:
     return write_atomic(folder / ANSWER_FILE, answer.model_dump_json(indent=2) + "\n")
 
 

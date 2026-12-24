@@ -1,11 +1,12 @@
 import json
+import math
 
 import httpx
 import ollama
 import pytest
 
 from reelforge.modules.providers.errors import LLMError
-from reelforge.modules.providers.infra.local.ollama import OllamaProvider
+from reelforge.modules.providers.infra.local.ollama import OllamaProvider, OllamaVisionProvider
 
 
 def test_chat_sends_the_schema_and_returns_the_content() -> None:
@@ -51,3 +52,35 @@ def test_missing_model_says_how_to_pull_it() -> None:
 
     with pytest.raises(LLMError, match="ollama pull qwen3:8b"):
         llm.generate_json("system", "prompt", {})
+
+
+def vision(first_token: list[dict[str, object]], requests: list[httpx.Request]) -> float:
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        token = {"token": "No", "logprob": -0.1, "top_logprobs": first_token}
+        message = {"role": "assistant", "content": "No"}
+        return httpx.Response(200, json={"message": message, "logprobs": [token]})
+
+    client = ollama.Client(transport=httpx.MockTransport(handle))
+    return OllamaVisionProvider("qwen3-vl", client).chance_of_yes("Is it?", [b"png"])
+
+
+def test_a_yes_or_no_answer_becomes_a_chance() -> None:
+    requests: list[httpx.Request] = []
+    likely = [
+        {"token": "No", "logprob": math.log(0.6)},
+        {"token": " yes", "logprob": math.log(0.1)},
+        {"token": "Yes", "logprob": math.log(0.1)},
+        {"token": "Maybe", "logprob": math.log(0.2)},
+    ]
+
+    assert vision(likely, requests) == pytest.approx(0.25)
+
+    body = json.loads(requests[0].content)
+    assert body["messages"][0]["images"] == ["cG5n"]
+    assert (body["logprobs"], body["options"]["num_predict"]) == (True, 1)
+
+
+def test_an_answer_that_is_neither_yes_nor_no_is_refused() -> None:
+    with pytest.raises(LLMError, match="asked for yes or no"):
+        vision([{"token": "Maybe", "logprob": -0.1}], [])

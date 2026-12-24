@@ -392,18 +392,18 @@ export interface components {
             description: string;
             /** Inputs */
             inputs: {
-                [key: string]: "Topic" | "Script" | "Notes" | "Images" | "Depth" | "Audio" | "Words" | "Clips" | "Video";
+                [key: string]: "Topic" | "Script" | "Notes" | "Verdicts" | "Images" | "Depth" | "Audio" | "Words" | "Clips" | "Video";
             };
             /** Outputs */
             outputs: {
-                [key: string]: "Topic" | "Script" | "Notes" | "Images" | "Depth" | "Audio" | "Words" | "Clips" | "Video";
+                [key: string]: "Topic" | "Script" | "Notes" | "Verdicts" | "Images" | "Depth" | "Audio" | "Words" | "Clips" | "Video";
             };
             /**
              * Loop Inputs
              * @default {}
              */
             loop_inputs: {
-                [key: string]: "Topic" | "Script" | "Notes" | "Images" | "Depth" | "Audio" | "Words" | "Clips" | "Video";
+                [key: string]: "Topic" | "Script" | "Notes" | "Verdicts" | "Images" | "Depth" | "Audio" | "Words" | "Clips" | "Video";
             };
             /** Params */
             params: {

@@ -1,12 +1,18 @@
 import { Context, Effect, Layer, type Schema } from 'effect';
 import { Api, type ApiFailure, fileUrl, requestJson } from '@/core/api';
-import { AnswerSchema, type Critique, LoopResultSchema } from './critique-schemas';
+import type { Judged } from '../helpers/finished-critics';
+import {
+  AnswerSchema,
+  type Critique,
+  FrameAnswerSchema,
+  LoopResultSchema,
+} from './critique-schemas';
 
 type CritiqueServiceShape = {
   readonly read: (
     jobId: string,
     nodeId: string,
-    isLooped: boolean,
+    judged: Judged,
   ) => Effect.Effect<Critique, ApiFailure>;
 };
 
@@ -21,9 +27,11 @@ export class CritiqueService extends Context.Service<CritiqueService, CritiqueSe
         return requestJson(api, { method: 'GET', path: fileUrl(jobId, path) }, schema);
       }
       return {
-        read: (jobId, nodeId, isLooped) => {
-          const answer = file(jobId, `${nodeId}/answer.json`, AnswerSchema);
-          if (!isLooped) return answer;
+        read: (jobId, nodeId, judged) => {
+          const path = `${nodeId}/answer.json`;
+          if (judged === 'frames') return file(jobId, path, FrameAnswerSchema);
+          const answer = file(jobId, path, AnswerSchema);
+          if (judged === 'script') return answer;
           return Effect.all([answer, file(jobId, `${nodeId}/loop.json`, LoopResultSchema)], {
             concurrency: 'unbounded',
           }).pipe(Effect.map(([scored, loop]) => ({ ...scored, loop })));

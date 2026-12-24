@@ -95,11 +95,11 @@ sequenceDiagram
     Atoms-->>Canvas: no times and no scores
   else a critic is done
     Atoms->>Service: read, once per critic and measured time
-    Service->>Api: request GET answer.json, and loop.json for a looping critic
+    Service->>Api: request GET answer.json, and loop.json for a looping script critic
     Api->>Route: fetch
     Route->>Store: read
     alt read
-      Store-->>Atoms: score, notes, rounds
+      Store-->>Atoms: score, notes and rounds, or a verdict per frame
       Atoms-->>Canvas: the score on the step, the answer in its panel
     else ApiError, ApiDecodeError or ApiUnreachable
       Atoms-->>Canvas: no score, nothing is blocked

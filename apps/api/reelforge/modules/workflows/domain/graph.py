@@ -103,6 +103,10 @@ def loops(workflow: Draft) -> list[Loop]:
     ]
 
 
+def script_critics(workflow: Draft) -> set[str]:
+    return {loop.critic for loop in loops(workflow) if workflow.node(loop.writer).type == "script"}
+
+
 def reaches(workflow: Draft, start: str, goal: str) -> bool:
     seen, stack = set(), [start]
     while stack:

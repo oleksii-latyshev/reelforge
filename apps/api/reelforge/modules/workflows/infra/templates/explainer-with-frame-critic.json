@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "name": "Explainer with frame critic",
+  "nodes": [
+    { "id": "topic", "type": "topic", "params": {}, "position": { "x": 0, "y": 200 } },
+    { "id": "script", "type": "script", "params": {}, "position": { "x": 240, "y": 200 } },
+    { "id": "keyframes", "type": "keyframes", "params": {}, "position": { "x": 480, "y": 80 } },
+    {
+      "id": "frame-critic",
+      "type": "frame-critic",
+      "params": {},
+      "position": { "x": 720, "y": -40 }
+    },
+    { "id": "depth", "type": "depth", "params": {}, "position": { "x": 960, "y": 80 } },
+    { "id": "voice", "type": "voice", "params": {}, "position": { "x": 480, "y": 320 } },
+    { "id": "subtitles", "type": "subtitles", "params": {}, "position": { "x": 960, "y": 320 } },
+    { "id": "motion", "type": "motion", "params": {}, "position": { "x": 1200, "y": 80 } },
+    { "id": "assemble", "type": "assemble", "params": {}, "position": { "x": 1440, "y": 200 } }
+  ],
+  "edges": [
+    { "from": "topic.topic", "to": "script.topic" },
+    { "from": "script.script", "to": "keyframes.script" },
+    { "from": "script.script", "to": "frame-critic.script" },
+    { "from": "keyframes.images", "to": "frame-critic.images" },
+    { "from": "frame-critic.notes", "to": "keyframes.notes", "max_rounds": 3 },
+    { "from": "script.script", "to": "depth.script" },
+    { "from": "keyframes.images", "to": "depth.images" },
+    { "from": "script.script", "to": "voice.script" },
+    { "from": "script.script", "to": "subtitles.script" },
+    { "from": "voice.audio", "to": "subtitles.audio" },
+    { "from": "script.script", "to": "motion.script" },
+    { "from": "keyframes.images", "to": "motion.images" },
+    { "from": "depth.depth", "to": "motion.depth" },
+    { "from": "voice.audio", "to": "motion.audio" },
+    { "from": "script.script", "to": "assemble.script" },
+    { "from": "motion.clips", "to": "assemble.clips" },
+    { "from": "voice.audio", "to": "assemble.audio" },
+    { "from": "subtitles.words", "to": "assemble.words" }
+  ]
+}
