@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react';
 import '@xyflow/react/dist/base.css';
 import type { Step } from '@/core/api';
 import { type Arrow, join, type NodeType, type Workflow } from '@/core/workflow-draft';
-import { isPhone } from '../../helpers/viewport';
+import { isPhone, MAX_ZOOM } from '../../helpers/viewport';
 import type { Critique } from '../../services/critique-schemas';
 import type { FullScreenState } from '../../services/full-screen';
 import { CanvasArrow } from '../canvas-arrow';
@@ -132,7 +132,7 @@ function Flow(props: Props) {
       ariaLabelConfig={labels(edits !== null)}
       className="light flow-tokens font-sans"
       minZoom={0.3}
-      maxZoom={1.5}
+      maxZoom={MAX_ZOOM}
       snapToGrid
       snapGrid={[20, 20]}
       nodesDraggable={byHand}

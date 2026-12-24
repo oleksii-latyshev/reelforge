@@ -1,5 +1,7 @@
+import { useAtomValue } from '@effect/atom-react';
 import { Panel, useReactFlow, useViewportStore } from '@xyflow/react';
 import { useEffect } from 'react';
+import { canvasVersionAtom } from '@/core/workflow-draft';
 import { ToolButton } from '@/shared/ui/tool-button';
 import { fitViewport, freeArea, reveal } from '../../helpers/viewport';
 import type { FullScreenState } from '../../services/full-screen';
@@ -16,6 +18,7 @@ type Props = {
 
 export function ZoomBar({ nodes, height, selected, fitted, fullScreen, onFullScreen }: Props) {
   const { zoomIn, zoomOut, getViewport, setViewport } = useReactFlow();
+  const opened = useAtomValue(canvasVersionAtom);
   const zoom = useViewportStore((state) => state.transform[2]);
   const canvasWidth = useViewportStore((state) => state.width);
   const canvasHeight = useViewportStore((state) => state.height);
@@ -27,7 +30,7 @@ export function ZoomBar({ nodes, height, selected, fitted, fullScreen, onFullScr
   // biome-ignore lint/correctness/useExhaustiveDependencies: a status update must not move the graph.
   useEffect(() => {
     if (canvasWidth > 0 && canvasHeight > 0) showAll();
-  }, [canvasWidth, canvasHeight, fitted]);
+  }, [canvasWidth, canvasHeight, fitted, opened]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new selection moves the graph.
   useEffect(() => {

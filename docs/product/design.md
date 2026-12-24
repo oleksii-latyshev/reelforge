@@ -103,10 +103,12 @@ numbers below are the pull requests of the [roadmap's list](roadmap.md#stage-11-
   stay free for the arrow.
 - A connection that a longer path already implies is hidden: the script goes to six steps, and
   drawing all of it hides the order. Selecting a step draws every connection it has, in `action`.
-- The whole graph fits the canvas when it opens. Below 70 % its text is too small to read, so on a
-  phone the canvas opens at the first step and is panned.
+- The whole graph fits the canvas when it or another workflow opens, enlarged up to 150 % when there
+  is room. Below 70 % its text is too small to read, so on a phone the canvas opens at the first
+  step and is panned.
 - Drag or scroll pans, pinch zooms. The bar at the bottom left has zoom out, the scale, zoom in,
-  Fit and Full screen. The bar at the top left has Add, Undo, Redo and Tidy up; it is gone while the job runs.
+  Fit and Full screen. The bar at the top left has Add, Undo, Redo and Tidy up; it is gone while
+  the job runs.
 - Full screen shows the canvas alone, with its bars and panels, and fits the graph to the new size.
   Exit full screen or Escape closes it. The button is hidden where the browser has no full screen.
 

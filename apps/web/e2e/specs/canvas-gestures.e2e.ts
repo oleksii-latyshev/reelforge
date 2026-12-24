@@ -154,3 +154,15 @@ test('leaving the full screen with the browser brings the button back', async ({
 
   await expect(canvas.fullScreenButton).toBeVisible();
 });
+
+test('another workflow is fitted to the canvas when it opens', async ({ workflowPage }) => {
+  const { canvas, dialog } = workflowPage;
+  await workflowPage.openWorkflows();
+  await dialog.openWorkflow('Explainer with both critics');
+  await expect(canvas.step('Frame critic')).toBeVisible();
+  const opened = await canvas.step('Frame critic').boundingBox();
+
+  await canvas.zoom('Fit');
+
+  expect(await canvas.step('Frame critic').boundingBox()).toEqual(opened);
+});

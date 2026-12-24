@@ -8,7 +8,7 @@
       "params": {},
       "position": {
         "x": 0,
-        "y": 240
+        "y": 80
       }
     },
     {
@@ -16,8 +16,8 @@
       "type": "script",
       "params": {},
       "position": {
-        "x": 240,
-        "y": 160
+        "x": 0,
+        "y": 240
       }
     },
     {
@@ -27,8 +27,8 @@
         "pass_score": 9
       },
       "position": {
-        "x": 240,
-        "y": 320
+        "x": 0,
+        "y": 400
       }
     },
     {
@@ -36,7 +36,7 @@
       "type": "review",
       "params": {},
       "position": {
-        "x": 480,
+        "x": 240,
         "y": 240
       }
     },
@@ -45,8 +45,8 @@
       "type": "keyframes",
       "params": {},
       "position": {
-        "x": 720,
-        "y": 40
+        "x": 480,
+        "y": 0
       }
     },
     {
@@ -54,8 +54,8 @@
       "type": "frame-critic",
       "params": {},
       "position": {
-        "x": 720,
-        "y": 200
+        "x": 480,
+        "y": 160
       }
     },
     {
@@ -63,8 +63,8 @@
       "type": "depth",
       "params": {},
       "position": {
-        "x": 960,
-        "y": 40
+        "x": 720,
+        "y": 0
       }
     },
     {
@@ -72,8 +72,8 @@
       "type": "voice",
       "params": {},
       "position": {
-        "x": 720,
-        "y": 440
+        "x": 480,
+        "y": 320
       }
     },
     {
@@ -81,8 +81,8 @@
       "type": "subtitles",
       "params": {},
       "position": {
-        "x": 960,
-        "y": 440
+        "x": 480,
+        "y": 480
       }
     },
     {
@@ -90,8 +90,8 @@
       "type": "motion",
       "params": {},
       "position": {
-        "x": 1200,
-        "y": 40
+        "x": 720,
+        "y": 160
       }
     },
     {
@@ -99,8 +99,8 @@
       "type": "assemble",
       "params": {},
       "position": {
-        "x": 1440,
-        "y": 240
+        "x": 720,
+        "y": 320
       }
     }
   ],
@@ -194,59 +194,19 @@
   ],
   "notes": [
     {
-      "id": "start",
-      "text": "Start here: one sentence about the topic is enough.",
-      "position": {
-        "x": 0,
-        "y": 340
-      }
-    },
-    {
-      "id": "script-loop",
-      "text": "The critic scores the script and sends notes back, up to 3 times.",
+      "id": "critics",
+      "text": "Two critics check the work and send the weak parts back.",
       "position": {
         "x": 240,
-        "y": 420
+        "y": 80
       }
     },
     {
       "id": "your-turn",
-      "text": "The run stops here for you. Nothing is drawn until you approve the script.",
+      "text": "You approve the script before anything is drawn.",
       "position": {
-        "x": 480,
-        "y": 340
-      }
-    },
-    {
-      "id": "frame-loop",
-      "text": "The frame critic looks at every picture. Only the weak ones are drawn again.",
-      "position": {
-        "x": 720,
-        "y": -100
-      }
-    },
-    {
-      "id": "camera",
-      "text": "Depth tells near from far, so the camera can move through a still picture.",
-      "position": {
-        "x": 1080,
-        "y": -100
-      }
-    },
-    {
-      "id": "memory",
-      "text": "One heavy model at a time is in memory, so all of this fits on a 16 GB Mac.",
-      "position": {
-        "x": 720,
-        "y": 540
-      }
-    },
-    {
-      "id": "video",
-      "text": "Clips, voice and captions become one vertical video.",
-      "position": {
-        "x": 1440,
-        "y": 340
+        "x": 240,
+        "y": 360
       }
     }
   ]

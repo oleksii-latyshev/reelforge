@@ -26,10 +26,10 @@ function apply(context: Atom.WriteContext<null>, next: Replacement): void {
   switch (next.kind) {
     case 'canvas': {
       const jobTopic = context.get(jobTopicAtom);
-      context.set(canvasVersionAtom, context.get(canvasVersionAtom) + 1);
       context.set(savedAtom, next.saved);
       context.set(editsAtom, restart(context.get(editsAtom), next.workflow, jobTopic));
       context.set(newVideoAtom, null);
+      context.set(canvasVersionAtom, context.get(canvasVersionAtom) + 1);
       return;
     }
     case 'new-video':
