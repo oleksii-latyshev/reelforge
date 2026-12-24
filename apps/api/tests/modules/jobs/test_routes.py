@@ -1,6 +1,7 @@
 import json
 import sqlite3
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -246,3 +247,28 @@ def test_a_rerun_queues_a_finished_job_from_the_step(
         "motion",
         "assemble",
     ]
+
+
+def test_a_rerun_without_readable_metrics_is_refused_and_deletes_nothing(
+    client: TestClient, store: SqliteJobStore, jobs: Path
+) -> None:
+    job_id = create(client)
+    store.finish(job_id, "done")
+    clip = jobs / job_id / "motion" / "clip-01.mp4"
+    clip.parent.mkdir(parents=True)
+    clip.write_bytes(b"clip")
+    metrics = jobs / job_id / "metrics.json"
+    metrics.write_text('{"steps": {')
+
+    response = client.post(f"/api/jobs/{job_id}/steps/motion/rerun")
+
+    assert (response.status_code, response.json()) == (
+        409,
+        {
+            "code": "job_metrics_unavailable",
+            "message": "The metrics.json file of this job is damaged, so its steps cannot be run "
+            "again. Make a new video from the topic.",
+        },
+    )
+    assert client.get(f"/api/jobs/{job_id}").json()["status"] == "done"
+    assert (clip.read_bytes(), metrics.read_text()) == (b"clip", '{"steps": {')

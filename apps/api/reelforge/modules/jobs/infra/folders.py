@@ -4,7 +4,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from reelforge.modules.jobs.domain import Scene
-from reelforge.modules.jobs.errors import JobScriptUnavailableError
+from reelforge.modules.jobs.errors import JobMetricsUnavailableError, JobScriptUnavailableError
 from reelforge.modules.steps import Script, keyframe_path, read_script, script_path
 from reelforge.modules.workflows import (
     JobError,
@@ -89,7 +89,10 @@ class JobFolders:
             raise JobScriptUnavailableError(str(error)) from error
 
     def start_over(self, job_id: str, node_ids: Iterable[str]) -> None:
-        start_over(self._jobs / job_id, node_ids)
+        try:
+            start_over(self._jobs / job_id, node_ids)
+        except JobError as error:
+            raise JobMetricsUnavailableError(str(error)) from error
 
     def resolve_file(self, job_id: str, path: str) -> Path | None:
         root = (self._jobs / job_id).resolve()

@@ -23,6 +23,7 @@ from reelforge.modules.jobs.errors import (
     ElevenLabsKeyMissingError,
     JobFileNotFoundError,
     JobHasNoScriptError,
+    JobMetricsUnavailableError,
     JobNotAwaitingReviewError,
     JobNotFoundError,
     JobNotRetryableError,
@@ -88,7 +89,12 @@ def add_commands(router: APIRouter, service: JobService) -> None:
     @router.post(
         "/{job_id}/steps/{name}/rerun",
         status_code=HTTPStatus.ACCEPTED,
-        responses=error_responses(JobNotFoundError, StepNotFoundError, JobStillRunningError),
+        responses=error_responses(
+            JobNotFoundError,
+            StepNotFoundError,
+            JobStillRunningError,
+            JobMetricsUnavailableError,
+        ),
     )
     def rerun(job_id: str, name: str) -> JobModel:
         return JobModel.of_job(service.rerun_step(job_id, name))

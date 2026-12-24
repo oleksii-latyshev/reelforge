@@ -79,6 +79,11 @@ class JobScriptUnavailableError(JobsError):
     status: ClassVar[HTTPStatus] = HTTPStatus.CONFLICT
 
 
+class JobMetricsUnavailableError(JobsError):
+    code: ClassVar[ErrorCode] = "job_metrics_unavailable"
+    status: ClassVar[HTTPStatus] = HTTPStatus.CONFLICT
+
+
 class SceneNotFoundError(JobsError):
     code: ClassVar[ErrorCode] = "scene_not_found"
     status: ClassVar[HTTPStatus] = HTTPStatus.NOT_FOUND

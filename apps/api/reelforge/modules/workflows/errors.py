@@ -79,6 +79,14 @@ class SceneMissingError(JobError):
         super().__init__(f"Scene {number} does not exist; the script has scenes 1 to {count}.")
 
 
+class JobMetricsUnreadableError(JobError):
+    def __init__(self) -> None:
+        super().__init__(
+            "The metrics.json file of this job is damaged, so its steps cannot be run again. "
+            "Make a new video from the topic."
+        )
+
+
 class AwaitingReviewError(Exception):
     def __init__(self, node_id: str) -> None:
         super().__init__(f"Step '{node_id}' waits for the user to approve the script.")
