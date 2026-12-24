@@ -17,6 +17,7 @@ const ErrorCodeSchema = bindingSchema<ErrorCode>()(
     'job_still_running',
     'job_has_no_script',
     'job_script_unavailable',
+    'job_metrics_unavailable',
     'scene_not_found',
     'step_not_found',
     'job_file_not_found',

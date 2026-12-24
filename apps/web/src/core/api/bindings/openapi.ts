@@ -346,7 +346,7 @@ export interface components {
             max_rounds?: number | null;
         };
         /** @enum {string} */
-        ErrorCode: "saved_workflow_not_found" | "workflow_name_taken" | "workflow_not_keepable" | "request_not_valid" | "job_not_found" | "job_workflow_not_valid" | "job_workflow_unavailable" | "elevenlabs_key_missing" | "job_not_retryable" | "job_not_awaiting_review" | "job_still_running" | "job_has_no_script" | "job_script_unavailable" | "scene_not_found" | "step_not_found" | "job_file_not_found" | "workflow_file_too_large" | "workflow_file_not_valid";
+        ErrorCode: "saved_workflow_not_found" | "workflow_name_taken" | "workflow_not_keepable" | "request_not_valid" | "job_not_found" | "job_workflow_not_valid" | "job_workflow_unavailable" | "elevenlabs_key_missing" | "job_not_retryable" | "job_not_awaiting_review" | "job_still_running" | "job_has_no_script" | "job_script_unavailable" | "job_metrics_unavailable" | "scene_not_found" | "step_not_found" | "job_file_not_found" | "workflow_file_too_large" | "workflow_file_not_valid";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */

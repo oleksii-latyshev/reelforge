@@ -199,8 +199,9 @@ Bodies are JSON with snake_case keys. The schemas are Pydantic models in `reelfo
   `failed`.
 - `POST /api/jobs/{id}/steps/{name}/rerun` answers `202` with the job, now `queued`, with that step
   and every step after it `pending` and their files deleted
-  ([what is redone](pipeline.md#run-again-from-a-step)). `409` if the job is not `done` or `failed`;
-  `404` if the workflow has no such step. The topic is not a step.
+  ([what is redone](pipeline.md#run-again-from-a-step)). `409` if the job is not `done` or `failed`,
+  or if its `metrics.json` is damaged, and then nothing is deleted; `404` if the workflow has no such
+  step. The topic is not a step.
 - `POST /api/jobs/{id}/review` approves the script as it is now ([review](pipeline.md#review)) and
   answers `202` with the job, now `queued`, its review `pending`; `409` if the job is not `waiting`.
 - `GET /api/jobs/{id}/files/{path}` serves a file inside the job's folder; a missing file or a path
