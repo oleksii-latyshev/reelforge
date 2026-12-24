@@ -27,6 +27,10 @@ export class StepPanel {
     return this.page.getByRole('checkbox', { name: /Send the notes back to/ });
   }
 
+  get rerunButton() {
+    return this.page.getByRole('button', { name: 'Run again from here' });
+  }
+
   get deleteStepButton() {
     return this.page.getByRole('button', { name: 'Delete step' });
   }

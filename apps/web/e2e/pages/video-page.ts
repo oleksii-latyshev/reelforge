@@ -19,6 +19,36 @@ export class VideoPage {
     return this.page.getByRole('button', { name: 'Generate video' });
   }
 
+  get videos() {
+    return this.page.getByRole('region', { name: 'Videos' });
+  }
+
+  video(topic: string) {
+    return this.videos.getByRole('button', { name: topic });
+  }
+
+  mode(name: 'One topic' | 'Several topics') {
+    return this.page.getByRole('button', { name, exact: true });
+  }
+
+  get topics() {
+    return this.page.getByRole('textbox', { name: 'Topics' });
+  }
+
+  get queueButton() {
+    return this.page.getByRole('button', { name: /^Queu/ });
+  }
+
+  get queuedStatus() {
+    return this.page.getByRole('status').filter({ hasText: /queued/ });
+  }
+
+  async queue(lines: string): Promise<void> {
+    await this.mode('Several topics').click();
+    await this.topics.fill(lines);
+    await this.queueButton.click();
+  }
+
   get progress() {
     return this.page.getByRole('region', { name: 'Progress' });
   }

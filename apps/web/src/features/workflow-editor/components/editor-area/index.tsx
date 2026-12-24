@@ -147,6 +147,7 @@ export function EditorArea({ canvas, job, loaded }: Props) {
       )}
       <SelectedPanel
         canvas={canvas}
+        job={job}
         loaded={loaded}
         steps={steps}
         critiques={critiques}

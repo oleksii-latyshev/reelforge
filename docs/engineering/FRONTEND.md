@@ -126,7 +126,7 @@ core/
     error-message/                 the text shown for an API failure
   job-events/                      the server-sent event stream of one job (Scope-managed)
   current-job/                     the job on screen, for both screens: atoms that open, create,
-                                   retry, approve, regenerate and follow it, and the job's words
+                                   retry, approve, regenerate, rerun and follow it, and the job's words
   workflow-draft/                  the workflow on the canvas, shared by editor, library and run:
                                    graph rules, edits and history, the API check, the leave gate,
                                    and the services for workflows, so features build atoms on it

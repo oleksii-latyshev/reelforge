@@ -25,7 +25,9 @@ Made with local models (FLUX.1 schnell drew the pictures) and no manual step on 
   when you pick it and set its key ([providers](docs/architecture/providers.md))
 - **Fits in 16 GB**: one heavy model in memory at a time
   ([benchmarks](docs/engineering/benchmarks.md))
-- **Resumable jobs**: a failed job resumes from the failed step; one scene can be drawn again
+- **Resumable jobs**: a failed job resumes from the failed step; one scene can be drawn again, or the
+  video made again from any step on
+- **Several topics at once**: they wait in a queue and run one after another
 - **Your own workflow**: the steps are a graph you can edit, save and share as a JSON file
 - **Agents**: a critic sends the script back up to 3 times and its notes drive the rewrite, though
   its score is not yet a reliable signal ([critic scores](docs/engineering/benchmarks.md#critic-scores));

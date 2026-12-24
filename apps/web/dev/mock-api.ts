@@ -3,29 +3,18 @@ import type { ViteDevServer } from 'vite';
 import type { JobModel as Job, StepModel as Step } from '../src/core/api/bindings/openapi';
 import { isFinal } from '../src/core/api/job-status.js';
 import type { Workflow } from '../src/core/workflow-draft/types';
-import { critiqueFile, firstRound, nextRound, RESUMES_FROM, startStatus } from './mock-critic.js';
+import { critiqueFile, nextRound, RESUMES_FROM, startStatus } from './mock-critic.js';
 import { readBody, send, sendError, sendNoJob, write } from './mock-http.js';
+import { batchRoutes, type MockJob, newJob, rerun, SCENES } from './mock-jobs.js';
 import { keyframeSvg, renderTestVideo } from './mock-media.js';
 import { refusal } from './mock-regenerate.js';
 import { savedWorkflows } from './mock-saved.js';
-import { stepsOf, workflowRoute } from './mock-workflow.js';
+import { workflowRoute } from './mock-workflow.js';
 
 const TICK_MS = 300;
-const SCENES = 6;
-const SCENE_STEPS = new Set(['keyframes', 'depth', 'voice', 'subtitles', 'motion']);
 const KEYFRAME_FILE = /^keyframes\/scene-(\d\d)\.png$/;
 const VOICE_ERROR =
   'Kokoro could not load its voice model. Run uv sync --extra local and press Retry.';
-
-type MockJob = {
-  job: Job;
-  workflow: Workflow | undefined;
-  failOnce: boolean;
-  streams: Set<ServerResponse>;
-  timer: NodeJS.Timeout | null;
-  ticks: number;
-  versions: number;
-};
 
 const EMPTY_TOPIC = 'The topic is empty. Enter a topic and try again.';
 
@@ -44,7 +33,7 @@ export function serveMockApi(server: ViteDevServer): void {
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const path = new URL(req.url ?? '/', 'http://mock').pathname;
     const [, resource, id, ...rest] = path.split('/');
-    if (resource === 'jobs' && !id && req.method === 'POST') return create(req, res);
+    if (resource === 'jobs' && (!id || id === 'batch')) return collection(id, req, res);
     if (resource === 'workflows' && id !== 'templates') return saved(id, req, res);
     const mock = resource === 'jobs' && id ? jobs.get(id) : undefined;
     const workflow = workflowRoute(path, mock?.job, mock?.workflow);
@@ -55,20 +44,55 @@ export function serveMockApi(server: ViteDevServer): void {
     sendNoJob(res);
   }
 
+  const batches = batchRoutes({ jobs, queue });
+
+  function queue(topic: string, workflow: Workflow | undefined): Job {
+    const mock = newJob(topic, workflow);
+    jobs.set(mock.job.id, mock);
+    run(mock);
+    return mock.job;
+  }
+
+  function collection(
+    id: string | undefined,
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> | void {
+    if (id === 'batch') return batches.create(req, res);
+    if (req.method === 'POST') return create(req, res);
+    batches.list(res);
+  }
+
   async function jobRoute(
     mock: MockJob,
     req: IncomingMessage,
     res: ServerResponse,
     [action, ...file]: string[],
   ): Promise<void> {
-    if (!action && req.method === 'GET') send(res, 200, mock.job);
+    if (req.method === 'POST') await act(mock, req, res, action, file);
+    else if (!action) send(res, 200, mock.job);
     else if (action === 'events') openStream(mock, res);
-    else if (req.method === 'POST' && (action === 'retry' || action === 'review')) {
-      resume(mock, res, RESUMES_FROM[action]);
-    } else if (action === 'scenes' && file[1] === 'regenerate' && req.method === 'POST') {
+    else if (action === 'files') await sendFile(mock, file.join('/'), res);
+    else sendMissing(res);
+  }
+
+  async function act(
+    mock: MockJob,
+    req: IncomingMessage,
+    res: ServerResponse,
+    action: string | undefined,
+    file: string[],
+  ): Promise<void> {
+    if (action === 'retry' || action === 'review') resume(mock, res, RESUMES_FROM[action]);
+    else if (action === 'scenes' && file[1] === 'regenerate') {
       await regenerate(mock, Number(file[0]), req, res);
-    } else if (action === 'files') await sendFile(mock, file.join('/'), res);
-    else sendError(res, 404, 'job_file_not_found', 'This file does not exist.');
+    } else if (action === 'steps' && file[1] === 'rerun') {
+      if (rerun(mock.job, file[0] ?? '', res)) run(mock);
+    } else sendMissing(res);
+  }
+
+  function sendMissing(res: ServerResponse): void {
+    sendError(res, 404, 'job_file_not_found', 'This file does not exist.');
   }
 
   async function sendFile(mock: MockJob, file: string, res: ServerResponse): Promise<void> {
@@ -85,10 +109,7 @@ export function serveMockApi(server: ViteDevServer): void {
     if (!topic) {
       return sendError(res, 422, 'request_not_valid', EMPTY_TOPIC);
     }
-    const mock = newJob(topic, body.workflow);
-    jobs.set(mock.job.id, mock);
-    run(mock);
-    send(res, 201, mock.job);
+    send(res, 201, queue(topic, body.workflow));
   }
 
   function resume(mock: MockJob, res: ServerResponse, from: 'failed' | 'waiting'): void {
@@ -135,36 +156,6 @@ export function serveMockApi(server: ViteDevServer): void {
     }
     run(mock);
     send(res, 202, job);
-  }
-
-  function newJob(topic: string, workflow: Workflow | undefined): MockJob {
-    const steps: Step[] = stepsOf(workflow).map(({ id, type }) => ({
-      name: id,
-      status: 'pending',
-      scenes_done: 0,
-      scenes_total: SCENE_STEPS.has(type) ? SCENES : null,
-      seconds: null,
-      peak_memory_mb: null,
-      error: null,
-      round: firstRound(workflow, id),
-    }));
-    const job: Job = {
-      id: crypto.randomUUID().slice(0, 8),
-      topic,
-      status: 'queued',
-      steps,
-      scenes: [],
-      video: null,
-    };
-    return {
-      job,
-      workflow,
-      failOnce: topic.toLowerCase().includes('fail'),
-      streams: new Set(),
-      timer: null,
-      ticks: 0,
-      versions: 0,
-    };
   }
 
   function run(mock: MockJob): void {

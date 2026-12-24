@@ -1,7 +1,9 @@
 import type { ServerResponse } from 'node:http';
 import type {
+  BatchRequest,
   JobModel,
   JobRequest,
+  JobSummary,
   SceneModel,
   StepModel,
   Workflow,
@@ -19,6 +21,7 @@ type Entry = {
 
 export type Regeneration = { id: string; scene: number; body: unknown };
 
+const CREATED_AT = '2026-01-01T00:00:00Z';
 const FINAL = ['done', 'failed', 'waiting'];
 const RECONNECT_MS = 100;
 const KEYFRAME =
@@ -29,6 +32,10 @@ function send(stream: ServerResponse, event: string, data: unknown): void {
   stream.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
+function summaryOf({ id, topic, status, video }: JobModel): JobSummary {
+  return { id, topic, status, video, created_at: CREATED_AT };
+}
+
 function noJob(): Reply {
   return refusal(404, 'job_not_found', 'This job does not exist. Start a new video.');
 }
@@ -37,6 +44,8 @@ export class FakeJobs {
   readonly requests: JobRequest[] = [];
   readonly retried: string[] = [];
   readonly approved: string[] = [];
+  readonly rerun: string[] = [];
+  readonly batches: BatchRequest[] = [];
   readonly regenerated: Regeneration[] = [];
   readonly #entries = new Map<string, Entry>();
 
@@ -126,7 +135,8 @@ export class FakeJobs {
 
   handle(call: Call): Reply | null {
     const [, id, action, ...rest] = call.segments;
-    if (!id) return call.method === 'POST' ? this.#create(call) : null;
+    if (!id) return call.method === 'POST' ? this.#create(call) : this.#list();
+    if (id === 'batch' && call.method === 'POST') return this.#createBatch(call);
     const entry = this.#entries.get(id);
     if (!entry) return noJob();
     if (call.method === 'GET') return this.#read(entry, action, rest);
@@ -148,10 +158,30 @@ export class FakeJobs {
   #create(call: Call): Reply {
     const request = parsed(call) as JobRequest;
     this.requests.push(request);
-    const workflow = (request.workflow as Workflow | undefined) ?? aWorkflow();
+    return json(201, this.#queue(request.topic, request.workflow as Workflow | undefined));
+  }
+
+  #createBatch(call: Call): Reply {
+    const request = parsed(call) as BatchRequest;
+    this.batches.push(request);
+    const workflow = request.workflow as Workflow | undefined;
+    return json(
+      201,
+      request.topics.map((topic) => summaryOf(this.#queue(topic, workflow))),
+    );
+  }
+
+  #queue(topic: string, workflow: Workflow = aWorkflow()): JobModel {
     const id = `job-${this.#entries.size + 1}`;
-    const job = aJob({ id, topic: request.topic, steps: stepsOf(workflow) });
-    return json(201, this.add(job, workflow));
+    return this.add(aJob({ id, topic, steps: stepsOf(workflow) }), workflow);
+  }
+
+  #list(): Reply {
+    const newestFirst = [...this.#entries.values()].reverse();
+    return json(
+      200,
+      newestFirst.map(({ job }) => summaryOf(job)),
+    );
   }
 
   #read(entry: Entry, action: string | undefined, rest: string[]): Reply | null {
@@ -163,6 +193,7 @@ export class FakeJobs {
 
   #act(entry: Entry, action: string | undefined, rest: string[], call: Call): Reply | null {
     if (action === 'retry') return this.#retry(entry);
+    if (action === 'steps' && rest[1] === 'rerun') return this.#rerunFrom(entry, rest[0] ?? '');
     if (action === 'review') return this.#approve(entry);
     if (action === 'scenes' && rest[1] === 'regenerate') {
       return this.#regenerate(entry, Number(rest[0]), call);
@@ -194,6 +225,20 @@ export class FakeJobs {
     job.status = 'queued';
     for (const step of job.steps.filter(({ status }) => status === 'failed')) {
       Object.assign(step, { status: 'pending', error: null, scenes_done: 0 });
+    }
+    return json(202, job);
+  }
+
+  #rerunFrom({ job }: Entry, name: string): Reply {
+    const from = job.steps.findIndex((step) => step.name === name);
+    if (from === -1) return refusal(404, 'step_not_found', 'This job has no such step.');
+    if (job.status !== 'done' && job.status !== 'failed') {
+      return refusal(409, 'job_still_running', 'The video is still being made.');
+    }
+    this.rerun.push(name);
+    Object.assign(job, { status: 'queued', video: null });
+    for (const step of job.steps.slice(from)) {
+      Object.assign(step, { status: 'pending', error: null, seconds: null, peak_memory_mb: null });
     }
     return json(202, job);
   }

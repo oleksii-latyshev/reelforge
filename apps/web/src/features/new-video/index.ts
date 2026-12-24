@@ -1,1 +1,1 @@
-export { TopicForm } from './components/topic-form';
+export { NewVideoCard } from './components/new-video-card';
