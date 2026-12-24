@@ -65,7 +65,7 @@ on recorded responses ([providers](../architecture/providers.md)).
 
 ## Stage 8 — AI video for selected scenes
 
-LTX-Video through ComfyUI for scenes the script marks as `motion: video`.
+LTX-2.3 on MLX for scenes the script marks as `motion: video`.
 
 - **Done when:** the time per scene is measured. If it is unacceptable, the stage stays optional
   and the README presents it as an experiment.

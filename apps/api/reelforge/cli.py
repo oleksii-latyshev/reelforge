@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument(
             "--video",
             action="store_true",
-            help="render `motion: video` scenes with LTX-Video in ComfyUI (experimental, slow)",
+            help="render `motion: video` scenes with LTX-2.3 (slow, minutes per scene)",
         )
     args = parser.parse_args(argv)
 

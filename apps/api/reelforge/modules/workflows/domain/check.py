@@ -15,7 +15,7 @@ MEASURED_GB = {
     "kokoro": 4.3,
     "whisper": 3.2,
     "parallax": 2.1,
-    "ltx-video": 9.8,
+    "ltx-video": 9.2,
     "assemble": 1.7,
 }
 

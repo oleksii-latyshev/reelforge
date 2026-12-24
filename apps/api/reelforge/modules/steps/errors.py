@@ -72,7 +72,7 @@ class VideoMotionNotEnabledError(MotionError):
     def __init__(self, number: int) -> None:
         super().__init__(
             f"Scene {number} asks for motion 'video'; run with --video to render it with "
-            "LTX-Video (experimental), or set it to 'parallax' in script.json."
+            "LTX-2.3 (slow), or set it to 'parallax' in script.json."
         )
 
 

@@ -3,7 +3,6 @@ from importlib import import_module
 from typing import Any, Literal
 
 from reelforge.core import ELEVENLABS_KEY, FAL_KEY, REPLICATE_KEY, Settings
-from reelforge.modules.steps import server_stopped
 from reelforge.modules.workflows.infra.video_prompts import scene_prompts
 
 Providers = Mapping[str, Callable[[], Any]]
@@ -69,13 +68,8 @@ def elevenlabs(settings: Settings) -> Callable[[], object]:
     return make
 
 
-def ltx_video(settings: Settings) -> Callable[[], object]:
-    def make() -> object:
-        return adapter("local.ltx_video", "LtxVideoProvider")(
-            scene_prompts, settings.comfyui_home, stopped=server_stopped
-        )
-
-    return make
+def ltx_video() -> object:
+    return adapter("local.ltx_video", "LtxVideoProvider")(scene_prompts)
 
 
 def default_providers(settings: Settings) -> dict[str, Callable[[], Any]]:
@@ -94,5 +88,5 @@ def default_providers(settings: Settings) -> dict[str, Callable[[], Any]]:
         "fal-kling": fal_motion(settings, "kling"),
         "fal-veo": fal_motion(settings, "veo"),
         "replicate-kling": replicate_kling(settings),
-        "ltx-video": ltx_video(settings),
+        "ltx-video": ltx_video,
     }

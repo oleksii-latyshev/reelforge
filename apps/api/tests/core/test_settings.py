@@ -9,7 +9,6 @@ def test_an_empty_environment_gives_the_defaults() -> None:
 
     assert settings.jobs == DEFAULT_JOBS
     assert settings.api_url == DEFAULT_API_URL
-    assert settings.comfyui_home == Path.home() / "ComfyUI"
     assert settings.keys == {}
     assert (settings.webhook_url, settings.webhook_secret, settings.macos_notify) == (
         None,
@@ -23,7 +22,6 @@ def test_the_environment_sets_every_field() -> None:
         {
             "REELFORGE_JOBS": "/data/jobs",
             "REELFORGE_API_URL": "http://api:9000",
-            "REELFORGE_COMFYUI": "/opt/comfy",
             "FAL_KEY": "fal",
             "REPLICATE_API_TOKEN": "",
             "UNRELATED": "x",
@@ -35,7 +33,6 @@ def test_the_environment_sets_every_field() -> None:
 
     assert settings.jobs == Path("/data/jobs")
     assert settings.api_url == "http://api:9000"
-    assert settings.comfyui_home == Path("/opt/comfy")
     assert settings.keys == {"FAL_KEY": "fal"}
     assert (settings.webhook_url, settings.webhook_secret, settings.macos_notify) == (
         "http://hook",

@@ -123,8 +123,7 @@ are downloaded on first run and keep their own licences:
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | Apache-2.0 |
 | [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) | MIT |
 | [Qwen3 8B](https://huggingface.co/Qwen/Qwen3-8B) | Apache-2.0 |
-| [Gemma 3](https://ai.google.dev/gemma/terms) | Gemma Terms of Use, with a prohibited-use policy |
-| [LTX-Video](https://huggingface.co/Lightricks/LTX-Video) | Per version: Open RAIL-M for 2B 0.9.5, LTXV Open Weights License from 0.9.6 (free below $10M annual revenue); both restrict some uses and require disclosing output as machine-generated |
-| [T5-XXL](https://huggingface.co/google/t5-v1_1-xxl) (LTX-Video's text encoder) | Apache-2.0 |
+| [Gemma 3](https://ai.google.dev/gemma/terms) (LTX-2.3's text encoder) | Gemma Terms of Use, with a prohibited-use policy |
+| [LTX-2.3](https://huggingface.co/Lightricks/LTX-2.3) ([4-bit MLX weights](https://huggingface.co/dgrauet/ltx-2.3-mlx-q4)) | [LTX-2 Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2): free below $10M annual revenue; not for a product that competes with Lightricks; output shared with others must be disclosed as machine-generated |
 
 Check a model's licence before using its output commercially.

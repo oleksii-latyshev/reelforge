@@ -47,6 +47,9 @@ python_version = "3.12"
 
 [[tool.mypy.overrides]]
 module = [
+    "huggingface_hub.*",
+    "ltx_core_mlx.*",
+    "ltx_pipelines_mlx.*",
     "mflux.*",
     "torch.*",
     "transformers.*",
@@ -175,6 +178,8 @@ forbidden_modules = [
     "httpx",
     "sqlite3",
     "ollama",
+    "ltx_core_mlx",
+    "ltx_pipelines_mlx",
     "mlx",
     "mflux",
     "mlx_audio",

@@ -96,8 +96,8 @@ class MotionParams(ProviderParams):
     provider: Literal["parallax", "fal-kling", "fal-veo", "replicate-kling"] = "parallax"
     video: bool = Field(
         default=False,
-        description="Render scenes marked `motion: video` with LTX-Video in ComfyUI "
-        "(experimental, slow); without it such a scene fails the node.",
+        description="Render scenes marked `motion: video` with LTX-2.3 "
+        "(slow, minutes per scene); without it such a scene fails the node.",
     )
 
 

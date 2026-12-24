@@ -16,7 +16,7 @@ apps/api — FastAPI ───── writes ────► SQLite (jobs, steps)
                                          │ claims the next queued job
 apps/api — worker process ───────────────┘
    │  runs pipeline steps in order, one model loaded at a time
-   ├─► local providers: Ollama, mflux, Depth Anything, Kokoro, mlx-whisper, ComfyUI, ffmpeg
+   ├─► local providers: Ollama, mflux, Depth Anything, Kokoro, mlx-whisper, LTX-2.3, ffmpeg
    ├─► cloud providers (opt-in): ElevenLabs; fal and Replicate are fixture-tested only
    ├─► jobs/<job-id>/<step>/  artifacts on disk
    └─► notifications (opt-in): webhook, macOS

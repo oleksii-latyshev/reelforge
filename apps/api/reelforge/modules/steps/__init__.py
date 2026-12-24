@@ -9,7 +9,7 @@ from reelforge.modules.steps.domain.frames import (
 from reelforge.modules.steps.domain.layout import keyframe_path
 from reelforge.modules.steps.domain.models import NoModel, Step, StepMetrics
 from reelforge.modules.steps.domain.progress import OnScene, no_progress
-from reelforge.modules.steps.domain.rendering import PROMPT, camera_move
+from reelforge.modules.steps.domain.rendering import PROMPT
 from reelforge.modules.steps.domain.requests import (
     AgentRequest,
     AssembleRequest,
@@ -35,7 +35,6 @@ from reelforge.modules.steps.infra.documents import (
     write_script,
 )
 from reelforge.modules.steps.infra.files import write_atomic
-from reelforge.modules.steps.infra.memory import server_stopped
 from reelforge.modules.steps.infra.metrics import annotate, read_metrics
 from reelforge.modules.steps.service.agent import run_agent
 from reelforge.modules.steps.service.assemble import run_assemble
@@ -78,7 +77,6 @@ __all__ = [
     "SubtitlesRequest",
     "annotate",
     "best",
-    "camera_move",
     "keyframe_path",
     "no_progress",
     "read_answer",
@@ -96,7 +94,6 @@ __all__ = [
     "run_subtitles",
     "run_voice",
     "script_path",
-    "server_stopped",
     "summary",
     "write_answer",
     "write_atomic",

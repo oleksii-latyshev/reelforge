@@ -20,7 +20,7 @@ reelforge/
 │       │   ├── shared/       # product-agnostic types (JsonValue)
 │       │   └── modules/      # layered modules: jobs, workflows, saved_workflows, steps, providers, notifications, mcp (BACKEND.md)
 │       │       └── providers/infra/
-│       │           ├── local/  # ollama, mflux, depth, kokoro, whisper, parallax, comfyui, ltx
+│       │           ├── local/  # ollama, mflux, depth, kokoro, whisper, parallax, ltx
 │       │           └── cloud/  # elevenlabs, fal, replicate
 │       └── tests/
 │           └── fixtures/     # recorded cloud API responses
@@ -102,8 +102,8 @@ How code is written (principles, layers, style, errors, tooling) is in
 [`CODE_REQUIREMENTS.md`](../../CODE_REQUIREMENTS.md) and the guides beside this file. What is
 specific to this repository's setup:
 
-- Python dependencies that only work on Apple Silicon (MLX, mflux, mlx-audio, mlx-whisper, PyTorch
-  MPS) go into the optional extra `local` of `apps/api/pyproject.toml` with a
+- Python dependencies that only work on Apple Silicon (MLX, mflux, mlx-audio, mlx-whisper,
+  ltx-2-mlx, PyTorch MPS) go into the optional extra `local` of `apps/api/pyproject.toml` with a
   `sys_platform == 'darwin'` marker, and code that imports them lives only in `modules/providers/infra/local/`,
   imported inside the function that loads the model. Their modules are listed under
   `[[tool.mypy.overrides]]` in the root `pyproject.toml`, because CI type-checks without them. A standalone uv script in `apps/api/scripts/` (such as the
@@ -113,6 +113,9 @@ specific to this repository's setup:
   `MemorySaver`). It needs `huggingface-hub` below 2, which keeps `transformers` below 5.27.
 - On Linux `mflux` pins `mlx[cuda13]==0.32.2`, which conflicts with `mlx-audio`'s `mlx>=0.32.4` when
   uv resolves that platform. The root `pyproject.toml` overrides `mlx` for macOS only.
+- `ltx-core-mlx` and `ltx-pipelines-mlx` are not on PyPI, so they come from the `v0.19.0` tag of
+  [ltx-2-mlx](https://github.com/dgrauet/ltx-2-mlx). They share `mlx` and `transformers` with
+  `mflux`. The tag is fixed because `ltx_engine.py` loads the text encoder and its connector itself.
 - `en-core-web-sm` is the spaCy model of Kokoro's English phonemizer (`misaki`). Without it, the
   phonemizer tries to install it with pip.
 - Pipeline steps are tested with fake providers; real models are checked by hand on the Mac and the
@@ -164,36 +167,16 @@ It prints each step as it starts and finishes and writes `jobs/<date-time>/assem
 Other agents, such as Claude Code or Claude Desktop, can make videos through the MCP server
 `reelforge-mcp` ([setup](../architecture/overview.md#mcp-server)).
 
-### ComfyUI for video scenes (optional)
+### LTX-2.3 for video scenes (optional)
 
-Only `--video` needs it ([pipeline](../architecture/pipeline.md#depth-and-motion)).
-It is an experiment: scenes set to `"motion": "video"` in `script.json` get generated motion from
-LTX-Video, at about 3.3 min per clip on an M1 Pro 16 GB against seconds for parallax, and details
-can melt in the first half second ([benchmarks](benchmarks.md#ltx-video)).
-ComfyUI lives outside the repository, by default in `~/ComfyUI` (`REELFORGE_COMFYUI` points
-elsewhere), with its own environment in `.venv`; Reelforge starts it on port 8189 and stops it.
-The server's output goes to `reelforge.log` in that folder.
-
-```bash
-git clone https://github.com/comfyanonymous/ComfyUI ~/ComfyUI
-cd ~/ComfyUI && uv venv --python 3.12 && uv pip install -r requirements.txt
-```
-
-Download two model files, about 16 GB in all:
-
-| File | Folder in ComfyUI | Size | From |
-| --- | --- | --- | --- |
-| `ltxv-2b-0.9.8-distilled.safetensors` | `models/checkpoints` | 6.3 GB | [Lightricks/LTX-Video](https://huggingface.co/Lightricks/LTX-Video) |
-| `t5xxl_fp16.safetensors` | `models/text_encoders` | 9.8 GB | [comfyanonymous/flux_text_encoders](https://huggingface.co/comfyanonymous/flux_text_encoders) |
-
-The fp8 versions of both are smaller but do not run on the Mac GPU (MPS). Then split the
-checkpoint into its diffusion model and VAE, which load one at a time
-([benchmarks](benchmarks.md#ltx-video)); this writes 6.3 GB more, and the checkpoint itself is no
-longer needed afterwards:
-
-```bash
-~/ComfyUI/.venv/bin/python apps/api/scripts/split_ltxv_checkpoint.py ~/ComfyUI
-```
+Only `--video` needs it ([pipeline](../architecture/pipeline.md#depth-and-motion)): scenes set to
+`"motion": "video"` in `script.json` get generated motion from LTX-2.3, in minutes per clip against
+seconds for parallax ([benchmarks](benchmarks.md#ltx-23)). The `local` extra installs its library.
+The first video scene downloads about 28 GB from Hugging Face:
+[dgrauet/ltx-2.3-mlx-q4](https://huggingface.co/dgrauet/ltx-2.3-mlx-q4) (20 GB, only the files the
+distilled model needs) and
+[mlx-community/gemma-3-12b-it-4bit](https://huggingface.co/mlx-community/gemma-3-12b-it-4bit)
+(8 GB).
 
 ## Tests
 

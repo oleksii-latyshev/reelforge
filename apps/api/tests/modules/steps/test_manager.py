@@ -52,17 +52,6 @@ def test_a_server_that_ended_after_pgrep_adds_nothing() -> None:
     assert memory.served_peak(999_999) == 0
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="Linux measures only this process")
-def test_a_server_stopped_during_the_step_still_counts(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(memory, "served_peak", lambda pid: 9 * 1024**3)
-    memory.reset_peak()
-    memory.server_stopped(123)
-
-    assert memory.peak() >= 9 * 1024**3
-    memory.reset_peak()
-    assert memory.stopped_servers == []
-
-
 def test_the_largest_child_process_is_added_to_the_peak(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(memory, "child_peak", lambda: 9 * 1024**3)
 
