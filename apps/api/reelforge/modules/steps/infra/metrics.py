@@ -3,14 +3,15 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from reelforge.modules.steps.domain.models import PEAK_LIMIT, StepMetrics
+from reelforge.core import this_mac
+from reelforge.modules.steps.domain.models import StepMetrics
 from reelforge.modules.steps.infra.files import write_atomic
 
 
 def read_metrics(job_dir: Path) -> dict[str, Any]:
     path = job_dir / "metrics.json"
     if not path.exists():
-        return {"peak_limit_bytes": PEAK_LIMIT, "steps": {}}
+        return {"peak_limit_bytes": this_mac().peak_limit, "steps": {}}
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return data
 

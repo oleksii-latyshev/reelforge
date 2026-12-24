@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reelforge.app import create_app
-from reelforge.core import Settings
+from reelforge.core import GB, MacProfile, Settings
 from reelforge.modules.workflows import NODE_TYPES, Draft, check_workflow, template
 from reelforge.modules.workflows.domain import check as checks
 from reelforge.modules.workflows.domain.check import MEASURED_GB
@@ -174,6 +174,13 @@ def test_the_peak_can_be_over_the_limit(
 
     assert answer["peak"]["gb"] > answer["limit_gb"]
     assert answer["problems"] == []
+
+
+def test_the_limit_is_that_of_the_mac_the_api_runs_on(tmp_path: Path) -> None:
+    larger = MacProfile(chip="Apple M9 Max", memory=64 * GB)
+    client = TestClient(create_app(Settings(jobs=tmp_path, mac=larger)))
+
+    assert ask(client, default())["limit_gb"] == 44.0
 
 
 def test_every_local_provider_is_measured() -> None:
