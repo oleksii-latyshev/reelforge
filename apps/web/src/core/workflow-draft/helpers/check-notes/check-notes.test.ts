@@ -63,7 +63,7 @@ describe('checkNotes', () => {
 
   it('states the peak of the default workflow without a warning', () => {
     expect(notes({})).toEqual({
-      memory: 'Peak memory 8.3 of 11 GB, at Keyframes.',
+      memory: 'Peak memory 8.6 of 11 GB, at Keyframes.',
       overLimit: false,
       unused: null,
     });
@@ -77,7 +77,7 @@ describe('checkNotes', () => {
 
   it('names the steps that were not measured', () => {
     expect(notes({ unmeasured: ['voice', 'motion'] }).memory).toBe(
-      'Peak memory 8.3 of 11 GB, at Keyframes. Not measured: Voice, Motion.',
+      'Peak memory 8.6 of 11 GB, at Keyframes. Not measured: Voice, Motion.',
     );
     expect(notes({ peak: null, unmeasured: ['voice'] }).memory).toBe('Not measured: Voice.');
   });

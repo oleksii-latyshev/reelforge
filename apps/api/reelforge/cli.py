@@ -3,7 +3,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from reelforge.core import Settings
+from reelforge.core import Settings, use_mac
 from reelforge.modules.workflows import (
     STEP_ERRORS,
     WORKFLOW_FILE,
@@ -22,6 +22,7 @@ from reelforge.modules.workflows import topic as job_topic
 def main(argv: list[str] | None = None) -> int:
     settings = Settings.from_environment()
     use_keys(settings.keys)
+    use_mac(settings.mac)
     parser = argparse.ArgumentParser(prog="reelforge", description="Turn a topic into a video.")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="run every unfinished node of a workflow")

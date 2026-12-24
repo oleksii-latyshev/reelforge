@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from reelforge.core import Settings, use_mac
 from reelforge.modules.steps import Script
 from reelforge.modules.steps.domain.script import Scene
 from reelforge.modules.workflows import use_keys
@@ -48,6 +49,13 @@ def provider_keys() -> Iterator[Callable[..., None]]:
     use_keys([])
     yield use_keys_of
     use_keys([])
+
+
+@pytest.fixture(autouse=True)
+def on_an_unknown_mac() -> Iterator[None]:
+    use_mac(Settings().mac)
+    yield
+    use_mac(Settings().mac)
 
 
 @pytest.fixture

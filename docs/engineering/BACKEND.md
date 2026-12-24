@@ -19,6 +19,7 @@ apps/api/reelforge/
   core/                  cross-cutting infrastructure used by every module
     api_error.py         ApiError { code, message } and the one exception handler that writes it
     database.py          SQLite connection, migrations
+    mac.py               memory and chip of this Mac, the peak-memory limit
     settings.py          one frozen `Settings`: paths, URLs, provider keys and notification
                          channels, read from the environment once by each entry point
     health.py            the `/api/health` router
@@ -160,10 +161,11 @@ FastAPI puts it in the OpenAPI document.
   listed.
 - Entry points write with `sys.stdout.write`, not `print` (`T201`).
 - The environment is read in one place: `core/settings.py`. No other module touches `os.environ`;
-  the entry points call `Settings.from_environment()` once and pass what they need down. The one
-  process-wide piece of state is the set of provider keys that are present (`use_keys` in the
-  workflows module): Pydantic validates a workflow, including "this provider needs its key", where
-  no argument can reach it.
+  the entry points call `Settings.from_environment()` once and pass what they need down. Two
+  pieces of state are process-wide, both set by the entry points from the settings: the provider
+  keys that are present (`use_keys` in the workflows module), because Pydantic validates a workflow,
+  including "this provider needs its key", where no argument can reach it; and the Mac in use
+  (`use_mac` in `core/mac.py`), because the check, the engine and `metrics.json` read its limit.
 
 ## 7. Tests
 
