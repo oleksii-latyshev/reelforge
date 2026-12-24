@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from reelforge.core import process
-from reelforge.modules.steps import PEAK_LIMIT, NoModel, Step, run_step
+from reelforge.core import process, this_mac
+from reelforge.modules.steps import NoModel, Step, run_step
 from reelforge.modules.steps.infra import memory
 from reelforge.modules.steps.service import manager
 from tests.modules.steps.fakes import FakeModel
@@ -42,7 +42,7 @@ def test_metrics_json_keeps_every_step(tmp_path: Path) -> None:
         run_step(Step(name, NoModel, lambda job, model: None), tmp_path)
 
     metrics = json.loads((tmp_path / "metrics.json").read_text())
-    assert metrics["peak_limit_bytes"] == PEAK_LIMIT
+    assert metrics["peak_limit_bytes"] == this_mac().peak_limit
     assert list(metrics["steps"]) == ["script", "assemble"]
     assert set(metrics["steps"]["script"]) == {"status", "seconds", "peak_bytes"}
     assert not list(tmp_path.glob("*tmp*"))

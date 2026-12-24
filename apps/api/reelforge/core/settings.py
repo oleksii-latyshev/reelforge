@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Self
 
+from reelforge.core.mac import UNKNOWN_MAC, MacProfile, ThisComputer, profile_of
+
 ELEVENLABS_KEY = "ELEVENLABS_API_KEY"
 FAL_KEY = "FAL_KEY"
 REPLICATE_KEY = "REPLICATE_API_TOKEN"
@@ -27,6 +29,7 @@ class Settings:
     webhook_url: str | None = None
     webhook_secret: str | None = None
     macos_notify: bool = False
+    mac: MacProfile = UNKNOWN_MAC
 
     @classmethod
     def from_environment(cls, env: Mapping[str, str] | None = None) -> Self:
@@ -38,4 +41,5 @@ class Settings:
             webhook_url=source.get(WEBHOOK_URL_VARIABLE) or None,
             webhook_secret=source.get(WEBHOOK_SIGNING_VARIABLE) or None,
             macos_notify=source.get(MACOS_NOTIFY_VARIABLE) == "1",
+            mac=profile_of(ThisComputer()),
         )
