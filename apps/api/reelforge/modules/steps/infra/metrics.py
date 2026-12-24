@@ -16,11 +16,25 @@ def read_metrics(job_dir: Path) -> dict[str, Any]:
     return data
 
 
+def write_metrics(job_dir: Path, data: dict[str, Any]) -> None:
+    write_atomic(job_dir / "metrics.json", json.dumps(data, indent=2) + "\n")
+
+
 def annotate(job_dir: Path, name: str, **fields: object) -> None:
     data = read_metrics(job_dir)
     entry = {**data["steps"].get(name, {}), **fields}
     data["steps"][name] = {key: value for key, value in entry.items() if value is not None}
-    write_atomic(job_dir / "metrics.json", json.dumps(data, indent=2) + "\n")
+    write_metrics(job_dir, data)
+
+
+def take_of(job_dir: Path, name: str) -> int:
+    return int(read_metrics(job_dir)["steps"].get(name, {}).get("take", 0))
+
+
+def begin_new_take(job_dir: Path, name: str) -> None:
+    data = read_metrics(job_dir)
+    data["steps"][name] = {"take": take_of(job_dir, name) + 1}
+    write_metrics(job_dir, data)
 
 
 def record(job_dir: Path, name: str, metrics: StepMetrics) -> None:

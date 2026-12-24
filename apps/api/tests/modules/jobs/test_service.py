@@ -17,6 +17,7 @@ from reelforge.modules.jobs.errors import (
     JobStillRunningError,
     JobWorkflowNotValidError,
     SceneNotFoundError,
+    StepNotFoundError,
 )
 from reelforge.modules.jobs.service import JobService
 from reelforge.modules.workflows import template
@@ -186,3 +187,45 @@ def test_the_stream_of_a_settled_job_sends_steps_nodes_scenes_then_the_job(
 
 def test_the_stream_of_a_missing_job_is_empty(service: JobService) -> None:
     assert collect(service, "nope") == []
+
+
+def test_a_step_is_rerun_with_everything_after_it(
+    service: JobService, store: InMemoryJobStore, folders: FakeFolders
+) -> None:
+    job_id = a_job(service, store, finished=False)
+    with pytest.raises(JobStillRunningError):
+        service.rerun_step(job_id, "voice")
+    for name in STEPS:
+        store.update_node(job_id, name, status="done")
+    store.finish(job_id, "done")
+    for name in ("nope", "topic"):
+        with pytest.raises(StepNotFoundError):
+            service.rerun_step(job_id, name)
+
+    job = service.rerun_step(job_id, "voice")
+
+    redone = ["voice", "subtitles", "motion", "assemble"]
+    assert job.record.status == "queued"
+    assert [step.id for step in job.steps if step.status == "pending"] == redone
+    assert [step.id for step in job.steps if step.status == "done"] == [
+        "script",
+        "keyframes",
+        "depth",
+    ]
+    assert folders.started_over == [(job_id, redone)]
+
+
+def test_a_batch_is_queued_whole_or_not_at_all(
+    service: JobService, store: InMemoryJobStore
+) -> None:
+    topics = ["Tides", "Volcanoes", "Bees"]
+    workflow = template().model_copy(deep=True)
+    workflow.nodes[4].params["provider"] = "elevenlabs"
+    with pytest.raises(JobWorkflowNotValidError):
+        service.create_batch(topics, JobProviders(), workflow)
+    assert not store.records
+
+    listings = service.create_batch(topics, JobProviders(), None)
+
+    assert [listing.record.topic for listing in listings] == topics
+    assert {listing.record.status for listing in listings} == {"queued"}

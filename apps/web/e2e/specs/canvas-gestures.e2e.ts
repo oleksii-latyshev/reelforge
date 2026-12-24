@@ -122,3 +122,47 @@ test('a moved step goes back into place with Tidy up', async ({ workflowPage }) 
     .poll(async () => (await canvas.top('Voice')) > (await canvas.top('Keyframes')))
     .toBe(true);
 });
+
+test('the canvas fills the screen, stays editable and comes back', async ({
+  page,
+  workflowPage,
+}) => {
+  const { canvas, panel } = workflowPage;
+  await canvas.fullScreenButton.click();
+
+  await expect(canvas.exitFullScreenButton).toBeVisible();
+  expect(await canvas.graph.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+
+  await canvas.select('Depth');
+  await panel.deleteStepButton.click();
+  await expect(canvas.step('Depth')).toBeHidden();
+
+  await canvas.exitFullScreenButton.click();
+
+  await expect(canvas.fullScreenButton).toBeVisible();
+});
+
+test('leaving the full screen with the browser brings the button back', async ({
+  page,
+  workflowPage,
+}) => {
+  const { canvas } = workflowPage;
+  await canvas.fullScreenButton.click();
+  await expect(canvas.exitFullScreenButton).toBeVisible();
+
+  await page.evaluate(() => document.exitFullscreen());
+
+  await expect(canvas.fullScreenButton).toBeVisible();
+});
+
+test('another workflow is fitted to the canvas when it opens', async ({ workflowPage }) => {
+  const { canvas, dialog } = workflowPage;
+  await workflowPage.openWorkflows();
+  await dialog.openWorkflow('Explainer with both critics');
+  await expect(canvas.step('Frame critic')).toBeVisible();
+  const opened = await canvas.step('Frame critic').boundingBox();
+
+  await canvas.zoom('Fit');
+
+  expect(await canvas.step('Frame critic').boundingBox()).toEqual(opened);
+});

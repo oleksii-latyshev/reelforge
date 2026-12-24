@@ -38,8 +38,8 @@ class JobRun:
 
     def execute(self, providers: Providers) -> None:
         self._store.add_nodes(self._job_id, self._workflow)
-        self.sync_nodes()
         try:
+            self.sync_nodes()
             progress = Progress(log.info, self.on_node, self.on_scenes, self.on_round)
             run_workflow(self._workflow, self._job_dir, providers, progress)
         except AwaitingReviewError as waiting:

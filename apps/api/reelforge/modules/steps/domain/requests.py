@@ -44,6 +44,7 @@ class KeyframesRequest:
     style: str = ""
     draw_character_first: bool = False
     seeds: Mapping[int, int] = field(default_factory=dict)
+    take: int = 0
 
 
 @dataclass(frozen=True)

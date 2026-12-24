@@ -108,16 +108,16 @@ def test_a_review_is_waiting_until_it_is_approved(store: SqliteJobStore) -> None
     assert (approved.record.status, approved.nodes[1].status) == ("queued", "pending")
 
 
-def test_a_regenerate_queues_a_finished_job_and_resets_the_given_nodes(
+def test_a_finished_job_is_queued_again_with_the_given_nodes_reset(
     store: SqliteJobStore,
 ) -> None:
     job_id = store.create(TOPIC, "{}", None)
-    assert not store.regenerate(job_id, STEPS[1:])
+    assert not store.requeue(job_id, STEPS[1:])
     for name in STEPS:
         store.update_node(job_id, name, status="done", seconds=2.0)
     store.finish(job_id, "done")
 
-    assert store.regenerate(job_id, STEPS[1:])
+    assert store.requeue(job_id, STEPS[1:])
 
     statuses = {node.id: node.status for node in store.node_runs(job_id)}
     assert statuses["script"] == "done"
@@ -132,3 +132,24 @@ def test_adding_nodes_keeps_the_ones_a_job_has(store: SqliteJobStore) -> None:
 
     nodes = {node.id: node for node in store.node_runs(job_id)}
     assert (nodes["script"].status, len(nodes)) == ("done", len(order(template())))
+
+
+def test_a_job_queued_again_has_no_failed_node_left(store: SqliteJobStore) -> None:
+    job_id = store.create(TOPIC, "{}", None)
+    store.update_node(job_id, "depth", status="failed", error="Broken.")
+    store.finish(job_id, "failed")
+
+    assert store.requeue(job_id, ["voice"])
+
+    assert {node.status for node in store.node_runs(job_id)} == {"pending"}
+
+
+def test_a_batch_is_claimed_in_the_order_it_was_given(store: SqliteJobStore) -> None:
+    ids = store.create_batch([f"Topic {n}" for n in range(5)], "{}", None)
+
+    claimed = []
+    while (job := store.claim()) is not None:
+        claimed.append((job.id, job.topic))
+        store.finish(job.id, "done")
+
+    assert claimed == [(job_id, f"Topic {n}") for n, job_id in enumerate(ids)]

@@ -1,10 +1,16 @@
+import shutil
+from collections.abc import Iterable
 from pathlib import Path
 
-from reelforge.modules.steps import read_script, script_path, write_script
+from reelforge.modules.steps import begin_new_take, read_script, script_path, write_script
 from reelforge.modules.workflows.domain.graph import reaches, script_critics
 from reelforge.modules.workflows.domain.node_types import NODE_TYPES
 from reelforge.modules.workflows.domain.workflow import Workflow
-from reelforge.modules.workflows.errors import JobScriptMissingError, SceneMissingError
+from reelforge.modules.workflows.errors import (
+    JobMetricsUnreadableError,
+    JobScriptMissingError,
+    SceneMissingError,
+)
 from reelforge.modules.workflows.infra import approvals
 from reelforge.modules.workflows.service.context import Job
 from reelforge.modules.workflows.service.layout import first_folder, job_workflow
@@ -56,6 +62,16 @@ def regenerate_scene(job_dir: Path, number: int, image_prompt: str | None = None
                 path.unlink()
                 deleted.append(path)
     return deleted
+
+
+def start_over(job_dir: Path, node_ids: Iterable[str]) -> None:
+    for node_id in node_ids:
+        try:
+            begin_new_take(job_dir, node_id)
+        except ValueError as error:
+            raise JobMetricsUnreadableError from error
+        if (job_dir / node_id).exists():
+            shutil.rmtree(job_dir / node_id)
 
 
 def reviewed(workflow: Workflow, job_dir: Path) -> list[tuple[str, Path]]:

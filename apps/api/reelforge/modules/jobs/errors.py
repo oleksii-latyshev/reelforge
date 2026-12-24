@@ -79,12 +79,26 @@ class JobScriptUnavailableError(JobsError):
     status: ClassVar[HTTPStatus] = HTTPStatus.CONFLICT
 
 
+class JobMetricsUnavailableError(JobsError):
+    code: ClassVar[ErrorCode] = "job_metrics_unavailable"
+    status: ClassVar[HTTPStatus] = HTTPStatus.CONFLICT
+
+
 class SceneNotFoundError(JobsError):
     code: ClassVar[ErrorCode] = "scene_not_found"
     status: ClassVar[HTTPStatus] = HTTPStatus.NOT_FOUND
 
     def __init__(self, scenes: int) -> None:
         super().__init__(f"This scene does not exist; the job has scenes 1 to {scenes}.")
+
+
+class StepNotFoundError(JobsError):
+    code: ClassVar[ErrorCode] = "step_not_found"
+    status: ClassVar[HTTPStatus] = HTTPStatus.NOT_FOUND
+
+    def __init__(self, name: str) -> None:
+        super().__init__("This step is not in the job's workflow. Reload the page and try again.")
+        self.name = name
 
 
 class JobFileNotFoundError(JobsError):

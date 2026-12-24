@@ -9,7 +9,8 @@ import {
   topicAtom,
 } from '@/core/workflow-draft';
 import { JobResult, ProgressCard } from '@/features/job-progress';
-import { TopicForm } from '@/features/new-video';
+import { NewVideoCard } from '@/features/new-video';
+import { RecentVideos } from '@/features/recent-videos';
 import { SceneGrid } from '@/features/scene-regeneration';
 
 type Props = { onNewVideo: () => void };
@@ -20,7 +21,12 @@ export function VideoScreen({ onNewVideo }: Props) {
     case 'loading':
       return null;
     case 'form':
-      return <NewVideo />;
+      return (
+        <>
+          <NewVideo />
+          <RecentVideos />
+        </>
+      );
     case 'job':
       return (
         <>
@@ -40,7 +46,7 @@ function NewVideo() {
   const cloudNote = useAtomValue(cloudNoteAtom);
   const problem = useAtomValue(problemAtom);
   return (
-    <TopicForm
+    <NewVideoCard
       topic={topic}
       onTopic={setTopic}
       workflowName={workflow?.name ?? null}

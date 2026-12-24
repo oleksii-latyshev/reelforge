@@ -1,5 +1,5 @@
 import { Schema } from 'effect';
-import type { JobModel, SceneModel, StepModel } from '../bindings/openapi';
+import type { JobModel, JobSummary, SceneModel, StepModel } from '../bindings/openapi';
 import { bindingSchema } from './binding-schema';
 
 const JobStatusSchema = bindingSchema<JobModel['status']>()(
@@ -41,5 +41,15 @@ export const JobSchema = bindingSchema<JobModel>()(
     steps: Schema.Array(StepSchema),
     scenes: Schema.Array(SceneSchema),
     video: Schema.NullOr(Schema.String),
+  }),
+);
+
+export const JobSummarySchema = bindingSchema<JobSummary>()(
+  Schema.Struct({
+    id: Schema.String,
+    topic: Schema.String,
+    status: JobStatusSchema,
+    video: Schema.NullOr(Schema.String),
+    created_at: Schema.String,
   }),
 );

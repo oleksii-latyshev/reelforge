@@ -1,9 +1,10 @@
+from collections.abc import Iterable
 from pathlib import Path
 
 from pydantic import ValidationError
 
 from reelforge.modules.jobs.domain import Scene
-from reelforge.modules.jobs.errors import JobScriptUnavailableError
+from reelforge.modules.jobs.errors import JobMetricsUnavailableError, JobScriptUnavailableError
 from reelforge.modules.steps import Script, keyframe_path, read_script, script_path
 from reelforge.modules.workflows import (
     JobError,
@@ -11,6 +12,7 @@ from reelforge.modules.workflows import (
     approve,
     first_folder,
     regenerate_scene,
+    start_over,
     video_file,
 )
 
@@ -85,6 +87,12 @@ class JobFolders:
             regenerate_scene(self._jobs / job_id, number, image_prompt)
         except JobError as error:
             raise JobScriptUnavailableError(str(error)) from error
+
+    def start_over(self, job_id: str, node_ids: Iterable[str]) -> None:
+        try:
+            start_over(self._jobs / job_id, node_ids)
+        except JobError as error:
+            raise JobMetricsUnavailableError(str(error)) from error
 
     def resolve_file(self, job_id: str, path: str) -> Path | None:
         root = (self._jobs / job_id).resolve()

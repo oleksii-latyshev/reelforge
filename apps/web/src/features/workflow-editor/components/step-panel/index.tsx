@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import type { Step } from '@/core/api';
 import { type NodeType, stepName, type Workflow, type WorkflowNode } from '@/core/workflow-draft';
 import { Button } from '@/shared/ui/button';
@@ -25,6 +25,7 @@ type Props = {
   topic: string;
   topicMissing: boolean;
   takeFocus: boolean;
+  rerun: ReactNode;
   onTopic: (topic: string) => void;
   onParam: (name: string, value: string | number, key?: string) => void;
   onConnect: (to: string, from: string | null) => void;
@@ -88,6 +89,7 @@ export function StepPanel(props: Props) {
         onConnect={props.onConnect}
       />
       {step && <MeasuredStep step={step} />}
+      {props.rerun}
       {locked ? (
         <Footnote>{locked}</Footnote>
       ) : (

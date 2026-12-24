@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 
 from reelforge.core import ELEVENLABS_KEY
@@ -14,7 +14,7 @@ from reelforge.modules.jobs.domain import (
     StreamEvent,
     StreamEventName,
     can_approve,
-    can_regenerate,
+    can_redo,
     is_settled,
     job_workflow_for,
     nodes_after_script,
@@ -32,9 +32,17 @@ from reelforge.modules.jobs.errors import (
     JobWorkflowNotValidError,
     JobWorkflowUnavailableError,
     SceneNotFoundError,
+    StepNotFoundError,
 )
 from reelforge.modules.jobs.ports import JobFolders, JobStore, SceneReader
-from reelforge.modules.workflows import Workflow, WorkflowError, has_key, parse, template
+from reelforge.modules.workflows import (
+    Workflow,
+    WorkflowError,
+    has_key,
+    parse,
+    redone_from,
+    template,
+)
 
 POLL_SECONDS = 0.5
 STILL_RUNNING_AFTER_RACE = "The video is still being made. Wait until it finishes."
@@ -53,14 +61,27 @@ class JobService:
         self._poll_seconds = poll_seconds
 
     def create(self, topic: str, providers: JobProviders, workflow: Workflow | None) -> Job:
+        [job_id] = self._queue([topic], providers, workflow)
+        return self.get(job_id)
+
+    def create_batch(
+        self, topics: Sequence[str], providers: JobProviders, workflow: Workflow | None
+    ) -> list[JobListing]:
+        job_ids = self._queue(topics, providers, workflow)
+        return [self._listing(self.require(job_id)) for job_id in job_ids]
+
+    def _queue(
+        self, topics: Sequence[str], providers: JobProviders, workflow: Workflow | None
+    ) -> list[str]:
         if providers.voice == "elevenlabs" and not has_key(ELEVENLABS_KEY):
             raise ElevenLabsKeyMissingError(ELEVENLABS_KEY)
         try:
-            job_workflow_for(topic, workflow, providers)
+            for topic in topics:
+                job_workflow_for(topic, workflow, providers)
         except WorkflowError as error:
             raise JobWorkflowNotValidError(str(error)) from error
-        job_id = self._store.create(topic, providers.model_dump_json(exclude_unset=True), workflow)
-        return self.get(job_id)
+        chosen = providers.model_dump_json(exclude_unset=True)
+        return self._store.create_batch(topics, chosen, workflow)
 
     def require(self, job_id: str) -> StoredJob:
         stored = self._store.find(job_id)
@@ -73,11 +94,7 @@ class JobService:
         return self._read(stored, self._folders.open(job_id, graph_of(stored)))
 
     def list_recent(self, limit: int) -> list[JobListing]:
-        listings = []
-        for stored in self._store.list_recent(limit):
-            scenes = self._folders.open(stored.record.id, graph_of(stored))
-            listings.append(JobListing(stored.record, state_of(stored.record.status, scenes.video)))
-        return listings
+        return [self._listing(stored) for stored in self._store.list_recent(limit)]
 
     def workflow_of(self, job_id: str) -> Workflow:
         stored = self.require(job_id)
@@ -105,7 +122,7 @@ class JobService:
 
     def regenerate_scene(self, job_id: str, number: int, image_prompt: str | None) -> Job:
         stored = self.require(job_id)
-        if not can_regenerate(stored.record.status):
+        if not can_redo(stored.record.status):
             raise JobStillRunningError
         workflow = graph_of(stored)
         scenes = self._folders.open(job_id, workflow).read()
@@ -114,7 +131,19 @@ class JobService:
         if not 1 <= number <= len(scenes):
             raise SceneNotFoundError(len(scenes))
         self._folders.regenerate_scene(job_id, number, image_prompt)
-        if not self._store.regenerate(job_id, nodes_after_script(workflow)):
+        if not self._store.requeue(job_id, nodes_after_script(workflow)):
+            raise JobStillRunningError(STILL_RUNNING_AFTER_RACE)
+        return self.get(job_id)
+
+    def rerun_step(self, job_id: str, name: str) -> Job:
+        stored = self.require(job_id)
+        if name not in [step.id for step in steps_of(stored.nodes)]:
+            raise StepNotFoundError(name)
+        if not can_redo(stored.record.status):
+            raise JobStillRunningError
+        redone = redone_from(graph_of(stored), name)
+        self._folders.start_over(job_id, redone)
+        if not self._store.requeue(job_id, redone):
             raise JobStillRunningError(STILL_RUNNING_AFTER_RACE)
         return self.get(job_id)
 
@@ -145,6 +174,10 @@ class JobService:
                 if is_settled(job.state.status):
                     return
             await asyncio.sleep(self._poll_seconds)
+
+    def _listing(self, stored: StoredJob) -> JobListing:
+        scenes = self._folders.open(stored.record.id, graph_of(stored))
+        return JobListing(stored.record, state_of(stored.record.status, scenes.video))
 
     def _read(self, stored: StoredJob, scenes: SceneReader) -> Job:
         read = scenes.read()

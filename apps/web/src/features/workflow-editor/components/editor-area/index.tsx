@@ -1,5 +1,5 @@
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react';
-import { type KeyboardEvent, useRef } from 'react';
+import { type KeyboardEvent, type RefObject, useRef } from 'react';
 import { isFinal, type Job, type Step } from '@/core/api';
 import {
   type Arrow,
@@ -25,6 +25,7 @@ import {
 } from '../../model/commands';
 import { critiquesAtom } from '../../model/critiques';
 import { editorAtom } from '../../model/editor';
+import { fullScreenAtom, toggleFullScreenAtom } from '../../model/full-screen';
 import { AddStep } from '../add-step';
 import { Canvas, type CanvasEdits } from '../canvas';
 import { CanvasFrame } from '../canvas-frame';
@@ -67,6 +68,17 @@ function useHistory(isRunning: boolean): History {
   };
 }
 
+function useFullScreen(canvas: string, frame: RefObject<HTMLDivElement | null>) {
+  const fullScreen = useAtomValue(fullScreenAtom);
+  const toggle = useAtomSet(toggleFullScreenAtom);
+  return {
+    fullScreen,
+    onFullScreen: () => {
+      if (frame.current) toggle({ canvas, element: frame.current });
+    },
+  };
+}
+
 export function EditorArea({ canvas, job, loaded }: Props) {
   const { workflow, types } = loaded;
   const [editor, setEditor] = useAtom(editorAtom(canvas));
@@ -78,6 +90,7 @@ export function EditorArea({ canvas, job, loaded }: Props) {
   const isRunning = job !== null && !isFinal(job.status);
   const history = useHistory(isRunning);
   const nudge = useAtomSet(nudgeAtom);
+  const fullScreen = useFullScreen(canvas, frame);
   const steps = job && !isChanged ? job.steps : NO_STEPS;
   const { selected, library: adding } = editor;
 
@@ -138,6 +151,7 @@ export function EditorArea({ canvas, job, loaded }: Props) {
         fitted={editor.fitted}
         onSelect={select}
         edits={isRunning ? null : edits}
+        {...fullScreen}
       />
       <p className="sr-only" role="status">
         {editor.said}
@@ -147,6 +161,7 @@ export function EditorArea({ canvas, job, loaded }: Props) {
       )}
       <SelectedPanel
         canvas={canvas}
+        job={job}
         loaded={loaded}
         steps={steps}
         critiques={critiques}

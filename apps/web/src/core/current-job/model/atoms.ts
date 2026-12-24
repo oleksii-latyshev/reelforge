@@ -6,13 +6,15 @@ import { jobErrorMessage } from '../helpers/job-error-message';
 import {
   applyJobEvent,
   type CurrentJob,
+  forgetFailure,
   NEW_VIDEO,
   noteFailure,
   noteJobFailure,
   replaceJob,
   showing,
 } from '../helpers/job-state';
-import { JobsService, type NewJob } from '../services/jobs-service';
+import { JobsService, type NewBatch, type NewJob } from '../services/jobs-service';
+import { RECENT_JOBS } from './recent-jobs';
 import { runtime } from './runtime';
 
 const stateAtom = Atom.keepAlive(Atom.make<CurrentJob>(NEW_VIDEO));
@@ -87,6 +89,24 @@ export const createJobAtom = Atom.keepAlive(
   ),
 );
 
+export const createBatchAtom = Atom.keepAlive(
+  runtime.fn(
+    Effect.fn('createBatch')(function* (
+      request: NewBatch & { readonly onQueued: (count: number) => void },
+    ) {
+      const jobs = yield* JobsService;
+      yield* Atom.update(stateAtom, forgetFailure);
+      yield* jobs.createBatch(request).pipe(
+        Effect.matchEffect({
+          onFailure: (failure) => Atom.update(stateAtom, (state) => noteFailure(state, failure)),
+          onSuccess: (queued) => Effect.sync(() => request.onQueued(queued.length)),
+        }),
+      );
+    }),
+    { reactivityKeys: [RECENT_JOBS] },
+  ),
+);
+
 function replacing<R>(jobId: string, change: Effect.Effect<Job, ApiFailure, R>) {
   return change.pipe(
     Effect.matchEffect({
@@ -127,6 +147,15 @@ export const regenerateSceneAtom = Atom.keepAlive(
         change.jobId,
         jobs.regenerate(change.jobId, change.scene, change.imagePrompt),
       );
+    }),
+  ),
+);
+
+export const rerunStepAtom = Atom.keepAlive(
+  runtime.fn(
+    Effect.fn('rerunStep')(function* (change: { readonly jobId: string; readonly step: string }) {
+      const jobs = yield* JobsService;
+      yield* replacing(change.jobId, jobs.rerun(change.jobId, change.step));
     }),
   ),
 );

@@ -85,12 +85,26 @@ def test_templates_lists_the_explainer_reel_first(client: TestClient) -> None:
         "explainer-reel",
         "explainer-with-critic",
         "explainer-with-frame-critic",
+        "explainer-with-both-critics",
     ]
     workflow = templates[0]["workflow"]
     assert [node["id"] for node in workflow["nodes"]] == ["topic", *STEPS]
     assert {"from": "script.script", "to": "keyframes.script", "max_rounds": None} in (
         workflow["edges"]
     )
+
+
+def test_the_template_with_both_critics_explains_itself_and_checks_clean(
+    client: TestClient,
+) -> None:
+    workflow = client.get("/api/workflows/templates").json()[3]["workflow"]
+
+    loops = [edge["from"] for edge in workflow["edges"] if edge["max_rounds"]]
+    assert loops == ["critic.notes", "frame-critic.notes"]
+    assert all(note["text"] for note in workflow["notes"])
+    checked = client.post("/api/workflows/check", json=workflow).json()
+    assert checked["problems"] == []
+    assert checked["unused"] == []
 
 
 def test_the_critic_template_loops_reviews_and_checks_clean(client: TestClient) -> None:

@@ -3,7 +3,6 @@ from pydantic import BaseModel, Field
 from reelforge.modules.steps.domain.script import Scene, Script
 
 LIKELY = 0.5
-REDRAW_STRIDE = 1000
 ANSWER = " Answer with one word, yes or no."
 
 
@@ -52,10 +51,6 @@ def character_question() -> str:
         "light and background may differ. Is it the same character, with the same species, body, "
         f"colours, markings, clothing and drawing style?{ANSWER}"
     )
-
-
-def redraw_seed(scene: Scene, round_number: int) -> int:
-    return scene.seed + REDRAW_STRIDE * (round_number - 1)
 
 
 def best(verdicts: list[FrameVerdict]) -> FrameVerdict:

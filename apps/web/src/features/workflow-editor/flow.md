@@ -39,6 +39,29 @@ sequenceDiagram
   end
 ```
 
+## Full screen
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Bar as ZoomBar
+  participant Atoms as toggleFullScreenAtom, fullScreenAtom
+  participant Service as FullScreen
+  participant Browser
+
+  User->>Bar: Full screen or Exit full screen
+  Bar->>Atoms: the canvas element
+  Atoms->>Service: toggle
+  Service->>Browser: requestFullscreen or exitFullscreen
+  alt allowed
+    Browser-->>Service: fullscreenchange, also after Escape
+    Service-->>Atoms: on or off
+    Atoms-->>Bar: the other button, and the graph fits the new size
+  else FullScreenRefused
+    Atoms-->>User: says that the browser did not allow it
+  end
+```
+
 ## Run
 
 ```mermaid
@@ -73,6 +96,37 @@ sequenceDiagram
       Atoms-->>Button: the edits are cleared and the canvas follows the job
     else ApiError, ApiDecodeError or ApiUnreachable
       Atoms-->>Button: the reason above the canvas
+    end
+  end
+```
+
+## Run again from a step
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Panel as RerunStep in the step panel
+  participant Atoms as rerunStepAtom
+  participant Service as JobsService
+  participant Api
+  participant Route as POST /api/jobs/{id}/steps/{name}/rerun
+  participant Python as job service
+
+  Note over Panel: shown for a done or failed job with its workflow unchanged
+  User->>Panel: Run again from here
+  alt a rerun is being sent
+    Panel-->>User: the click does nothing
+  else
+    Panel->>Atoms: jobId and step
+    Atoms->>Service: rerun
+    Service->>Api: request POST
+    Api->>Route: fetch
+    Route->>Python: reset the step and everything after it, a loop as a whole
+    alt accepted
+      Python-->>Atoms: the queued job
+      Atoms-->>Panel: the canvas follows the job again
+    else ApiError (step_not_found, job_still_running), ApiDecodeError or ApiUnreachable
+      Atoms-->>Panel: the reason above the canvas, the job stays
     end
   end
 ```

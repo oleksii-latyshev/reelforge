@@ -26,6 +26,8 @@ sequenceDiagram
   else an event cannot be read (ApiDecodeError)
     Atoms-->>View: "does not understand" notice
   end
+  User->>View: New video, while the job is queued or running
+  View-->>User: the form, the job goes on and stays in the recent videos
   User->>View: Retry or Approve script
   View->>Atoms: retryJobAtom / approveScriptAtom
   Atoms->>Api: request

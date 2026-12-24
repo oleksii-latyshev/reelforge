@@ -4,7 +4,7 @@ from reelforge.modules.jobs.domain import (
     JobStatus,
     NodeRun,
     can_approve,
-    can_regenerate,
+    can_redo,
     is_settled,
     nodes_after_script,
     state_of,
@@ -36,7 +36,7 @@ def test_the_topic_input_is_not_a_step() -> None:
 def test_the_status_decides_what_a_job_can_do(
     status: JobStatus, approvable: bool, regenerable: bool, settled: bool
 ) -> None:
-    assert (can_approve(status), can_regenerate(status), is_settled(status)) == (
+    assert (can_approve(status), can_redo(status), is_settled(status)) == (
         approvable,
         regenerable,
         settled,
