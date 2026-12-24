@@ -194,6 +194,14 @@ Even with no cache at all klein is not slower, so the cap costs nothing.
 The whole picture took 68.1 s, so tiling costs under 1 % of it. It also moves the pixels by 3.7 of 255
 levels on average and 92 at most. The whole decode is over the 11 GB limit, so 16 GB keeps the tiles.
 
+**The keyframes step before and after** the settings follow the Mac: the character and two scenes, run in
+turn under the same load. All pictures are identical to the pixel.
+
+| Code | Wall (s) | Peak memory (GB) |
+| --- | --- | --- |
+| Before | 170.4, 165.0 | 8.29, 8.57 |
+| After | 164.5, 144.7 | 8.56, 8.08 |
+
 ## Critic scores
 
 Does the critic's score follow the script? The loop script ⇄ critic ran on four topics with Qwen3 8B
