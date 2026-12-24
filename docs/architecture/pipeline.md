@@ -266,18 +266,32 @@ the job's steps list every node but this one.
 
 An `agent` node is a language model with a role that reads the script and answers in a fixed shape;
 the shape is served as `answer` (JSON Schema) by `GET /api/nodes` and passed to Ollama as `format`.
-Code: `modules/steps/service/agent.py`. The one role, `critic`, scores the script against Reelforge's rules and
+Code: `modules/steps/service/agent.py`. The one role, `critic`, checks the script against Reelforge's rules and
 the user's instructions and writes `answer.json`:
 
 | Field | Meaning |
 | --- | --- |
-| `score` | 1–10, from the model |
-| `weakest_scene` | The scene that most needs work, from the model; checked against the script |
+| `score` | 1–10, added up by the step: 10 less the chance of each fault below, rounded |
+| `weakest_scene` | The scene with the most faults, from the same checks |
+| `problems` | The checks that failed (a fault more likely than not): `scene`, `null` for the whole script, and `text`. Answers written before the checks have none |
 | `notes` | Up to 600 characters on what to change, most important first, from the model |
 | `pass_score`, `passed` | Set by the step: the node's `pass_score` and whether `score` reaches it |
 
-An answer that does not fit is asked again with the reason, three times at most, as the script step
-does. The critic loads the same Ollama model as the script, so right after it the two share one
+The model does not choose the score. The step asks it yes-or-no questions about the narration
+(`modules/steps/domain/checks.py`) and reads how likely it finds "yes", not the text, so the same
+narration always gets the same score:
+
+| Asked about | Questions |
+| --- | --- |
+| Every scene | Is anything wrong? Does it help to explain the topic? From scene 2: does it only repeat an earlier scene? |
+| The first scene | Would a viewer stop? Does it open with something surprising? |
+| The last scene | Does it answer the topic? Is it more memorable than a general statement? |
+| The whole script | Does it follow the user's instructions? Only when the node has some; this question also shows the image prompts |
+
+The other questions do not see the image prompts, so a picture that does not fit its narration costs
+nothing. The model then writes the notes from the failed checks. Notes that do not fit the schema are
+asked again with the reason, three times at most, as the script step does. How often the score is
+right is measured in the [benchmarks](../engineering/benchmarks.md#critic-scores). The critic loads the same Ollama model as the script, so right after it the two share one
 load.
 
 ### Loops

@@ -63,6 +63,7 @@ def test_nodes_lists_every_node_type_with_its_ports_and_params(client: TestClien
     assert list(critic["answer"]["properties"]) == [
         "score",
         "weakest_scene",
+        "problems",
         "notes",
         "pass_score",
         "passed",

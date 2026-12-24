@@ -84,3 +84,22 @@ def test_a_yes_or_no_answer_becomes_a_chance() -> None:
 def test_an_answer_that_is_neither_yes_nor_no_is_refused() -> None:
     with pytest.raises(LLMError, match="asked for yes or no"):
         vision([{"token": "Maybe", "logprob": -0.1}], [])
+
+
+def test_a_text_question_is_asked_without_thinking() -> None:
+    requests: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        token = {"token": "Yes", "logprob": 0.0, "top_logprobs": [{"token": "Yes", "logprob": 0.0}]}
+        message = {"role": "assistant", "content": "Yes"}
+        return httpx.Response(200, json={"message": message, "logprobs": [token]})
+
+    llm = OllamaProvider("qwen3:8b", ollama.Client(transport=httpx.MockTransport(handle)))
+
+    assert llm.chance_of_yes("Be strict.", "Is it?") == 1
+
+    body = json.loads(requests[0].content)
+    assert [message["content"] for message in body["messages"]] == ["Be strict.", "Is it?"]
+    assert body["think"] is False
+    assert body["options"] == {"temperature": 0, "num_predict": 1}

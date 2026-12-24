@@ -1,5 +1,6 @@
 import { Footnote } from '@/shared/ui/footnote';
 import { loopOutcome } from '../../helpers/loop-outcome';
+import { problemLine } from '../../helpers/problem-line';
 import type { ScriptCritique } from '../../services/critique-schemas';
 
 export function CriticResult({ critique }: { critique: ScriptCritique }) {
@@ -18,6 +19,9 @@ export function CriticResult({ critique }: { critique: ScriptCritique }) {
           {loopOutcome(critique.loop)} Scores by round: {critique.loop.scores.join(', ')}.
         </Footnote>
       )}
+      {critique.problems?.map(problemLine).map((line) => (
+        <Footnote key={line}>{line}</Footnote>
+      ))}
       <p className="text-callout leading-notes m-0 whitespace-pre-line">{critique.notes}</p>
     </div>
   );

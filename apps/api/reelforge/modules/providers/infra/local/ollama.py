@@ -17,6 +17,11 @@ VISION_MODEL = "qwen3-vl:8b-instruct-q4_K_M"
 VISION_CONTEXT = 4096
 MOST_LIKELY = 20
 NOT_FOUND = 404
+ONE_WORD = {"temperature": 0, "num_predict": 1}
+
+
+def conversation(system: str, prompt: str) -> list[dict[str, Any]]:
+    return [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
 
 
 class OllamaModel:
@@ -37,6 +42,19 @@ class OllamaModel:
             raise OllamaNotRunningError from error
         return response
 
+    def _chance_of_yes(self, messages: list[dict[str, Any]], **settings: object) -> float:
+        response = self._chat(messages, logprobs=True, top_logprobs=MOST_LIKELY, **settings)
+        chances = {"yes": 0.0, "no": 0.0}
+        for first in (response.logprobs or [])[:1]:
+            for token in first.top_logprobs or []:
+                word = token.token.strip().lower()
+                if word in chances:
+                    chances[word] += math.exp(token.logprob)
+        total = sum(chances.values())
+        if total == 0:
+            raise OllamaAnswerError(self.model, response.message.content or "")
+        return chances["yes"] / total
+
     def unload(self) -> None:
         try:
             self._client.generate(model=self.model, keep_alive=0)
@@ -52,8 +70,13 @@ class OllamaProvider(OllamaModel):
         super().__init__(model, client)
 
     def generate_json(self, system: str, prompt: str, schema: dict[str, Any]) -> str:
-        messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
-        return self._chat(messages, format=schema, think=False).message.content or ""
+        return (
+            self._chat(conversation(system, prompt), format=schema, think=False).message.content
+            or ""
+        )
+
+    def chance_of_yes(self, system: str, question: str) -> float:
+        return self._chance_of_yes(conversation(system, question), think=False, options=ONE_WORD)
 
 
 class OllamaVisionProvider(OllamaModel):
@@ -61,19 +84,7 @@ class OllamaVisionProvider(OllamaModel):
         super().__init__(model, client)
 
     def chance_of_yes(self, question: str, images: Sequence[bytes]) -> float:
-        response = self._chat(
+        return self._chance_of_yes(
             [{"role": "user", "content": question, "images": list(images)}],
-            logprobs=True,
-            top_logprobs=MOST_LIKELY,
-            options={"temperature": 0, "num_predict": 1, "num_ctx": VISION_CONTEXT},
+            options={**ONE_WORD, "num_ctx": VISION_CONTEXT},
         )
-        chances = {"yes": 0.0, "no": 0.0}
-        for first in (response.logprobs or [])[:1]:
-            for token in first.top_logprobs or []:
-                word = token.token.strip().lower()
-                if word in chances:
-                    chances[word] += math.exp(token.logprob)
-        total = sum(chances.values())
-        if total == 0:
-            raise OllamaAnswerError(self.model, response.message.content or "")
-        return chances["yes"] / total

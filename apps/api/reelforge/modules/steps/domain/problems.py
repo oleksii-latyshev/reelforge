@@ -36,11 +36,6 @@ class TooFewShotsError(ValueError):
         )
 
 
-class WeakestSceneError(ValueError):
-    def __init__(self, weakest: int, scenes: int) -> None:
-        super().__init__(f"weakest_scene is {weakest}, but the script has {scenes} scenes")
-
-
 def problems_summary(error: ValueError) -> str:
     if not isinstance(error, ValidationError):
         return str(error)

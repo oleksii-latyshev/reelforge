@@ -35,6 +35,13 @@ describe('CritiqueService', () => {
     expect(paths).toEqual(['/api/jobs/job-1/files/critic/answer.json']);
   });
 
+  it('reads the problems a critic found', async () => {
+    const problems = [{ scene: 2, text: 'repeats an earlier scene' }];
+    const { exit } = read({ 'answer.json': { ...ANSWER, problems } }, 'script');
+
+    expect(await exit).toEqual(Exit.succeed({ ...ANSWER, problems }));
+  });
+
   it('adds how the loop went to a looping critic', async () => {
     const { exit } = read({ 'answer.json': ANSWER, 'loop.json': LOOP }, 'looped-script');
 

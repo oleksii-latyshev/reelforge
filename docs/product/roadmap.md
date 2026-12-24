@@ -138,7 +138,7 @@ comes in four pull requests:
 4. **Template:** "Explainer with critic" (topic → script ⇄ critic, up to 3 rounds → review → the
    usual steps), opened from the Workflows dialog beside the built-in Explainer reel. Its critic
    has a pass score of 9, so the script goes back with the critic's notes until it scores 9 or
-   the rounds run out; the notes drive the rewrite, and the score is not yet a reliable signal
+   the rounds run out
    ([critic scores](../engineering/benchmarks.md#critic-scores)).
 
 - **Done when:** the "Explainer with critic" template runs end to end, the loop stops at its
@@ -155,9 +155,9 @@ comes in four pull requests:
 - **Frame critic:** a step added after the stage judges the keyframes and has only the weak ones
   drawn again ([pipeline](../architecture/pipeline.md#frame-critic),
   [benchmarks](../engineering/benchmarks.md#frame-critic)).
-- **Critic:** on four topics its score was 8 in every round, whether the script changed or not;
-  its notes are specific and the writer acts on some of them. A prompt that ties the score to the
-  notes did not clearly help, so the prompt is unchanged
+- **Critic:** the first critic scored 8 in every round on four topics, whether the script changed or
+  not. Its score is now added up from yes-or-no checks and follows the narration; it finds a broken
+  script more reliably than it tells a good one from a better one
   ([benchmarks](../engineering/benchmarks.md#critic-scores)).
 - **Not checked:** a job stopped in the middle of a loop and resumed, and a workflow with two
   Review steps, ran only in tests.

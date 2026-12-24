@@ -88,6 +88,7 @@ test('a finished critic shows its score on the canvas and in its panel', async (
   api.jobs.putFile('job-1', 'critic/answer.json', {
     score: 7,
     weakest_scene: 2,
+    problems: [{ scene: 2, text: 'says something that is wrong' }],
     notes: 'Scene 2 says octopuses are fish.',
     pass_score: 9,
     passed: false,
@@ -99,6 +100,9 @@ test('a finished critic shows its score on the canvas and in its panel', async (
   await workflowPage.canvas.select('Critic');
   await expect(workflowPage.panel.region('Critic')).toContainText(
     'Below the pass score of 9. Weakest: scene 2.',
+  );
+  await expect(workflowPage.panel.region('Critic')).toContainText(
+    'Scene 2 says something that is wrong.',
   );
   await expect(workflowPage.panel.region('Critic')).toContainText(
     'No round passed in 3 rounds. Kept round 2, the best score. Scores by round: 6, 7, 7.',
