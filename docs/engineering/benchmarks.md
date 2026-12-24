@@ -278,6 +278,28 @@ were shuffled and labelled from their text, without the prompt's name.
   movement, and rest with three hearts").
 - **Retries:** 27 answers for 24 scripts, against 26 before, when one topic failed after three.
 
+### A full reel with the new prompt
+
+`reelforge run "Why cats always land on their feet"`, default workflow, 2026-12-24: 7 scenes, 43.3 s of
+video, 11 min 22 s in all, no step above 8.6 GB. The cat was a tuning topic, so this shows the
+drawing, not the gain.
+
+| Step | Time | Peak |
+| --- | --- | --- |
+| script | 34.9 s | 5.7 GB |
+| keyframes: the character and 7 scenes | 525.4 s | 8.6 GB |
+| depth | 22.4 s | 1.8 GB |
+| voice | 11.8 s | 3.6 GB |
+| subtitles | 21.7 s | 3.1 GB |
+| motion | 48.8 s | 2.0 GB |
+| assemble | 16.7 s | 1.7 GB |
+
+Six of the seven image prompts show the narrated fact; the last has the cat on a windowsill. By eye,
+four keyframes show the cat in the air or falling. The two landings are weak: one looks like a cat
+lying on the grass, the other like a cat standing on a carpet. **Poses in action are harder to
+draw:** scene 3 has two tails, scenes 1, 2 and 4 have tangled or missing legs, and in scene 5 the head
+rests on a shelf in mid-fall. The [frame critic](#frame-critic) is the step that looks for this.
+
 ## Frame critic
 
 Can a small local vision model tell a weak keyframe from a good one? 54 keyframes from earlier runs
