@@ -75,6 +75,7 @@ def ltx_video() -> object:
 def default_providers(settings: Settings) -> dict[str, Callable[[], Any]]:
     return {
         "ollama": lazy("local.ollama", "OllamaProvider"),
+        "qwen3-vl": lazy("local.ollama", "OllamaVisionProvider"),
         "flux2-klein": lazy("local.flux2_klein", "Flux2KleinProvider"),
         "mflux": flux1(settings),
         "fal-flux": fal_flux(settings),

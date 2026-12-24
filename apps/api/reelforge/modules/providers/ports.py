@@ -11,6 +11,12 @@ class LLMProvider(Protocol):
     def unload(self) -> None: ...
 
 
+class VisionProvider(Protocol):
+    def chance_of_yes(self, question: str, images: Sequence[bytes]) -> float: ...
+
+    def unload(self) -> None: ...
+
+
 class ImageProvider(Protocol):
     def draw(
         self, requests: Sequence[ImageRequest], width: int, height: int

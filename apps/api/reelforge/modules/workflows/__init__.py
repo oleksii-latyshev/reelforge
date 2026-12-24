@@ -1,5 +1,11 @@
 from reelforge.modules.workflows.domain.check import WorkflowCheck
-from reelforge.modules.workflows.domain.graph import Draft, canonical, loops, reaches
+from reelforge.modules.workflows.domain.graph import (
+    Draft,
+    canonical,
+    loops,
+    reaches,
+    script_critics,
+)
 from reelforge.modules.workflows.domain.node_types import NODE_TYPES
 from reelforge.modules.workflows.domain.providers import has_key, use_keys
 from reelforge.modules.workflows.domain.workflow import Workflow, model_of, order
@@ -56,6 +62,7 @@ __all__ = [
     "reaches",
     "regenerate_scene",
     "run_workflow",
+    "script_critics",
     "template",
     "topic",
     "use_keys",

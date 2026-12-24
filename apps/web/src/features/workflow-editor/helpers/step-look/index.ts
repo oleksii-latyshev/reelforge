@@ -11,6 +11,10 @@ const LOOKS: Readonly<Record<string, Look | undefined>> = {
   },
   review: { tone: 'story', icon: 'M2.5 8.5l3.5 3.5 7.5-8' },
   keyframes: { tone: 'picture', icon: 'M2.5 3.5h11v9h-11zM2.5 10.5l3-3 2.5 2.5 2-2 3.5 3.5' },
+  'frame-critic': {
+    tone: 'picture',
+    icon: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 6a2 2 0 100 4 2 2 0 000-4z',
+  },
   depth: {
     tone: 'picture',
     icon: 'M8 2.5l5.5 2.8L8 8 2.5 5.3zM2.5 8.2L8 11l5.5-2.8M2.5 11L8 13.8l5.5-2.8',

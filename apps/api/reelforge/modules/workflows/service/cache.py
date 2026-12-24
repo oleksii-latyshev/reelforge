@@ -6,7 +6,7 @@ from typing import Any
 from reelforge.modules.steps import read_metrics, read_script
 from reelforge.modules.workflows.domain.graph import Loop, Node
 from reelforge.modules.workflows.domain.node_types import NODE_TYPES, SCENE_PORTS
-from reelforge.modules.workflows.infra import rounds
+from reelforge.modules.workflows.infra import frame_rounds, rounds
 from reelforge.modules.workflows.infra.hashing import digest, set_params
 from reelforge.modules.workflows.service.context import Job
 
@@ -75,7 +75,19 @@ def loop_key(job: Job, loop: Loop) -> str:
     )
 
 
+def frame_loop_hit(job: Job, loop: Loop) -> bool:
+    state = frame_rounds.read_state(job.folder / loop.critic)
+    return (
+        state is not None
+        and state.ended
+        and state.max_rounds == loop.max_rounds
+        and all(check(job, job.workflow.node(id)).hit for id in (loop.writer, loop.critic))
+    )
+
+
 def loop_hit(job: Job, loop: Loop) -> bool:
+    if job.workflow.node(loop.writer).type == "keyframes":
+        return frame_loop_hit(job, loop)
     state = rounds.read_state(job.folder / loop.critic)
     outputs = [
         job.folder / node_id / name

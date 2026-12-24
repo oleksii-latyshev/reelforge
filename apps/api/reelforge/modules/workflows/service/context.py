@@ -1,9 +1,17 @@
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from reelforge.modules.steps import Feedback, Loaded, OnScene, StepMetrics, no_progress
+from reelforge.modules.steps import (
+    Feedback,
+    FrameTurn,
+    FrameVerdict,
+    Loaded,
+    OnScene,
+    StepMetrics,
+    no_progress,
+)
 from reelforge.modules.workflows.domain.graph import Node
 from reelforge.modules.workflows.domain.workflow import Workflow
 from reelforge.modules.workflows.infra.hashing import Hasher
@@ -35,6 +43,14 @@ class Run:
 
 
 @dataclass(frozen=True)
+class Judging:
+    turns: Sequence[FrameTurn]
+    on_verdict: Callable[[FrameVerdict], None]
+
+
+@dataclass(frozen=True)
 class Attempt:
     on_scene: OnScene = no_progress
     feedback: Feedback | None = None
+    seeds: Mapping[int, int] = field(default_factory=dict)
+    judging: Judging | None = None

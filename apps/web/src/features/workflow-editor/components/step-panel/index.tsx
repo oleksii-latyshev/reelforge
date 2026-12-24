@@ -6,6 +6,7 @@ import { ErrorText } from '@/shared/ui/error-text';
 import { Footnote } from '@/shared/ui/footnote';
 import type { Critique } from '../../services/critique-schemas';
 import { CriticResult } from '../critic-result';
+import { FrameCriticResult } from '../frame-critic-result';
 import { LoopSetting } from '../loop-setting';
 import { MeasuredStep } from '../measured-step';
 import { ProviderChoices } from '../provider-choices';
@@ -47,7 +48,12 @@ export function StepPanel(props: Props) {
     <SidePanel title={stepName(node, types)} titleRef={heading} onClose={props.onClose}>
       <Footnote>{type?.description}</Footnote>
       {step?.error && <ErrorText>{step.error}</ErrorText>}
-      {props.critique && <CriticResult critique={props.critique} />}
+      {props.critique &&
+        ('frames' in props.critique ? (
+          <FrameCriticResult critique={props.critique} />
+        ) : (
+          <CriticResult critique={props.critique} />
+        ))}
       {node.type === 'topic' && (
         <TopicField
           topic={props.topic}

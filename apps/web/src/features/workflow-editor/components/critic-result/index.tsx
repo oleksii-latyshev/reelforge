@@ -1,8 +1,8 @@
 import { Footnote } from '@/shared/ui/footnote';
 import { loopOutcome } from '../../helpers/loop-outcome';
-import type { Critique } from '../../services/critique-schemas';
+import type { ScriptCritique } from '../../services/critique-schemas';
 
-export function CriticResult({ critique }: { critique: Critique }) {
+export function CriticResult({ critique }: { critique: ScriptCritique }) {
   const verdict = `${critique.passed ? 'Passes' : 'Below'} the pass score of ${critique.pass_score}.`;
   return (
     <div className="grid gap-2">

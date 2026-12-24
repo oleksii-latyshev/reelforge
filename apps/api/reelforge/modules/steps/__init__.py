@@ -1,4 +1,11 @@
 from reelforge.modules.steps.domain.critique import ANSWER_FILE, Critique, Role
+from reelforge.modules.steps.domain.frames import (
+    FrameCritique,
+    FrameVerdict,
+    best,
+    redraw_seed,
+    summary,
+)
 from reelforge.modules.steps.domain.layout import keyframe_path
 from reelforge.modules.steps.domain.models import NoModel, Step, StepMetrics
 from reelforge.modules.steps.domain.progress import OnScene, no_progress
@@ -7,6 +14,8 @@ from reelforge.modules.steps.domain.requests import (
     AgentRequest,
     AssembleRequest,
     DepthRequest,
+    FrameCriticRequest,
+    FrameTurn,
     KeyframesRequest,
     MotionRequest,
     ScriptRequest,
@@ -19,12 +28,18 @@ from reelforge.modules.steps.errors import (
     ScriptError,
     SubtitlesError,
 )
-from reelforge.modules.steps.infra.documents import read_answer, read_script, write_script
+from reelforge.modules.steps.infra.documents import (
+    read_answer,
+    read_script,
+    write_answer,
+    write_script,
+)
 from reelforge.modules.steps.infra.files import write_atomic
 from reelforge.modules.steps.infra.metrics import annotate, read_metrics
 from reelforge.modules.steps.service.agent import run_agent
 from reelforge.modules.steps.service.assemble import run_assemble
 from reelforge.modules.steps.service.depth import run_depth
+from reelforge.modules.steps.service.frame_critic import run_frame_critic
 from reelforge.modules.steps.service.keyframes import run_keyframes
 from reelforge.modules.steps.service.manager import Loaded, run_step
 from reelforge.modules.steps.service.motion import run_motion
@@ -42,6 +57,10 @@ __all__ = [
     "Critique",
     "DepthRequest",
     "Feedback",
+    "FrameCriticRequest",
+    "FrameCritique",
+    "FrameTurn",
+    "FrameVerdict",
     "KeyframesRequest",
     "Loaded",
     "MotionRequest",
@@ -57,14 +76,17 @@ __all__ = [
     "SubtitlesError",
     "SubtitlesRequest",
     "annotate",
+    "best",
     "keyframe_path",
     "no_progress",
     "read_answer",
     "read_metrics",
     "read_script",
+    "redraw_seed",
     "run_agent",
     "run_assemble",
     "run_depth",
+    "run_frame_critic",
     "run_keyframes",
     "run_motion",
     "run_script",
@@ -72,6 +94,8 @@ __all__ = [
     "run_subtitles",
     "run_voice",
     "script_path",
+    "summary",
+    "write_answer",
     "write_atomic",
     "write_script",
 ]

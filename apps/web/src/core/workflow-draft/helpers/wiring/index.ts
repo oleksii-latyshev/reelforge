@@ -49,12 +49,12 @@ export function writerOf(
   types: readonly NodeType[],
   critic: string,
 ): string | null {
-  const from = workflow.edges.find((edge) => edge.to === `${critic}.script`)?.from;
-  const writer = from ? stepOf(from) : null;
-  if (writer === null || !('notes' in (typeOf(workflow, types, writer)?.loop_inputs ?? {}))) {
-    return null;
-  }
-  return writer;
+  const notes = typeOf(workflow, types, critic)?.outputs.notes;
+  if (notes === undefined) return null;
+  const read = workflow.edges
+    .filter((edge) => edge.max_rounds === null && stepOf(edge.to) === critic)
+    .map((edge) => stepOf(edge.from));
+  return read.find((id) => typeOf(workflow, types, id)?.loop_inputs.notes === notes) ?? null;
 }
 
 export function setLoop(
@@ -73,10 +73,10 @@ export function setLoop(
 }
 
 function keepLoops(workflow: Workflow): Workflow {
-  const reads = new Set(workflow.edges.map((edge) => `${stepOf(edge.from)}>${edge.to}`));
+  const arrows = workflow.edges.filter((edge) => edge.max_rounds === null);
+  const reads = new Set(arrows.map((edge) => `${stepOf(edge.from)}>${stepOf(edge.to)}`));
   const edges = workflow.edges.filter(
-    (edge) =>
-      edge.max_rounds === null || reads.has(`${stepOf(edge.to)}>${stepOf(edge.from)}.script`),
+    (edge) => edge.max_rounds === null || reads.has(`${stepOf(edge.to)}>${stepOf(edge.from)}`),
   );
   return { ...workflow, edges };
 }

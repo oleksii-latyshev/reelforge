@@ -6,6 +6,7 @@ from reelforge.modules.workflows.domain.params import (
     AgentParams,
     AssembleParams,
     DepthParams,
+    FrameCriticParams,
     KeyframesParams,
     MotionParams,
     Params,
@@ -18,7 +19,7 @@ from reelforge.modules.workflows.domain.params import (
 )
 
 PortType = Literal[
-    "Topic", "Script", "Notes", "Images", "Depth", "Audio", "Words", "Clips", "Video"
+    "Topic", "Script", "Notes", "Verdicts", "Images", "Depth", "Audio", "Words", "Clips", "Video"
 ]
 SCENE_PORTS: frozenset[PortType] = frozenset({"Images", "Depth", "Audio", "Words", "Clips"})
 
@@ -99,6 +100,17 @@ NODE_TYPES: dict[str, NodeType] = {
         KeyframesParams,
         chosen_provider,
         suffix=".png",
+        loop_inputs={"notes": "Verdicts"},
+    ),
+    "frame-critic": NodeType(
+        "Frame critic",
+        "An agent that looks at every keyframe and finds the ones with broken anatomy, "
+        "a missed prompt or another character.",
+        {"script": "Script", "images": "Images"},
+        {"notes": "Verdicts"},
+        FrameCriticParams,
+        chosen_provider,
+        files=("answer.json",),
     ),
     "depth": NodeType(
         "Depth",

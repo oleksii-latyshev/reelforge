@@ -153,7 +153,8 @@ bun run start
 
 `bun run start` runs `dev` and `worker` together; `bun run dev` alone serves the web app and the API
 without running jobs. A plain `uv sync` removes the `local` extra; run it with `--extra local` on
-the Mac. `bun install` also installs the Lefthook pre-commit hook. `bun run verify` runs every
+the Mac. The frame critic needs one more model, `ollama pull qwen3-vl:8b-instruct-q4_K_M`
+(6.2 GB); no other step uses it. `bun install` also installs the Lefthook pre-commit hook. `bun run verify` runs every
 check CI runs.
 
 To make a video from the command line, with Ollama running:

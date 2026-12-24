@@ -11,6 +11,7 @@ const STEP_WORDS: Record<string, StepWords> = {
   critic: CRITIC,
   review: { short: 'Review', doing: 'Passing the approved script on' },
   keyframes: { short: 'Keyframes', doing: 'Drawing keyframes' },
+  'frame-critic': { short: 'Frame critic', doing: 'Looking at the keyframes' },
   depth: { short: 'Depth', doing: 'Estimating depth' },
   voice: { short: 'Voice', doing: 'Recording the voice-over' },
   subtitles: { short: 'Subtitles', doing: 'Timing subtitles' },

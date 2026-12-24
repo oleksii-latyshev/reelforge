@@ -9,28 +9,31 @@ from reelforge.modules.providers import (
     LLMProvider,
     MotionProvider,
     TranscribeProvider,
+    VisionProvider,
     VoiceProvider,
 )
 from reelforge.modules.steps import (
     AgentRequest,
     AssembleRequest,
     DepthRequest,
-    Feedback,
+    FrameCriticRequest,
     KeyframesRequest,
     MotionRequest,
     NoModel,
-    OnScene,
     ScriptRequest,
     Step,
     SubtitlesRequest,
     run_agent,
     run_assemble,
     run_depth,
+    run_frame_critic,
     run_keyframes,
     run_motion,
     run_script,
     run_subtitles,
     run_voice,
+    summary,
+    write_answer,
     write_atomic,
 )
 from reelforge.modules.workflows.domain.graph import Node
@@ -46,8 +49,7 @@ class NodeContext:
     inputs: Mapping[str, Path]
     params: Any
     providers: Mapping[str, Callable[[], Any]]
-    on_scene: OnScene
-    feedback: Feedback | None = None
+    attempt: Attempt
 
 
 def topic_node(context: NodeContext, _model: object) -> object:
@@ -57,7 +59,9 @@ def topic_node(context: NodeContext, _model: object) -> object:
 def script_node(context: NodeContext, llm: LLMProvider) -> object:
     topic = (context.inputs["topic"] / "topic.txt").read_text(encoding="utf-8")
     params = context.params
-    request = ScriptRequest(topic, context.folder, llm, params.instructions, context.feedback)
+    request = ScriptRequest(
+        topic, context.folder, llm, params.instructions, context.attempt.feedback
+    )
     return run_script(request)
 
 
@@ -84,22 +88,38 @@ def keyframes_node(context: NodeContext, images: ImageProvider) -> object:
         context.inputs["script"],
         context.folder,
         images,
-        context.on_scene,
+        context.attempt.on_scene,
         params.style,
         PROVIDERS[params.provider].draws_from_reference,
+        context.attempt.seeds,
     )
     return run_keyframes(request)
 
 
+def frame_critic_node(context: NodeContext, vision: VisionProvider) -> object:
+    script, images = context.inputs["script"], context.inputs["images"]
+    judging = context.attempt.judging
+    if judging is not None:
+        return run_frame_critic(
+            FrameCriticRequest(script, images, vision, judging.turns, judging.on_verdict)
+        )
+    verdicts = run_frame_critic(FrameCriticRequest(script, images, vision))
+    return write_answer(summary(verdicts), context.folder)
+
+
 def depth_node(context: NodeContext, depth: DepthProvider) -> object:
     request = DepthRequest(
-        context.inputs["script"], context.inputs["images"], context.folder, depth, context.on_scene
+        context.inputs["script"],
+        context.inputs["images"],
+        context.folder,
+        depth,
+        context.attempt.on_scene,
     )
     return run_depth(request)
 
 
 def voice_node(context: NodeContext, voice: VoiceProvider) -> object:
-    return run_voice(context.inputs["script"], context.folder, voice, context.on_scene)
+    return run_voice(context.inputs["script"], context.folder, voice, context.attempt.on_scene)
 
 
 def subtitles_node(context: NodeContext, transcriber: TranscribeProvider) -> object:
@@ -108,7 +128,7 @@ def subtitles_node(context: NodeContext, transcriber: TranscribeProvider) -> obj
         context.inputs["audio"],
         context.folder,
         transcriber,
-        context.on_scene,
+        context.attempt.on_scene,
     )
     return run_subtitles(request)
 
@@ -123,7 +143,7 @@ def motion_node(context: NodeContext, video: MotionProvider) -> object:
         folder=context.folder,
         motion=context.providers[params.provider](),
         video=video if params.video else None,
-        on_scene=context.on_scene,
+        on_scene=context.attempt.on_scene,
     )
     return run_motion(request)
 
@@ -145,6 +165,7 @@ RUNNERS: dict[str, Callable[[NodeContext, Any], object]] = {
     "agent": agent_node,
     "review": review_node,
     "keyframes": keyframes_node,
+    "frame-critic": frame_critic_node,
     "depth": depth_node,
     "voice": voice_node,
     "subtitles": subtitles_node,
@@ -165,8 +186,7 @@ def node_step(
         job.inputs(node),
         params,
         factories,
-        attempt.on_scene,
-        attempt.feedback,
+        attempt,
     )
     run = RUNNERS[node.type]
     return Step(

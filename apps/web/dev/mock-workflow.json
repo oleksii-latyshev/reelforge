@@ -85,17 +85,17 @@
       "params": {
         "additionalProperties": false,
         "properties": {
+          "provider": {
+            "const": "ollama",
+            "default": "ollama",
+            "title": "Provider",
+            "type": "string"
+          },
           "role": {
             "const": "critic",
             "default": "critic",
             "description": "What the agent does with the script.",
             "title": "Role",
-            "type": "string"
-          },
-          "provider": {
-            "const": "ollama",
-            "default": "ollama",
-            "title": "Provider",
             "type": "string"
           },
           "instructions": {
@@ -128,7 +128,6 @@
         }
       ],
       "answer": {
-        "description": "`answer.json`: the critic's answer and whether the score reaches the pass score.",
         "properties": {
           "score": {
             "description": "How good the script is, from 1 to 10.",
@@ -195,7 +194,9 @@
       "outputs": {
         "images": "Images"
       },
-      "loop_inputs": {},
+      "loop_inputs": {
+        "notes": "Verdicts"
+      },
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -209,9 +210,9 @@
             "default": "",
             "description": "The style of every keyframe; empty uses the one the script chose.",
             "maxLength": 200,
-            "prompt": "{character}. {scene}. {style}, vertical composition.",
             "title": "Style",
-            "type": "string"
+            "type": "string",
+            "prompt": "{character}. {scene}. {style}, vertical composition."
           }
         },
         "title": "KeyframesParams",
@@ -252,6 +253,129 @@
         }
       ],
       "answer": null
+    },
+    {
+      "type": "frame-critic",
+      "title": "Frame critic",
+      "description": "An agent that looks at every keyframe and finds the ones with broken anatomy, a missed prompt or another character.",
+      "inputs": {
+        "script": "Script",
+        "images": "Images"
+      },
+      "outputs": {
+        "notes": "Verdicts"
+      },
+      "loop_inputs": {},
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "const": "qwen3-vl",
+            "default": "qwen3-vl",
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "title": "FrameCriticParams",
+        "type": "object"
+      },
+      "providers": [
+        {
+          "id": "qwen3-vl",
+          "title": "Ollama, Qwen3-VL 8B",
+          "local": true,
+          "key": null,
+          "available": true,
+          "live": false
+        }
+      ],
+      "answer": {
+        "$defs": {
+          "FrameVerdict": {
+            "properties": {
+              "scene": {
+                "description": "The number of the scene.",
+                "minimum": 1,
+                "title": "Scene",
+                "type": "integer"
+              },
+              "round": {
+                "description": "Which drawing of the scene this is, from 1.",
+                "minimum": 1,
+                "title": "Round",
+                "type": "integer"
+              },
+              "seed": {
+                "description": "The seed the frame was drawn with.",
+                "title": "Seed",
+                "type": "integer"
+              },
+              "broken_anatomy": {
+                "description": "How likely the body is drawn wrong.",
+                "maximum": 1,
+                "minimum": 0,
+                "title": "Broken Anatomy",
+                "type": "number"
+              },
+              "misses_prompt": {
+                "description": "How likely the frame does not show its image prompt.",
+                "maximum": 1,
+                "minimum": 0,
+                "title": "Misses Prompt",
+                "type": "number"
+              },
+              "other_character": {
+                "anyOf": [
+                  {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How likely the character is not the one in the reference picture; null when the keyframes have no reference.",
+                "title": "Other Character"
+              },
+              "passed": {
+                "description": "Whether no fault is more likely than not.",
+                "title": "Passed",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "scene",
+              "round",
+              "seed",
+              "broken_anatomy",
+              "misses_prompt",
+              "other_character",
+              "passed"
+            ],
+            "title": "FrameVerdict",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "frames": {
+            "description": "The verdict on the kept frame of every scene.",
+            "items": {
+              "$ref": "#/$defs/FrameVerdict"
+            },
+            "title": "Frames",
+            "type": "array"
+          },
+          "passed": {
+            "description": "Whether every frame passed.",
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": ["frames", "passed"],
+        "title": "FrameCritique",
+        "type": "object"
+      }
     },
     {
       "type": "depth",
@@ -674,8 +798,8 @@
             "id": "critic",
             "type": "agent",
             "params": {
-              "role": "critic",
               "provider": "ollama",
+              "role": "critic",
               "instructions": "",
               "pass_score": 9
             },
@@ -833,6 +957,208 @@
           },
           {
             "from": "review.script",
+            "to": "assemble.script",
+            "max_rounds": null
+          },
+          {
+            "from": "motion.clips",
+            "to": "assemble.clips",
+            "max_rounds": null
+          },
+          {
+            "from": "voice.audio",
+            "to": "assemble.audio",
+            "max_rounds": null
+          },
+          {
+            "from": "subtitles.words",
+            "to": "assemble.words",
+            "max_rounds": null
+          }
+        ],
+        "notes": []
+      }
+    },
+    {
+      "id": "explainer-with-frame-critic",
+      "workflow": {
+        "version": 1,
+        "name": "Explainer with frame critic",
+        "nodes": [
+          {
+            "id": "topic",
+            "type": "topic",
+            "params": {
+              "text": ""
+            },
+            "position": {
+              "x": 0.0,
+              "y": 200.0
+            }
+          },
+          {
+            "id": "script",
+            "type": "script",
+            "params": {
+              "provider": "ollama",
+              "instructions": ""
+            },
+            "position": {
+              "x": 240.0,
+              "y": 200.0
+            }
+          },
+          {
+            "id": "keyframes",
+            "type": "keyframes",
+            "params": {
+              "provider": "flux2-klein",
+              "style": ""
+            },
+            "position": {
+              "x": 480.0,
+              "y": 80.0
+            }
+          },
+          {
+            "id": "frame-critic",
+            "type": "frame-critic",
+            "params": {
+              "provider": "qwen3-vl"
+            },
+            "position": {
+              "x": 720.0,
+              "y": -40.0
+            }
+          },
+          {
+            "id": "depth",
+            "type": "depth",
+            "params": {
+              "provider": "depth-anything"
+            },
+            "position": {
+              "x": 960.0,
+              "y": 80.0
+            }
+          },
+          {
+            "id": "voice",
+            "type": "voice",
+            "params": {
+              "provider": "kokoro"
+            },
+            "position": {
+              "x": 480.0,
+              "y": 320.0
+            }
+          },
+          {
+            "id": "subtitles",
+            "type": "subtitles",
+            "params": {
+              "provider": "whisper"
+            },
+            "position": {
+              "x": 960.0,
+              "y": 320.0
+            }
+          },
+          {
+            "id": "motion",
+            "type": "motion",
+            "params": {
+              "provider": "parallax",
+              "video": false
+            },
+            "position": {
+              "x": 1200.0,
+              "y": 80.0
+            }
+          },
+          {
+            "id": "assemble",
+            "type": "assemble",
+            "params": {},
+            "position": {
+              "x": 1440.0,
+              "y": 200.0
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "topic.topic",
+            "to": "script.topic",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "keyframes.script",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "frame-critic.script",
+            "max_rounds": null
+          },
+          {
+            "from": "keyframes.images",
+            "to": "frame-critic.images",
+            "max_rounds": null
+          },
+          {
+            "from": "frame-critic.notes",
+            "to": "keyframes.notes",
+            "max_rounds": 3
+          },
+          {
+            "from": "script.script",
+            "to": "depth.script",
+            "max_rounds": null
+          },
+          {
+            "from": "keyframes.images",
+            "to": "depth.images",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "voice.script",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "subtitles.script",
+            "max_rounds": null
+          },
+          {
+            "from": "voice.audio",
+            "to": "subtitles.audio",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
+            "to": "motion.script",
+            "max_rounds": null
+          },
+          {
+            "from": "keyframes.images",
+            "to": "motion.images",
+            "max_rounds": null
+          },
+          {
+            "from": "depth.depth",
+            "to": "motion.depth",
+            "max_rounds": null
+          },
+          {
+            "from": "voice.audio",
+            "to": "motion.audio",
+            "max_rounds": null
+          },
+          {
+            "from": "script.script",
             "to": "assemble.script",
             "max_rounds": null
           },

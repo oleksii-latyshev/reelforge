@@ -152,6 +152,9 @@ comes in four pull requests:
     score of 9; the best round kept).
   - A paused run resumed after approval in the run of pull request 3, across a restart of the API
     and the worker, approved over MCP.
+- **Frame critic:** a step added after the stage judges the keyframes and has only the weak ones
+  drawn again ([pipeline](../architecture/pipeline.md#frame-critic),
+  [benchmarks](../engineering/benchmarks.md#frame-critic)).
 - **Critic:** on four topics its score was 8 in every round, whether the script changed or not;
   its notes are specific and the writer acts on some of them. A prompt that ties the score to the
   notes did not clearly help, so the prompt is unchanged

@@ -114,6 +114,7 @@ check before a run uses the last column (`apps/api/reelforge/modules/workflows/d
 | review | None | 36 | 0.1 |
 | keyframes | mflux, FLUX.2 klein 4B | recorded as 8.57 GB | 8.6 |
 | keyframes with `mflux` | mflux, FLUX.1 schnell | 10963 | 10.8 |
+| frame-critic | Ollama, Qwen3-VL 8B | 8650 | 8.5 |
 | depth | Depth Anything V2 Small | 1817 | 1.8 |
 | voice | Kokoro | recorded as 4.2 GB | 4.3 |
 | subtitles | mlx-whisper | 3229 | 3.2 |
@@ -241,6 +242,70 @@ octopuses have three hearts" (2026-12-21): scores 8, 8, 8, ended at the limit an
 93.6 s (script 72.9 s over three rounds at 6173 MB, critic 20.2 s at 6258 MB, one load of the
 model). The notes were about the pictures; the writer changed the image prompts (14% and 48% from
 the round before) and left the narration as it was.
+
+## Frame critic
+
+Can a small local vision model tell a weak keyframe from a good one? 54 keyframes from earlier runs
+were labelled by eye before any model saw them: 19 bad (two heads, a missing or extra leg, a human
+body on an octopus, two hearts instead of three), 27 good and 8 borderline, left out below. 18 of
+the 54 were a second set from three other topics. Ollama 0.40.8, 2026-12-24.
+
+| Model and questions | Bad frames found | Good frames failed |
+| --- | --- | --- |
+| Gemma 3 12B, all questions in one JSON answer (stopped after 28 of these frames) | 12 of 15 | 10 of 13 |
+| Qwen3-VL 8B, the same | 15 of 15 | 17 of 17 |
+| Qwen3-VL 8B, separate yes-or-no questions, as shipped | 17 of 19 | 9 of 27 |
+
+The first two rows judge the first set only. In the last row, by question and set:
+
+| Set | Broken anatomy: bad, good | Misses the prompt: bad, good | Either: bad, good |
+| --- | --- | --- | --- |
+| First | 9 of 15, 1 of 17 | 9 of 15, 4 of 17 | 13 of 15, 5 of 17 |
+| Second | 2 of 4, 4 of 10 | 2 of 4, 2 of 10 | 4 of 4, 4 of 10 |
+
+- **The numbers flatter it.** The wording was chosen after seeing answers on both sets, so expect
+  worse on a new topic. About one good frame in three is drawn again for nothing, about 58 s each.
+- **It does not count legs reliably.** It missed a cat without front legs and one that
+  stands upright instead of twisting in the air. It failed all six bees, three of them labelled
+  good.
+- **The character:** against the reference picture it found 7 of 11 swapped characters and failed
+  none of the 11 right ones. All four misses were octopuses, three of them with a human body.
+- **The narration is not judged.** Asked whether a frame fits it, the model did no better than chance
+  (it said no to 11 of 19 bad and 19 of 27 good frames).
+- **Time:** about 7 s for the two questions about a frame and 18 s for a comparison with the reference
+  on its own; a further question about a picture already read takes under a second.
+- **Memory grows with the frames.** Ollama's runner keeps each picture it read, about 150 MB a frame,
+  until the model is unloaded: from 6.6 GB to 13.0 GB over these 76 requests. A round has at most
+  eight frames, and the loop unloads the model after each round.
+
+### A full run with the loop
+
+"Why cats always land on their feet" with the "Explainer with frame critic" template, up to 3
+rounds (2026-12-24): 13 min 49 s in all, no step above 8.5 GB.
+
+| Step | Time | Peak |
+| --- | --- | --- |
+| script | 27.9 s | 2.5 GB |
+| keyframes: the character, 6 scenes, 2 drawn again | 487.9 s | 8.3 GB |
+| frame-critic: 8 frames in 3 rounds | 195.4 s | 8.4 GB |
+| depth | 20.4 s | 2.0 GB |
+| voice | 12.9 s | 3.7 GB |
+| subtitles | 20.0 s | 3.1 GB |
+| motion | 46.4 s | 2.0 GB |
+| assemble | 14.3 s | 1.6 GB |
+
+Five of six scenes passed at once and were not drawn again. The critic failed scene 2, the cat in
+mid-air, and was right: a hind leg was missing. The loop did not repair it:
+
+| Round | Broken anatomy | Seen by eye |
+| --- | --- | --- |
+| 1 | 0.80 | One hind leg is missing |
+| 2 | 0.57 | All four legs are there, in a human pose |
+| 3, kept | 0.56 | One hind leg runs into the tail |
+
+Round 2 was the better drawing, and a difference of 0.01 chose the other. So the critic finds a weak
+frame more reliably than it ranks two weak ones, and a new seed does not always cure a pose the
+image model draws badly. No run has yet shown a frame repaired by the loop.
 
 ## LTX-2.3
 

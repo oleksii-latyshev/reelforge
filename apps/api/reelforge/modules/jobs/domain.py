@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from reelforge.modules.workflows import Workflow, loops, reaches, template, with_params
+from reelforge.modules.workflows import Workflow, reaches, script_critics, template, with_params
 
 JobStatus = Literal["queued", "running", "waiting", "done", "failed"]
 StepStatus = Literal["pending", "running", "waiting", "done", "failed", "skipped"]
@@ -123,7 +123,7 @@ def is_settled(status: JobStatus) -> bool:
 
 def nodes_after_script(workflow: Workflow) -> list[str]:
     script = workflow.of_type("script")[0].id
-    critics = {loop.critic for loop in loops(workflow)}
+    critics = script_critics(workflow)
     return [
         node.id
         for node in workflow.nodes

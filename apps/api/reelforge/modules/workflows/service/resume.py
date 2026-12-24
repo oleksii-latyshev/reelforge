@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from reelforge.modules.steps import read_script, script_path, write_script
-from reelforge.modules.workflows.domain.graph import loops, reaches
+from reelforge.modules.workflows.domain.graph import reaches, script_critics
 from reelforge.modules.workflows.domain.node_types import NODE_TYPES
 from reelforge.modules.workflows.domain.workflow import Workflow
 from reelforge.modules.workflows.errors import JobScriptMissingError, SceneMissingError
@@ -42,7 +42,7 @@ def regenerate_scene(job_dir: Path, number: int, image_prompt: str | None = None
         if (job_dir / node_id / approvals.APPROVAL_FILE).exists():
             approvals.approve(script_folder, job_dir / node_id)
     deleted = []
-    critics = {loop.critic for loop in loops(workflow)}
+    critics = script_critics(workflow)
     for node in workflow.nodes:
         if node.id == scripts[0].id or node.id in critics:
             continue

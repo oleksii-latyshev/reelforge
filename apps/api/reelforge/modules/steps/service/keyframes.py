@@ -28,7 +28,9 @@ def run_keyframes(request: KeyframesRequest) -> list[Path]:
     script = read_script(request.script)
     paths = [keyframe_path(request.folder, n) for n in range(1, len(script.scenes) + 1)]
     missing = [
-        (path, scene) for path, scene in zip(paths, script.scenes, strict=True) if not path.exists()
+        (path, scene, request.seeds.get(number, scene.seed))
+        for number, (path, scene) in enumerate(zip(paths, script.scenes, strict=True), start=1)
+        if not path.exists()
     ]
     if not missing:
         return paths
@@ -39,13 +41,13 @@ def run_keyframes(request: KeyframesRequest) -> list[Path]:
     )
     drawn = request.images.draw(
         [
-            ImageRequest(image_prompt(script, scene, request.style), scene.seed, reference)
-            for _, scene in missing
+            ImageRequest(image_prompt(script, scene, request.style), seed, reference)
+            for _, scene, seed in missing
         ],
         KEYFRAME_WIDTH,
         KEYFRAME_HEIGHT,
     )
-    for (path, _), png in zip(missing, drawn, strict=True):
+    for (path, _, _), png in zip(missing, drawn, strict=True):
         write_atomic(path, png)
         request.on_scene()
     return paths

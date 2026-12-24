@@ -80,7 +80,8 @@ def edge_problems(draft: Draft) -> tuple[list[Problem], dict[str, Edge]]:
         elif not loop_input and edge.max_rounds is not None:
             message = (
                 f"Edge {edge} has max_rounds, but {edge.target} is not a loop input; "
-                "a loop goes back into the notes input of a script. Remove max_rounds."
+                "a loop goes back into the notes input of the step its critic judges. "
+                "Remove max_rounds."
             )
             problems.append(Problem(message, place))
         elif edge.target in into:
@@ -105,15 +106,31 @@ def loop_problems(draft: Draft) -> list[Problem]:
     except ValueError as error:
         return [Problem(str(error))]
     return [
-        Problem(
-            f"Edge {edge}: a loop goes from a critic's notes back to the script that critic "
-            "reads. Connect the critic's script input to this script, or remove the edge.",
-            node_of(edge.target),
-        )
+        problem
         for edge in draft.edges
-        if edge.max_rounds is not None
-        and draft.inputs(draft.node(node_of(edge.source))).get("script") != node_of(edge.target)
+        if edge.max_rounds is not None and (problem := loop_problem(draft, edge)) is not None
     ]
+
+
+def loop_problem(draft: Draft, edge: Edge) -> Problem | None:
+    writer = draft.node(node_of(edge.target))
+    read = draft.inputs(draft.node(node_of(edge.source)))
+    judged = next(iter(NODE_TYPES[writer.type].outputs))
+    if read.get(judged) != writer.id:
+        return Problem(
+            f"Edge {edge}: a loop goes from a critic's notes back to the {writer.type} that critic "
+            f"reads. Connect the critic's {judged} input to this {writer.type}, "
+            "or remove the edge.",
+            writer.id,
+        )
+    if "script" in draft.inputs(writer) and read["script"] != draft.inputs(writer)["script"]:
+        return Problem(
+            f"Edge {edge}: the critic must read the same script as {writer.id}. "
+            "Connect both to one script.",
+            node_of(edge.source),
+            "script",
+        )
+    return None
 
 
 def node_params(node: Node, *, keys: bool = True) -> dict[str, Any]:

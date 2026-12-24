@@ -17,6 +17,11 @@ class OllamaNotRunningError(LLMError):
         super().__init__("Ollama is not running. Start it with `ollama serve`.")
 
 
+class OllamaAnswerError(LLMError):
+    def __init__(self, model: str, answer: str) -> None:
+        super().__init__(f"{model} was asked for yes or no and answered '{answer}'.")
+
+
 class OllamaUnloadError(LLMError):
     def __init__(self, model: str, detail: str) -> None:
         super().__init__(f"Ollama could not unload {model}: {detail}")

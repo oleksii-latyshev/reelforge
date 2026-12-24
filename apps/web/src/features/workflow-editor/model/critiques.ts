@@ -7,9 +7,9 @@ import type { Critique } from '../services/critique-schemas';
 import { CritiqueService } from '../services/critique-service';
 import { editorRuntime } from './runtime';
 
-const read = Effect.fn('readCritique')(function* ({ jobId, nodeId, isLooped }: FinishedCritic) {
+const read = Effect.fn('readCritique')(function* ({ jobId, nodeId, judged }: FinishedCritic) {
   const critiques = yield* CritiqueService;
-  return yield* critiques.read(jobId, nodeId, isLooped);
+  return yield* critiques.read(jobId, nodeId, judged);
 });
 
 const critiqueAtom = Atom.family((critic: FinishedCritic) =>

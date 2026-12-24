@@ -7,6 +7,7 @@ const PortKindSchema = bindingSchema<NodeTypeModel['inputs'][string]>()(
     'Topic',
     'Script',
     'Notes',
+    'Verdicts',
     'Images',
     'Depth',
     'Audio',

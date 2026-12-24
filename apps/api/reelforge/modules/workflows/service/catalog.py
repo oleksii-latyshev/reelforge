@@ -3,14 +3,17 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from reelforge.modules.steps import PROMPT, Critique
+from reelforge.modules.steps import PROMPT, Critique, FrameCritique
 from reelforge.modules.workflows.domain.node_types import NODE_TYPES, NodeType, PortType
 from reelforge.modules.workflows.domain.params import provider_choices
 from reelforge.modules.workflows.domain.providers import PROVIDERS, is_available
 from reelforge.modules.workflows.domain.workflow import Workflow
 from reelforge.modules.workflows.infra.templates import TEMPLATES, template
 
-ANSWERS: dict[str, type[BaseModel]] = {"agent": Critique}
+ANSWERS: dict[str, type[BaseModel]] = {
+    "agent": Critique,
+    "frame-critic": FrameCritique,
+}
 PARAM_PROMPTS: dict[tuple[str, str], str] = {("keyframes", "style"): PROMPT}
 
 

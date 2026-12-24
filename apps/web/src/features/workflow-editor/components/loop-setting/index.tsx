@@ -13,6 +13,18 @@ import { loopEdgeOf } from '../../helpers/finished-critics';
 const MOST_ROUNDS = 10;
 const DEFAULT_ROUNDS = 3;
 
+const SCRIPT_LOOP = {
+  back: 'Send the notes back to',
+  connect: 'Connect this critic to a Script step to send its notes back.',
+  hint: 'writes the script again with the notes until it passes or the rounds run out. If none passes, the best one goes on.',
+};
+
+const FRAME_LOOP = {
+  back: 'Send weak frames back to',
+  connect: 'Connect this critic to a Keyframes step to send weak frames back.',
+  hint: 'draws only the weak frames again until they pass or the rounds run out. The best drawing of each scene goes on.',
+};
+
 type Props = {
   workflow: Workflow;
   types: readonly NodeType[];
@@ -25,7 +37,8 @@ export function LoopSetting({ workflow, types, node, isLocked, onLoop }: Props) 
   const writer = writerOf(workflow, types, node.id);
   const rounds = loopEdgeOf(workflow, node.id)?.max_rounds ?? null;
   const writerNode = workflow.nodes.find((candidate) => candidate.id === writer);
-  const name = writerNode ? stepName(writerNode, types) : 'the script';
+  const name = writerNode ? stepName(writerNode, types) : 'the step it reads';
+  const words = node.type === 'frame-critic' ? FRAME_LOOP : SCRIPT_LOOP;
   return (
     <div className="grid gap-2">
       <label className="flex items-center gap-2" htmlFor="setting-loop">
@@ -37,7 +50,9 @@ export function LoopSetting({ workflow, types, node, isLocked, onLoop }: Props) 
           aria-describedby="setting-loop-hint"
           onChange={(event) => onLoop(event.target.checked ? DEFAULT_ROUNDS : null)}
         />
-        <span className="text-footnote font-semibold">Send the notes back to {name}</span>
+        <span className="text-footnote font-semibold">
+          {words.back} {name}
+        </span>
       </label>
       {rounds !== null && (
         <>
@@ -59,9 +74,7 @@ export function LoopSetting({ workflow, types, node, isLocked, onLoop }: Props) 
         </>
       )}
       <Footnote id="setting-loop-hint">
-        {writer === null
-          ? 'Connect this critic to a Script step to send its notes back.'
-          : `${name} writes the script again with the notes until it passes or the rounds run out. If none passes, the best one goes on.`}
+        {writer === null ? words.connect : `${name} ${words.hint}`}
       </Footnote>
     </div>
   );
