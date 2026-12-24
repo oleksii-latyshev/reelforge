@@ -9,7 +9,7 @@ MEASURED_GB = {
     "review": 0.1,
     "ollama": 6.2,
     "qwen3-vl": 8.5,
-    "flux2-klein": 8.3,
+    "flux2-klein": 8.6,
     "mflux": 10.8,
     "depth-anything": 1.8,
     "kokoro": 4.3,

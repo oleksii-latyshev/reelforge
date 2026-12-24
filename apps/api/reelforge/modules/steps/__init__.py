@@ -7,7 +7,7 @@ from reelforge.modules.steps.domain.frames import (
     summary,
 )
 from reelforge.modules.steps.domain.layout import keyframe_path
-from reelforge.modules.steps.domain.models import GB, PEAK_LIMIT, NoModel, Step, StepMetrics
+from reelforge.modules.steps.domain.models import NoModel, Step, StepMetrics
 from reelforge.modules.steps.domain.progress import OnScene, no_progress
 from reelforge.modules.steps.domain.rendering import PROMPT, camera_move
 from reelforge.modules.steps.domain.requests import (
@@ -50,8 +50,6 @@ from reelforge.modules.steps.service.voice import run_voice
 
 __all__ = [
     "ANSWER_FILE",
-    "GB",
-    "PEAK_LIMIT",
     "PROMPT",
     "AgentError",
     "AgentRequest",

@@ -23,6 +23,13 @@ def lazy(module: str, name: str) -> Callable[[], object]:
     return make
 
 
+def flux1(settings: Settings) -> Callable[[], object]:
+    def make() -> object:
+        return adapter("local.mflux", "MfluxProvider")(settings.mac.peak_limit)
+
+    return make
+
+
 def fal_flux(settings: Settings) -> Callable[[], object]:
     def make() -> object:
         queue = adapter("cloud.fal", "FalQueue")(settings.keys[FAL_KEY])
@@ -76,7 +83,7 @@ def default_providers(settings: Settings) -> dict[str, Callable[[], Any]]:
         "ollama": lazy("local.ollama", "OllamaProvider"),
         "qwen3-vl": lazy("local.ollama", "OllamaVisionProvider"),
         "flux2-klein": lazy("local.flux2_klein", "Flux2KleinProvider"),
-        "mflux": lazy("local.mflux", "MfluxProvider"),
+        "mflux": flux1(settings),
         "fal-flux": fal_flux(settings),
         "replicate-flux": replicate_flux(settings),
         "depth-anything": lazy("local.depth_anything", "DepthAnythingProvider"),

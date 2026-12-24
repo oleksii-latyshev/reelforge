@@ -376,8 +376,30 @@ jobs. The cache covers one job folder; jobs do not share outputs.
 The target machine is a MacBook M1 Pro with 16 GB of unified memory shared by the OS, the browser
 and the GPU. Only one heavy model is loaded at a time; the peak of a run is the peak of its largest
 step, not the sum. The limit is 11 GB peak memory per step, leaving about 5 GB for the OS and a
-browser; the model manager prints a warning when a step goes over it. The largest step,
-`keyframes`, peaks at 8.3 GB, or 10.8 GB with FLUX.1 schnell ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)).
+browser; the engine prints a warning when a step goes over it. The largest step,
+`keyframes`, peaks at 8.6 GB, or 10.8 GB with FLUX.1 schnell ([benchmarks](../engineering/benchmarks.md#peak-memory-by-step)).
+
+On another Mac the limit follows its memory. `apps/api/reelforge/core/mac.py` reads the physical
+memory and the chip when the API, the worker or the CLI starts, and gives one step 70 % of the
+memory, rounded down to a whole GB: 11 GB of 16. The check before a run, the warning,
+`metrics.json` and the app all use that one number. Where the memory cannot be read (Linux, CI),
+the values are those of a 16 GB Mac.
+
+The image models follow the same number, and only where a low-memory setting costs something
+([measured](../engineering/benchmarks.md#low-memory-settings)):
+
+| Setting | On which Macs | Why |
+| --- | --- | --- |
+| MLX buffer cache capped at 1 GB, emptied after each picture | All | It costs no time |
+| FLUX.1 decodes the picture in tiles | Limit under 13 GB, so 16 and 18 GB of memory | Decoding it whole peaks at 12.8 GB; tiles cost 0.5 s a picture and change its pixels slightly |
+| klein computes in float16 | All | Fastest on the M1 family; mflux reports little or no gain on M4 and M5 |
+
+klein never decodes in tiles: mflux leaves its decoder out of the low-memory tiling. On M3 and later,
+and on every Max and Ultra, mflux compiles klein's denoising step by itself.
+
+Only a 16 GB M1 Pro was available. The settings for every other Mac are untested: the limit there is
+a rule, not a measurement, and the peaks the check shows are those of the M1 Pro, so FLUX.1 shows
+10.8 GB although its whole decode needs more.
 
 GB means 1024³ bytes everywhere in Reelforge: in the limit, the app and the docs. A
 `peak_memory_mb` of 10914 is therefore 10.7 GB, under the limit of 11264.

@@ -112,7 +112,7 @@ check before a run uses the last column (`apps/api/reelforge/modules/workflows/d
 | script | Ollama, Qwen3 8B | 6328 | 6.2 |
 | agent (critic) | Ollama, Qwen3 8B | 6327 | 6.2, as the script: one model |
 | review | None | 36 | 0.1 |
-| keyframes | mflux, FLUX.2 klein 4B | 8481 | 8.3 |
+| keyframes | mflux, FLUX.2 klein 4B | recorded as 8.57 GB | 8.6 |
 | keyframes with `mflux` | mflux, FLUX.1 schnell | 10963 | 10.8 |
 | frame-critic | Ollama, Qwen3-VL 8B | 8650 | 8.5 |
 | depth | Depth Anything V2 Small | 1817 | 1.8 |
@@ -123,7 +123,8 @@ check before a run uses the last column (`apps/api/reelforge/modules/workflows/d
 | assemble | None | 1656 | 1.7 |
 
 The runs: the full run above, the run with FLUX.2 klein below (the first since ffmpeg counts in a
-step's peak, hence the higher motion and assemble), the four README examples (2026-12-12), a full run from the app
+step's peak, hence the higher motion and assemble), the repeated keyframes steps
+of the [low-memory measurements](#low-memory-settings) (2026-12-24, klein's highest peak), the four README examples (2026-12-12), a full run from the app
 (2026-12-20, [pull request 61](https://github.com/oleksii-latyshev/reelforge/pull/61)), a run
 with two voices and no pictures (2026-12-20), two full runs after the fix below (2026-12-20) and, for
 LTX-Video, the run in the next section. The critic ran once after the script, sharing its load
@@ -168,6 +169,40 @@ The cat is recognisable in all six pictures, in five different shots. In separat
 
 Qwen3 8B wrote nine scripts under the shot rules, counting the one of this run. Seven passed at the
 first attempt; two needed a second one, both for a shot repeated in neighbouring scenes.
+
+## Low-memory settings
+
+What the low-memory settings of mflux 0.24.0 cost on the same machine (MLX 0.32.5, 2026-12-24). They
+decide what a Mac with more memory switches off ([memory budget](../architecture/pipeline.md#memory-budget)).
+
+**MLX buffer cache, klein, one picture from a reference.** The pictures are identical to the pixel.
+
+| Size, steps | Cache | Time of each draw (s) |
+| --- | --- | --- |
+| 576×1024, 4 | 1 GB | 65.7, 68.0 |
+| 576×1024, 4 | Unlimited | 71.2, 69.3; the Mac was swapping, 6.9 GB left in the cache |
+| 288×512, 2 | None | 22.6, 22.8, 22.8 |
+| 288×512, 2 | Unlimited | 24.1, 24.6, 23.0; 6.8–6.9 GB left in the cache |
+
+Even with no cache at all klein is not slower, so the cap costs nothing.
+
+**VAE tiling, FLUX.1 schnell, the same 576×1024 latents decoded three times.**
+
+| Decode | Time (s) | Peak MLX memory (GB) |
+| --- | --- | --- |
+| In 512-pixel tiles | 2.1, 2.1, 2.1 | 10.0 |
+| Whole | 1.7, 1.6, 1.5 | 12.8 |
+
+The whole picture took 68.1 s, so tiling costs under 1 % of it. It also moves the pixels by 3.7 of 255
+levels on average and 92 at most. The whole decode is over the 11 GB limit, so 16 GB keeps the tiles.
+
+**The keyframes step before and after** the settings follow the Mac: the character and two scenes, run in
+turn under the same load. All pictures are identical to the pixel.
+
+| Code | Wall (s) | Peak memory (GB) |
+| --- | --- | --- |
+| Before | 170.4, 165.0 | 8.29, 8.57 |
+| After | 164.5, 144.7 | 8.56, 8.08 |
 
 ## Critic scores
 

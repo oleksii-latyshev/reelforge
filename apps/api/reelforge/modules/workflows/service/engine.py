@@ -1,8 +1,7 @@
 from pathlib import Path
 
+from reelforge.core import GB, this_mac
 from reelforge.modules.steps import (
-    GB,
-    PEAK_LIMIT,
     Loaded,
     StepMetrics,
     annotate,
@@ -56,8 +55,9 @@ def run_node(job: Job, node: Node, state: Check, run: Run) -> StepMetrics:
 def report_done(prefix: str, metrics: StepMetrics, progress: Progress) -> None:
     seconds, peak = metrics.seconds, metrics.peak_bytes
     progress.report(f"{prefix} done in {seconds:.1f} s, peak {peak / GB:.1f} GB")
-    if peak > PEAK_LIMIT:
-        progress.report(f"{prefix} went over the {PEAK_LIMIT / GB:.0f} GB peak-memory limit")
+    limit = this_mac().peak_limit
+    if peak > limit:
+        progress.report(f"{prefix} went over the {limit / GB:.0f} GB peak-memory limit")
 
 
 def run_workflow(

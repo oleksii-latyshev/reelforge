@@ -3,9 +3,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Protocol
 
-GB = 1024**3
-PEAK_LIMIT = 11 * GB
-
 
 class Model(Protocol):
     def unload(self) -> None: ...
