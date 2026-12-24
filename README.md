@@ -8,7 +8,7 @@ macOS · Apple Silicon · 16 GB of memory is enough · no account or API key
 **[See how it works](https://oleksii-latyshev.github.io/reelforge/)** ·
 **[Try the demo in your browser](https://oleksii-latyshev.github.io/reelforge/demo/)**
 
-![A finished video in the app: the time and memory of every step, and the scenes with their narration](docs/media/app/finished-video.webp)
+![The workflow editor: a topic becomes a script, then pictures and a voice, then a finished video](docs/media/app/workflow-editor.webp)
 
 ## Videos it made
 
@@ -33,29 +33,14 @@ no manual step. They were drawn by FLUX.1 schnell, the image model used before F
 - **Works with AI assistants** — Claude and others can order videos
   [through MCP](docs/architecture/overview.md#mcp-server)
 
-![The workflow editor: the steps of a video as connected blocks](docs/media/app/workflow-editor.webp)
-
 ## How it works
 
-```mermaid
-flowchart TB
-  topic(["Topic<br/>one sentence"]) --> script["<b>1 · Script</b><br/>Qwen3 8B"]
-  script -- "character, shots,<br/>image prompts" --> keyframes["<b>2 · Keyframes</b><br/>FLUX.2 klein"]
-  script -- "narration" --> voice["<b>4 · Voice</b><br/>Kokoro"]
-  script -- "exact words" --> subtitles["<b>5 · Subtitles</b><br/>Whisper"]
-  keyframes -- "pictures" --> depth["<b>3 · Depth</b><br/>Depth Anything V2"]
-  keyframes -- "pictures" --> motion["<b>6 · Motion</b><br/>ffmpeg"]
-  depth -- "what is near,<br/>what is far" --> motion
-  voice -- "length of<br/>each scene" --> motion
-  voice -- "speech" --> subtitles
-  motion -- "clips" --> assemble["<b>7 · Assemble</b><br/>ffmpeg"]
-  voice -- "speech" --> assemble
-  subtitles -- "words with times" --> assemble
-  assemble --> video(["Vertical video<br/>1080×1920"])
-```
+The picture above is the standard workflow. A language model writes the script and one character. The
+character is drawn in every scene, and each picture gets depth, so it can move like a filmed shot. A
+voice reads the script, subtitles follow it, and the last step joins everything into one video.
 
-The models take turns in memory, so models that would never fit together run on a 16 GB laptop.
-What each step does and why: [pipeline](docs/architecture/pipeline.md#steps).
+The models take turns in memory, so models that would never fit together run on a 16 GB laptop. What
+each step does and why: [pipeline](docs/architecture/pipeline.md#steps).
 
 ```mermaid
 flowchart LR
