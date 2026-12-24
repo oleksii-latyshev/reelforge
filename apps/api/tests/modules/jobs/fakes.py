@@ -32,6 +32,11 @@ class InMemoryJobStore:
         self.add_nodes(job_id, chosen)
         return job_id
 
+    def create_batch(
+        self, topics: Iterable[str], providers: str, workflow: Workflow | None
+    ) -> list[str]:
+        return [self.create(topic, providers, workflow) for topic in topics]
+
     def find(self, job_id: str) -> StoredJob | None:
         record = self.records.get(job_id)
         if record is None:
@@ -59,12 +64,12 @@ class InMemoryJobStore:
         self._reset(job_id, lambda node: node.status == "waiting")
         return True
 
-    def regenerate(self, job_id: str, node_ids: Iterable[str]) -> bool:
+    def requeue(self, job_id: str, node_ids: Iterable[str]) -> bool:
         if self.records[job_id].status not in ("done", "failed"):
             return False
         self._set_status(job_id, "queued")
         redone = set(node_ids)
-        self._reset(job_id, lambda node: node.id in redone)
+        self._reset(job_id, lambda node: node.id in redone or node.status == "failed")
         return True
 
     def claim(self) -> ClaimedJob | None:
@@ -135,6 +140,7 @@ class FakeFolders:
         self.files: dict[tuple[str, str], Path] = {}
         self.approved: list[str] = []
         self.regenerated: list[tuple[str, int, str | None]] = []
+        self.started_over: list[tuple[str, list[str]]] = []
 
     def open(self, job_id: str, workflow: Workflow) -> FakeScenes:
         return FakeScenes(self.scenes.get(job_id, []), "assemble/final.mp4")
@@ -144,6 +150,9 @@ class FakeFolders:
 
     def regenerate_scene(self, job_id: str, number: int, image_prompt: str | None) -> None:
         self.regenerated.append((job_id, number, image_prompt))
+
+    def start_over(self, job_id: str, node_ids: Iterable[str]) -> None:
+        self.started_over.append((job_id, list(node_ids)))
 
     def resolve_file(self, job_id: str, path: str) -> Path | None:
         return self.files.get((job_id, path))

@@ -33,6 +33,7 @@ from reelforge.modules.steps import (
     run_subtitles,
     run_voice,
     summary,
+    take_of,
     write_answer,
     write_atomic,
 )
@@ -50,6 +51,7 @@ class NodeContext:
     params: Any
     providers: Mapping[str, Callable[[], Any]]
     attempt: Attempt
+    take: int
 
 
 def topic_node(context: NodeContext, _model: object) -> object:
@@ -92,6 +94,7 @@ def keyframes_node(context: NodeContext, images: ImageProvider) -> object:
         params.style,
         PROVIDERS[params.provider].draws_from_reference,
         context.attempt.seeds,
+        context.take,
     )
     return run_keyframes(request)
 
@@ -187,6 +190,7 @@ def node_step(
         params,
         factories,
         attempt,
+        take_of(job.folder, node.id),
     )
     run = RUNNERS[node.type]
     return Step(

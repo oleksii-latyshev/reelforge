@@ -139,6 +139,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Batch */
+        post: operations["create_batch_api_jobs_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{job_id}": {
         parameters: {
             query?: never;
@@ -224,6 +241,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/{job_id}/steps/{name}/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rerun */
+        post: operations["rerun_api_jobs__job_id__steps__name__rerun_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{job_id}/files/{path}": {
         parameters: {
             query?: never;
@@ -268,6 +302,18 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** BatchRequest */
+        BatchRequest: {
+            /** Topics */
+            topics: string[];
+            /**
+             * @default {
+             *       "voice": "kokoro"
+             *     }
+             */
+            providers: components["schemas"]["JobProviders"];
+            workflow?: components["schemas"]["Workflow"] | null;
+        };
         /** Draft */
         Draft: {
             /**
@@ -300,7 +346,7 @@ export interface components {
             max_rounds?: number | null;
         };
         /** @enum {string} */
-        ErrorCode: "saved_workflow_not_found" | "workflow_name_taken" | "workflow_not_keepable" | "request_not_valid" | "job_not_found" | "job_workflow_not_valid" | "job_workflow_unavailable" | "elevenlabs_key_missing" | "job_not_retryable" | "job_not_awaiting_review" | "job_still_running" | "job_has_no_script" | "job_script_unavailable" | "scene_not_found" | "job_file_not_found" | "workflow_file_too_large" | "workflow_file_not_valid";
+        ErrorCode: "saved_workflow_not_found" | "workflow_name_taken" | "workflow_not_keepable" | "request_not_valid" | "job_not_found" | "job_workflow_not_valid" | "job_workflow_unavailable" | "elevenlabs_key_missing" | "job_not_retryable" | "job_not_awaiting_review" | "job_still_running" | "job_has_no_script" | "job_script_unavailable" | "scene_not_found" | "step_not_found" | "job_file_not_found" | "workflow_file_too_large" | "workflow_file_not_valid";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -597,6 +643,7 @@ export interface components {
     pathItems: never;
 }
 export type ApiError = components['schemas']['ApiError'];
+export type BatchRequest = components['schemas']['BatchRequest'];
 export type Draft = components['schemas']['Draft'];
 export type Edge = components['schemas']['Edge'];
 export type ErrorCode = components['schemas']['ErrorCode'];
@@ -1004,6 +1051,39 @@ export interface operations {
             };
         };
     };
+    create_batch_api_jobs_batch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobSummary"][];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     get_job_api_jobs__job_id__get: {
         parameters: {
             query?: never;
@@ -1206,6 +1286,56 @@ export interface operations {
                 "application/json": components["schemas"]["RegenerateRequest"] | null;
             };
         };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobModel"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rerun_api_jobs__job_id__steps__name__rerun_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             202: {

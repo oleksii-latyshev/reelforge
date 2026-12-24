@@ -18,6 +18,7 @@ const ErrorCodeSchema = bindingSchema<ErrorCode>()(
     'job_has_no_script',
     'job_script_unavailable',
     'scene_not_found',
+    'step_not_found',
     'job_file_not_found',
     'workflow_file_too_large',
     'workflow_file_not_valid',
