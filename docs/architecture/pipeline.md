@@ -47,8 +47,10 @@ for each `image_prompt` to show the character, named only by its kind, so the ke
 exact description.
 
 The model also directs the camera: each scene has a `shot` from a fixed list (extreme wide, wide, low
-angle, overhead, side view, close-up), and its `image_prompt` is one frozen moment, a clear pose and
-the place around it. The step puts the shot at the start of the image prompt (`Close-up: the octopus
+angle, overhead, side view, close-up). Its `image_prompt` tells that scene's narration to a viewer
+without sound: first the event the narration is about, done by the character or happening to it, then
+the place where it happens. A character that only sits, stands, looks or rests is ruled out in the
+prompt, not checked by the step ([measured](../engineering/benchmarks.md#image-prompts-and-the-narration)). The step puts the shot at the start of the image prompt (`Close-up: the octopus
 …`), so the script format has no field for it and an edited prompt can change it. An answer is
 rejected when two scenes in a row have the same shot or fewer than four shots are used. The code is
 `apps/api/reelforge/modules/steps/domain/shots.py`.

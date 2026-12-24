@@ -99,12 +99,15 @@ only an example. No mood, personality or actions.
 {MIN_WORDS}\u2013{MAX_WORDS} words.
 - shot: how the camera sees the scene. Never use the same shot in two scenes in a row, and use at \
 least {MIN_SHOTS} different shots. Use a close-up when the narration is about one detail.
-- image_prompt: one frozen moment that shows what the narration of that scene says, in two short \
-sentences. First what the character does with its body, as one clear pose, calling it only by \
-what it is ("the octopus"). Then the place around it, with two or three things that stand there. \
-Give every scene another pose, and another place or another side of the place, that fits the \
-story. Write only what a camera can see: no feelings, text, labels, arrows, diagrams or numbers. \
-Do not describe the character's looks again, and do not repeat the shot or the style.
+- image_prompt: a picture that tells the narration of that scene to a viewer without sound, in \
+two short sentences. First the event the narration is about, caught while it happens: the \
+character does it, or it happens to the character, or the character handles the thing it is \
+about. Call the character only by what it is ("the octopus"). Then the place where this really \
+happens, with one or two things that stand there. A character that only sits, stands, looks or \
+rests tells nothing. When two scenes tell the same event, show an earlier or a later moment of \
+it, or go closer. Write only what a camera can see: no feelings, text, labels, arrows, diagrams \
+or numbers. Do not describe the character's looks again, and do not repeat the shot or the \
+style.
 - Write in English. Make the first scene a hook and the last a payoff."""
 
 
