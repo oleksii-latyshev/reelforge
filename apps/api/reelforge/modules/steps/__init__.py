@@ -21,7 +21,6 @@ from reelforge.modules.steps.errors import (
 )
 from reelforge.modules.steps.infra.documents import read_answer, read_script, write_script
 from reelforge.modules.steps.infra.files import write_atomic
-from reelforge.modules.steps.infra.memory import server_stopped
 from reelforge.modules.steps.infra.metrics import annotate, read_metrics
 from reelforge.modules.steps.service.agent import run_agent
 from reelforge.modules.steps.service.assemble import run_assemble
@@ -76,7 +75,6 @@ __all__ = [
     "run_subtitles",
     "run_voice",
     "script_path",
-    "server_stopped",
     "write_atomic",
     "write_script",
 ]

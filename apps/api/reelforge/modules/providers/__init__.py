@@ -8,7 +8,6 @@ from reelforge.modules.providers.domain.media import (
 from reelforge.modules.providers.domain.prompts import motion_prompt
 from reelforge.modules.providers.errors import CloudError, ImageError, LLMError, MotionError
 from reelforge.modules.providers.infra.cloud.polling import Backoff, Call, Retries, request
-from reelforge.modules.providers.infra.local.comfyui import COMFYUI_PORT
 from reelforge.modules.providers.ports import (
     DepthProvider,
     ImageProvider,
@@ -19,7 +18,6 @@ from reelforge.modules.providers.ports import (
 )
 
 __all__ = [
-    "COMFYUI_PORT",
     "Backoff",
     "Call",
     "CameraMove",
