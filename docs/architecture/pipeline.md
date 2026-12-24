@@ -13,7 +13,7 @@ over all scenes, then hands its outputs to the next nodes through files in its o
 | 3 | `depth` | Keyframes | One depth map per scene | Depth Anything V2 Small |
 | 4 | `voice` | Narration per scene | One WAV per scene, one call per scene | Kokoro |
 | 5 | `subtitles` | Voice WAVs | Word timings per scene | mlx-whisper |
-| 6 | `motion` | Keyframe + depth map + voice WAV length | One 1080×1920 clip per scene, as long as its WAV | Depth parallax rendered with ffmpeg; LTX-Video for `motion: video` scenes |
+| 6 | `motion` | Keyframe + depth map + voice WAV length | One 1080×1920 clip per scene, as long as its WAV | Depth parallax rendered with ffmpeg; LTX-2.3 for `motion: video` scenes |
 | 7 | `assemble` | Clips, WAVs, timings | `final.mp4`, 1080×1920 | ffmpeg; captions drawn with Pillow |
 
 Models, quantisation and keyframe resolution follow the stage 1
@@ -72,7 +72,7 @@ length of the video.
 The `keyframes` step draws one 576×1024 PNG per scene into `keyframes/scene-NN.png`. The prompt is
 `<character>. <image_prompt>. <style>, vertical composition.`, so every keyframe repeats the same
 character and style. The style is the script's unless the node's `style` param has one. Depth
-parallax only moves the keyframe, so the clips keep that style; LTX-Video still names the script's
+parallax only moves the keyframe, so the clips keep that style; LTX-2.3 still names the script's
 style in its own prompt. Every scene uses its own `seed`, 42 unless it was regenerated without a new
 prompt ([Resume](#resume)); the same starting noise keeps the character's look closer across scenes
 and makes the same script draw the same pictures.
@@ -107,18 +107,23 @@ the clip. A camera move runs on top, eased in and out:
 
 The filter graph is built in `apps/api/reelforge/modules/providers/infra/local/parallax.py`.
 
-A scene marked `motion: video` gets generated motion from LTX-Video 2B (0.9.8 distilled, bf16) in
-ComfyUI. This is an experiment, off unless the run asks for it (`reelforge run --video`); without
-it, such a scene fails the step. `modules/providers/infra/local/ltx_video.py` starts ComfyUI on the first video
-scene, with its own input and output folders. The prompt for each video scene combines its image
-prompt, the style, the character and the camera move. T5 encodes all of them in one ComfyUI prompt
-of its own, and ComfyUI then restarts, so the text encoder and the video model are never in memory
-together. ComfyUI stops when the step ends, and the model leaves memory with the process.
+A scene marked `motion: video` gets generated motion from LTX-2.3 (22B, distilled, 4-bit) through
+[ltx-2-mlx](https://github.com/dgrauet/ltx-2-mlx). It is off unless the run asks for it
+(`reelforge run --video`); without it, such a scene fails the step. The scene's keyframe is the
+clip's first frame, so the prompt names only the style, the character and one calm action under a
+still camera (`modules/workflows/infra/video_prompts.py`). The scene's image prompt is left out:
+its pose reads as a second action, and several actions in one clip break the character up.
 
-The model renders 480×832 at 24 fps, at most 97 frames (about 4 s). ffmpeg then slows the clip
-down to fill the scene, at most 1.5×, holds the last frame for the rest, and scales it to
-1080×1920 at 30 fps. The ComfyUI server's peak memory counts towards the step's. A clip takes
-about 3.3 min and the step peaks at 9.7 GB ([benchmarks](../engineering/benchmarks.md#ltx-video)).
+`modules/providers/infra/local/ltx_engine.py` keeps one model in memory at a time. Gemma 3 12B
+reads the prompts of all video scenes and leaves memory, then the connector (6.3 GB) turns its
+output into the video model's input and leaves too. The video model streams its blocks from disk
+for every clip. Its low-memory settings last only while it works, so they do not slow the models
+of later steps.
+
+The model renders 512×896 at 24 fps for the whole length of the scene, up to 193 frames (8 s), in
+steps of 8 frames plus 1. ffmpeg scales the clip to 1080×1920 at 30 fps and cuts it to the scene's
+length. Only a scene longer than 8 s is slowed down to fit, at most 1.5×, and then holds its last
+frame. Time and memory are in the [benchmarks](../engineering/benchmarks.md#ltx-23).
 
 ### Voice
 
@@ -247,7 +252,7 @@ the choices are in [providers](providers.md#interfaces-and-implementations).
 | `depth` | `script`, `images` | `depth` Depth | `provider`: `depth-anything` |
 | `voice` | `script` | `audio` Audio | `provider`: `kokoro`, `elevenlabs` |
 | `subtitles` | `script`, `audio` | `words` Words | `provider`: `whisper` |
-| `motion` | `script`, `images`, `depth`, `audio` | `clips` Clips | `provider`: `parallax`, `fal-kling`, `fal-veo`, `replicate-kling`; `video`: LTX-Video for `motion: video` scenes |
+| `motion` | `script`, `images`, `depth`, `audio` | `clips` Clips | `provider`: `parallax`, `fal-kling`, `fal-veo`, `replicate-kling`; `video`: LTX-2.3 for `motion: video` scenes |
 | `assemble` | `script`, `clips`, `audio`, `words` | `video` Video | — |
 
 `topic` is the workflow's input: the job's topic is written into its `text` when the job runs, and
@@ -406,7 +411,7 @@ the worker call the same functions.
   model.
 - A node that runs again processes only the scenes whose output is missing; scenes written before
   a crash are kept, and so are scenes whose key did not change. `assemble` always renders the whole
-  video. A resumed `motion` node starts ComfyUI only if a `video` scene's clip is missing.
+  video. A resumed `motion` node loads the video model only if a `video` scene's clip is missing.
 - A job folder from before workflows (no keys in `metrics.json`) is adopted: a node recorded `done`
   with all its outputs counts as finished and gets its keys; the `topic` node is added.
 - `regenerate_scene(job_dir, n, image_prompt=None)` first updates the first script node's

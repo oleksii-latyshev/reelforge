@@ -11,7 +11,7 @@ changes the node's inputs or outputs.
 | `script` | `LLMProvider` | Ollama | — | — |
 | `keyframes` | `ImageProvider` | mflux (FLUX.2 klein 4B; FLUX.1 schnell) | — | fal and Replicate (FLUX.1 schnell) |
 | `depth` | `DepthProvider` | Depth Anything V2 | — | — |
-| `motion` | `MotionProvider` | Depth parallax + ffmpeg; LTX-Video via ComfyUI | — | fal (Kling O3, Veo 3 Fast), Replicate (Kling 2.6) |
+| `motion` | `MotionProvider` | Depth parallax + ffmpeg; LTX-2.3 (ltx-2-mlx) for `motion: video` scenes | — | fal (Kling O3, Veo 3 Fast), Replicate (Kling 2.6) |
 | `voice` | `VoiceProvider` | Kokoro (mlx-audio) | ElevenLabs, free monthly tier | — |
 | `subtitles` | `TranscribeProvider` | mlx-whisper | — | — |
 

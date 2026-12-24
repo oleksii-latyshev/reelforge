@@ -162,7 +162,7 @@ def test_video_scenes_count_the_video_model(client: TestClient) -> None:
     graph = without(default(), "topic", "script", "keyframes", "depth", "voice", "subtitles")
     next(n for n in graph["nodes"] if n["id"] == "motion")["params"]["video"] = True
 
-    assert ask(client, graph)["peak"] == {"node": "motion", "gb": 9.8}
+    assert ask(client, graph)["peak"] == {"node": "motion", "gb": 9.2}
 
 
 def test_the_peak_can_be_over_the_limit(
