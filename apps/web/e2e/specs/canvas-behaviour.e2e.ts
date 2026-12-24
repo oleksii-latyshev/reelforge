@@ -218,3 +218,11 @@ test('a frame critic says how many frames pass and what is wrong with the weak o
   await expect(critic).toContainText('Scene 2: the body looks wrong. Kept drawing 3.');
   await expect(critic).toContainText('Send weak frames back to Keyframes');
 });
+
+test('the arrows say what one step gives to the next', async ({ app, workflowPage }) => {
+  await app.open('/?view=workflow');
+
+  await expect(workflowPage.canvas.graph.getByText('Speech')).toHaveCount(2);
+  await expect(workflowPage.canvas.graph.getByText('Timed text')).toBeVisible();
+  await expect(workflowPage.canvas.graph.getByText('Clips')).toBeVisible();
+});

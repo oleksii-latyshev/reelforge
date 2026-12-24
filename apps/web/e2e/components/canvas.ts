@@ -31,6 +31,14 @@ export class Canvas {
     return this.graph.getByRole('button', { name: 'Redo' });
   }
 
+  get fullScreenButton() {
+    return this.graph.getByRole('button', { name: 'Full screen', exact: true });
+  }
+
+  get exitFullScreenButton() {
+    return this.graph.getByRole('button', { name: 'Exit full screen' });
+  }
+
   get said() {
     return this.page.getByRole('status').filter({ hasText: /added\.|deleted\./ });
   }

@@ -12,8 +12,9 @@ import { useMemo, useState } from 'react';
 import '@xyflow/react/dist/base.css';
 import type { Step } from '@/core/api';
 import { type Arrow, join, type NodeType, type Workflow } from '@/core/workflow-draft';
-import { isPhone } from '../../helpers/viewport';
+import { isPhone, MAX_ZOOM } from '../../helpers/viewport';
 import type { Critique } from '../../services/critique-schemas';
+import type { FullScreenState } from '../../services/full-screen';
 import { CanvasArrow } from '../canvas-arrow';
 import { CanvasNoteCard } from '../canvas-note';
 import { CanvasStep } from '../canvas-step';
@@ -41,6 +42,8 @@ type Props = {
   fitted: number;
   onSelect: (id: string | null) => void;
   edits: CanvasEdits | null;
+  fullScreen: FullScreenState;
+  onFullScreen: () => void;
 };
 
 const NODE_TYPES = { step: CanvasStep, note: CanvasNoteCard };
@@ -129,7 +132,7 @@ function Flow(props: Props) {
       ariaLabelConfig={labels(edits !== null)}
       className="light flow-tokens font-sans"
       minZoom={0.3}
-      maxZoom={1.5}
+      maxZoom={MAX_ZOOM}
       snapToGrid
       snapGrid={[20, 20]}
       nodesDraggable={byHand}
@@ -143,7 +146,14 @@ function Flow(props: Props) {
       panOnScroll
     >
       <Background gap={20} size={1.5} />
-      <ZoomBar nodes={all} height={height} selected={selected} fitted={fitted} />
+      <ZoomBar
+        nodes={all}
+        height={height}
+        selected={selected}
+        fitted={fitted}
+        fullScreen={props.fullScreen}
+        onFullScreen={props.onFullScreen}
+      />
       {edits && <EditBar {...edits} onAdd={() => edits.onAdd(null)} />}
     </ReactFlow>
   );

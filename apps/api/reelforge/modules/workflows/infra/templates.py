@@ -3,7 +3,12 @@ from importlib import resources
 
 from reelforge.modules.workflows.domain.workflow import Workflow
 
-TEMPLATES = ("explainer-reel", "explainer-with-critic", "explainer-with-frame-critic")
+TEMPLATES = (
+    "explainer-reel",
+    "explainer-with-critic",
+    "explainer-with-frame-critic",
+    "explainer-with-both-critics",
+)
 
 
 @cache

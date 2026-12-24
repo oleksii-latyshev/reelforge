@@ -61,7 +61,7 @@ export {
 } from './model/draft';
 export { draftRuntime } from './model/runtime';
 export { sourceErrorAtom } from './model/source';
-export { addressedAtom, leavingAtom, savedAtom } from './model/state';
+export { addressedAtom, canvasVersionAtom, leavingAtom, savedAtom } from './model/state';
 export { SAVED_WORKFLOWS, SavedWorkflowsService } from './services/saved-workflows-service';
 export { type Template, WorkflowService } from './services/workflow-service';
 export type {
