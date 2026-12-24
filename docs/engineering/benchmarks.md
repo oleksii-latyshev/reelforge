@@ -206,9 +206,52 @@ turn under the same load. All pictures are identical to the pixel.
 
 ## Critic scores
 
-Does the critic's score follow the script? The loop script ⇄ critic ran on four topics with Qwen3 8B
-(Ollama 0.40.8, 2026-12-21), pass score 10 so that all three rounds run. "Changed" is how much of
-the narration differs from the round before (1 − `difflib` ratio, 0 = the same words).
+Does the critic's score follow the script? The first critic let the model choose a score from 1 to
+10. The critic now asks yes-or-no questions about the narration and adds the score up in code
+([pipeline](../architecture/pipeline.md#agents)). Both use Qwen3 8B, Ollama 0.40.8, 2026-12-24.
+
+### Scripts made worse on purpose
+
+Twelve topics, one script each: eleven from today's script step and an older one about the Moon,
+where the step gave no valid script. Every script got seven copies with one fault put in by hand, one copy with a sentence
+reworded without changing its meaning, and a stronger script on the same topic written by hand. All of it was written before any
+model judged it. The questions were chosen on six topics; the other six were judged once, at the end.
+
+How many of the copies score lower than their script:
+
+| Fault put in | Chosen by the model: tuning, held-out topics | Added up from checks: tuning, held-out topics |
+| --- | --- | --- |
+| A wrong fact | 3 of 6, 3 of 6 | 5 of 6, 6 of 6 |
+| A dull opening | 5 of 6, 5 of 6 | 5 of 6, 6 of 6 |
+| A scene off the topic | 6 of 6, 6 of 6 | 6 of 6, 6 of 6 |
+| A scene with empty phrases | 3 of 6, 2 of 6 | 6 of 6, 5 of 6 |
+| An ending that says nothing | 5 of 6, 5 of 6 | 5 of 6, 6 of 6 |
+| A repeated scene | 4 of 6, 0 of 6 | 6 of 6, 6 of 6 |
+| **All faults in the narration** | **26 of 36, 21 of 36** | **33 of 36, 35 of 36** |
+| A picture that does not fit | 6 of 6, 6 of 6 | 0 of 6, 0 of 6 |
+| The stronger script scores higher | 0 of 6, 1 of 6 | 4 of 6, 3 of 6 |
+
+- **The same script twice:** the first critic changed its score for 1 of 12, by 1. The checks gave the
+  same score in all 12 rounds of the loop below, each judged twice; the first critic changed its
+  own in 3 of the 12.
+- **A reworded sentence** moved the first critic's score in 1 of 12 scripts and the new one's in 2,
+  by 1.
+- **It finds broken scripts, not great ones.** Five of the 12 stronger scripts did not score higher
+  than the draft, often because of their opening or ending.
+- **It does not see the pictures.** With the image prompts in the question, a changed picture moved
+  the score while the narration stayed the same, twice in four topics, so they were left out.
+- The faults are blunter than those of a real draft, so expect less on real scripts.
+
+Also tried on the tuning topics: one score read from the probabilities of the digits (rounded, lower
+for 25 of 42 faults) and asking which of two scripts is better. Asked in both
+orders, the pair found all 42 faults, but it gives no score to hold against a pass score, it
+preferred the draft to the stronger script on 4 of 6 topics, and it was not run on the held-out ones.
+
+### The loop on four topics
+
+The loop script ⇄ critic, three rounds each. "Changed" is how much of the narration differs from the
+round before (1 − `difflib` ratio, 0 = the same words). First the critic that chose its score
+(2026-12-21):
 
 | Topic | Scores by round | Weakest scene | Changed, round 1→2, 2→3 |
 | --- | --- | --- | --- |
@@ -217,32 +260,34 @@ the narration differs from the round before (1 − `difflib` ratio, 0 = the same
 | Why the sky is blue | 8, 8, 8 | 2, 2, 2 | 0.80, 0.18 |
 | How bees decide where to build a new hive | 8, 8, 8 | 3, 3, 4 | 0.00, 0.02 |
 
-The score was 8 in all twelve rounds, whether the script changed a lot, a little or not at all, so
-it does not tell a better script from a worse one. The notes are specific: they caught a Chinese
-character in the narration, a sentence cut off mid-way and vague wording, and named the scene. The
-writer acted on some of them; twice it returned the same narration.
+Then the critic that adds its score up, on new scripts, with the first critic asked twice about the
+same scripts (2026-12-24):
 
-One small prompt change was tried: start from 10 and take off a point for each problem named in
-the notes, two for a wrong fact or a broken sentence. Same topics and settings:
+| Topic | Scores by round | First critic, asked twice | Weakest scene | Changed, round 1→2, 2→3 |
+| --- | --- | --- | --- | --- |
+| Why octopuses have three hearts | 7, 4, 4 | 8 8, 7 7, 7 7 | 6, 6, 6 | 0.18, 0.15 |
+| How vaccines train the immune system | 7, 6, 6 | 7 7, 7 7, 7 7 | 1, 6, 6 | 0.97, 0.00 |
+| Why the sky is blue | 1, 4, 7 | 7 8, 8 7, 7 8 | 5, 6, 6 | 0.98, 0.32 |
+| How bees decide where to build a new hive | 6, 6, 2 | 7 7, 7 7, 6 6 | 6, 6, 6 | 0.97, 0.49 |
 
-| Topic | Scores by round | Changed, round 1→2, 2→3 |
-| --- | --- | --- |
-| Why octopuses have three hearts | 8, 8, 9 | 0.00, 0.00 |
-| How vaccines train the immune system | 8, 8, 8 | 0.69, 0.71 |
-| Why the sky is blue | 8, 9, 9 | 0.64, 0.81 |
-| How bees decide where to build a new hive | 8, 8, 8 | 0.06, 0.00 |
+Read by eye:
 
-Still mostly 8, and one score rose with no change to the narration, so the change does not clearly
-help and the prompt stays as it was. The loop is worth its time for the notes, not the score: every
-round 1 above scored 8, so with the default pass score of 8 the loop would have ended there.
+- **Right:** the sky script lost a repeated scene and wrong statements and rose from 1 to 7. The octopus ending
+  became a repeat of scene 4 and the score fell. A bees scene became a copy of the one before and
+  the score fell. The vaccine narration that did not change kept its score.
+- **Wrong:** the vaccine and bees scripts got a better opening in round 2 and did not score higher:
+  one lost a point for repeats the first round had too, and "Where should bees build their next hive?"
+  did not count as a question. A false claim about volcanic vents was not found.
 
-The template "Explainer with critic" therefore sets the critic's pass score to 9, so that its notes
-go back to the writer. Its loop alone (topic, script, critic) ran through the engine on "Why
-octopuses have three hearts" (2026-12-21): scores 8, 8, 8, ended at the limit and kept round 3, in
-93.6 s (script 72.9 s over three rounds at 6173 MB, critic 20.2 s at 6258 MB, one load of the
-model). The notes were about the pictures; the writer changed the image prompts (14% and 48% from
-the round before) and left the narration as it was.
+The writer often makes a script worse, so keeping the round with the best score matters: the loop
+would keep rounds 1, 1, 3 and 2. No round reached 9, the pass score of the "Explainer with critic"
+template, so expect all three rounds often. A critique took 15.4 s on average (10.5 to 19.9 s), an answer
+of the first critic 6.0 s.
 
+The same loop ran once more through the engine with a pass score of 9, on "Why octopuses have three
+hearts" (2026-12-24): it scored 9 and passed in round 1, in 51.5 s (script 31.0 s at 5705 MB, critic
+20.3 s at 5341 MB, one load of the model), with two problems still named in its answer. So a pass
+means few faults, not none.
 ## Frame critic
 
 Can a small local vision model tell a weak keyframe from a good one? 54 keyframes from earlier runs
